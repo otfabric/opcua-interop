@@ -184,7 +184,7 @@ func runClient(args []string, out io.Writer) int {
 	if results == nil {
 		results = []any{}
 	}
-	if err := writeJSON(out, envelope{"1.0", adapterName, op, res.err == nil, statusOf(res.status), results, res.err}); err != nil {
+	if err := writeJSON(out, envelope{contractVersion, adapterName, op, res.err == nil, statusOf(res.status), results, res.err}); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return exitInternal
 	}

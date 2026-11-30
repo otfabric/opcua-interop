@@ -7,7 +7,7 @@ namespace OpcUaInterop
     /// <summary>print-capabilities (docs/CAPABILITIES.md, §16; schemas/capabilities.schema.json).</summary>
     internal static class Capabilities
     {
-        public const string AdapterVersion = "0.20.0";
+        public const string AdapterVersion = "0.21.0";
 
         /// <summary>The UA-.NETStandard release the csproj pins.</summary>
         public const string PinnedStackVersion = "2.0.2";
@@ -52,7 +52,7 @@ namespace OpcUaInterop
 
             var o = new JsonObject
             {
-                ["schemaVersion"] = "1.0",
+                ["schemaVersion"] = Result.SchemaVersion,
                 ["adapter"] = new JsonObject { ["name"] = Result.Adapter, ["version"] = AdapterVersion },
                 ["stack"] = new JsonObject { ["name"] = "opcfoundation-uanetstandard", ["version"] = StackVersion },
                 ["fixtureSchemaVersions"] = Json.Strings(["1.0"]),

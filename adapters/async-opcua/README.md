@@ -81,7 +81,10 @@ fallback), `find-servers-on-network`, `alarms`, and since 0.15.0:
 
 **Client features:** `channel-lifetime`, `deadband`, `reverse-listen`
 (also with security), `application-uri`, `register-server2`, `push-groups`,
-`push-certificates`, `push-transaction-diagnostics` (0.15.0).
+`push-certificates`, `push-transaction-diagnostics` (0.15.0). Not
+`structured-values` (contract §7.1): the stack decodes a structure into a Rust
+struct without reflection, or into a `DynamicStructure` whose type information
+and discriminator are private, so no `structure` is printed.
 
 **Server:** the baseline fixture address space in namespace
 `urn:otfabric:opcua-interop:model` (scalars, arrays incl. the 3×2 matrix,

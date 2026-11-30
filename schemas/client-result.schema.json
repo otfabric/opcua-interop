@@ -9,7 +9,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "const": "1.0"
+      "enum": ["1.0", "1.1"]
     },
     "adapter": {
       "type": "string",
@@ -103,6 +103,7 @@
         "url":            { "type": "string" },
         "securityPolicy": { "type": "string" },
         "securityMode":   { "type": "string" },
+        "serverCertificate": { "type": ["string", "null"] },
         "securityLevel":  { "type": "integer" },
         "userIdentityTokens": { "type": "array" }
       }

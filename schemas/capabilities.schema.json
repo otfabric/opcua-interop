@@ -9,7 +9,7 @@
   "properties": {
     "schemaVersion": {
       "type": "string",
-      "const": "1.0"
+      "enum": ["1.0", "1.1"]
     },
     "adapter": {
       "type": "object",
@@ -61,13 +61,13 @@
     },
     "clientFeatures": {
       "type": "array",
-      "description": "Optional client-side features (docs/CAPABILITIES.md). Added in adapter 0.7.0; codec-pubsub in 0.8.0; transport-https and transport-wss in 0.11.0; push-groups, push-certificates and push-transaction-diagnostics in 0.15.0.",
+      "description": "Optional client-side features (docs/CAPABILITIES.md). Added in adapter 0.7.0; codec-pubsub in 0.8.0; transport-https and transport-wss in 0.11.0; push-groups, push-certificates and push-transaction-diagnostics in 0.15.0; structured-values in 0.21.0.",
       "items": {
         "type": "string",
         "enum": ["channel-lifetime", "deadband", "reverse-listen", "ecc-security", "ecc-user-token", "x509-user-token",
                  "application-uri", "register-server2", "codec-json", "codec-xml", "codec-json-verbose",
                  "codec-pubsub", "push-groups", "push-certificates", "push-transaction-diagnostics",
-                 "transport-https", "transport-wss"]
+                 "transport-https", "transport-wss", "structured-values"]
       }
     },
     "serverFeatures": {

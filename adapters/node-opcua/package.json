@@ -1,8 +1,8 @@
 {
   "name": "opcua-interop-node-opcua",
-  "version": "0.20.0",
+  "version": "0.21.0",
   "private": true,
-  "description": "opcua-interop adapter for node-opcua (client + server, CONTAINER_CONTRACT v1.0)",
+  "description": "opcua-interop adapter for node-opcua (client + server, CONTAINER_CONTRACT v1.1)",
   "license": "MIT",
   "type": "module",
   "main": "dist/main.js",
@@ -19,6 +19,8 @@
   },
   "dependencies": {
     "node-opcua": "2.187.32",
+    "node-opcua-extension-object": "2.187.32",
+    "node-opcua-factory": "2.187.32",
     "node-opcua-server-configuration": "2.187.32",
     "node-opcua-types": "2.187.32"
   },

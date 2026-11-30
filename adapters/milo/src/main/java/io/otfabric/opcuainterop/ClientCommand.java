@@ -182,6 +182,7 @@ public class ClientCommand {
             m.put("url",            ep.getEndpointUrl());
             m.put("securityPolicy", ep.getSecurityPolicyUri());
             m.put("securityMode",   ep.getSecurityMode().toString());
+            m.put("serverCertificate", Canonical.value(ep.getServerCertificate()));
             rb.addResult(m);
         }
         System.out.println(rb.toJson());
@@ -2132,6 +2133,7 @@ public class ClientCommand {
             }
         });
         client.connect();
+        Structures.useSession(client);
         return client;
     }
 

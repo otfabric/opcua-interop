@@ -7,7 +7,7 @@
  * No global state other than stdout itself.
  *
  * Every client command emits exactly one JSON object in this order:
- *   {"schemaVersion":"1.0","adapter":"...","operation":"...",
+ *   {"schemaVersion":"1.1","adapter":"...","operation":"...",
  *    "success":...,"serviceResult":{...},"results":[...],"error":...}
  */
 
@@ -15,7 +15,7 @@
  * Top-level envelope primitives
  * ---------------------------------------------------------------------- */
 
-/* Emit: {"schemaVersion":"1.0","adapter":"<adapter>","operation":"<op>", */
+/* Emit: {"schemaVersion":"1.1","adapter":"<adapter>","operation":"<op>", */
 void output_begin(const char *adapter, const char *op);
 
 /* Emit: ,"success":true|false, */
@@ -90,7 +90,16 @@ const char *output_status_code_name(UA_StatusCode code);
 /* Write ISO 8601 UTC string into buf (buf must be at least 32 bytes). */
 void output_timestamp(UA_DateTime dt, char *buf, size_t bufLen);
 
-/* OPC UA built-in type integer (1–25), or 0 for unknown. */
+/* A structure or union, which the stack unwraps from its ExtensionObject in a Variant. */
+static inline int output_is_structure(const UA_DataType *t) {
+    return t->typeKind == UA_DATATYPEKIND_STRUCTURE || t->typeKind == UA_DATATYPEKIND_OPTSTRUCT ||
+           t->typeKind == UA_DATATYPEKIND_UNION;
+}
+
+/* Self-test of the structured values (§7.1): 0 when it passes. */
+int output_selftest(void);
+
+/* OPC UA built-in type integer (1–25; 22 for a structure), or 0 for unknown. */
 int ua_type_to_builtin_id(const UA_DataType *type);
 
 /* Print one scalar of a built-in type in the canonical value encoding (§7). */

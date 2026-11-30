@@ -285,6 +285,7 @@ namespace OpcUaInterop
                 throw new TransportException("connect " + EndpointUrl + ": " + e.Message, e.StatusCode.Code);
             }
             Session.OperationTimeout = Math.Max(RequestTimeoutMs, 1000);
+            Structures.SessionNamespaces = Session.NamespaceUris;
             return Session;
         }
 

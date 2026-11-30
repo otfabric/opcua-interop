@@ -58,6 +58,8 @@ export const CLIENT_FEATURES = [
     "push-groups",
     "push-certificates",
     "push-transaction-diagnostics",
+    // "structure" of an ExtensionObject (§7.1), from the object node-opcua decoded
+    "structured-values",
 ];
 
 export const SERVER_FEATURES = [

@@ -1,10 +1,11 @@
 # opcua-interop Container Contract
 
-Version: **1.0**
+Version: **1.1**
 
 | Version | Change |
 |---------|--------|
-| 1.0 | Current. Only moved since it was published as `docs/CLIENT_CONTRACT.md`: section 13 is now [CAPABILITIES.md](CAPABILITIES.md), the other sections keep their numbers and text. No command, flag or JSON document changed, so the version stays 1.0.`schemas/client-result.schema.json` now accepts what the released images already send (`serverTimestamp` of a read, `securityLevel` and `userIdentityTokens` of an endpoint, the adapter `otfabric`, a subscribe result that fits two result shapes). |
+| 1.1 | Current. Additive, `schemaVersion` `"1.1"` in every document: an ExtensionObject that the stack decoded has the member `structure` (§7.1, clientFeatures `structured-values`), its `dataTypeName` comes from every adapter that decoded it, `typeId`, `encoding` and `body` are left out when they cannot be established, and `endpoints` reports `serverCertificate` (§4). The schemas accept `"1.0"` and `"1.1"`; a consumer that reads 1.0 documents reads 1.1 documents unchanged unless it compares `schemaVersion` or rejects unknown members. |
+| 1.0 | Only moved since it was published as `docs/CLIENT_CONTRACT.md`: section 13 is now [CAPABILITIES.md](CAPABILITIES.md), the other sections keep their numbers and text. No command, flag or JSON document changed, so the version stays 1.0.`schemas/client-result.schema.json` now accepts what the released images already send (`serverTimestamp` of a read, `securityLevel` and `userIdentityTokens` of an endpoint, the adapter `otfabric`, a subscribe result that fits two result shapes). |
 
 This document defines the stable external interface for the `client` subcommand of
 every opcua-interop adapter image. `go-opcua` (and any other consumer) depends on
@@ -63,7 +64,7 @@ refused with exit 2 / `error.category = "input"` — never silently ignored.
 | `--security-mode <mode>` | Message security mode | `None` |
 | `--certificate <path>` | Client application certificate (PEM or DER file) | — |
 | `--private-key <path>` | Client private key (PEM or DER file) | — |
-| `--trust-list <path>` | Trusted CA certificate (PEM or DER file); may be repeated | — |
+| `--trust-list <path>` | Trusted certificate (PEM or DER file); may be repeated. A CA certificate trusts the server certificates it issued, the server certificate itself trusts exactly that certificate (a self-signed one needs no CA). CRLs are not needed. A server whose certificate is not covered is refused with exit 3 in the modes Sign and SignAndEncrypt; without the flag every server certificate is accepted | — |
 | `--username <name>` | Username for UserName identity token | — |
 | `--password <secret>` | Password for UserName identity token | — |
 | `--channel-lifetime-ms <n>` | Requested SecureChannel lifetime in ms; small values force SecurityToken renewals during the command | stack default |
@@ -654,7 +655,7 @@ Every command produces exactly this top-level shape:
 
 ```json
 {
-  "schemaVersion": "1.0",
+  "schemaVersion": "1.1",
   "adapter":        "<string>",
   "operation":      "<string>",
   "success":        <bool>,
@@ -722,10 +723,16 @@ Error categories:
   {
     "url":            "opc.tcp://server:4840/opcua-interop",
     "securityPolicy": "http://opcfoundation.org/UA/SecurityPolicy#None",
-    "securityMode":   "None"
+    "securityMode":   "None",
+    "serverCertificate": "<Base64 of the DER>"
   }
 ]
 ```
+
+`serverCertificate` (contract 1.1) is the ServerCertificate as the server sent it
+(a chain stays a chain), `null` when it sent none. It is not validated: a test
+that wants the identity of a server stores it and passes it to a secured command
+with `--trust-list`.
 
 ### `find-servers`
 
@@ -1531,7 +1538,7 @@ Output always uses the resolved numeric namespace index form.
 | array | JSON array | |
 | `null` / empty | `null` | |
 | ExpandedNodeId | string `[svr=<n>;][nsu=<uri>;\|ns=<n>;]<i\|s\|g\|b>=<id>` | `"svr=2;nsu=urn:x;s=Foo"`, `"ns=4;i=1234"` |
-| ExtensionObject | `{"typeId":"i=886","encoding":"binary","body":"<Base64>"}` | `encoding` is `binary` or `xml`; open62541 adds `"dataTypeName"` for types it decoded. `null` when empty |
+| ExtensionObject | `{"typeId":"i=886","encoding":"binary","body":"<Base64>","dataTypeName":"Range","structure":{…}}` | `typeId` is the NodeId of the encoding, `encoding` is `binary` or `xml`, `body` the encoded structure. `dataTypeName` (the stack's name of the DataType) and `structure` (§7.1) only for a structure the stack decoded. A member the adapter cannot establish is left out, never filled with `i=0` or an empty body. `null` when empty |
 | Variant (inside an array) | `{"dataType":"Int32","builtInType":6,"value":1}` | |
 | DataValue | `{"dataType":…,"builtInType":…,["arrayDimensions":…,]"value":…,"statusCode":{…},"sourceTimestamp":…,"sourcePicoseconds":n,"serverTimestamp":…,"serverPicoseconds":n}` | only the members that are present; Milo omits a Good `statusCode` |
 | DiagnosticInfo | `{"symbolicId":n,"namespaceUri":n,"localizedText":n,"locale":n,"additionalInfo":"…","innerStatusCode":{…},"innerDiagnosticInfo":{…}}` | only the members that are present |
@@ -1540,11 +1547,76 @@ The last five rows are produced by `codec` (and, in the open62541 adapter, by
 every command that prints a Variant of such a type; before v0.7.0 these were
 `null` with `builtInType: 0`). `builtInType` for them is 18, 22, 24, 23 and 25.
 
+`dataTypeName` is informative. A `body` of a decoded structure is the stack's
+encoding of the object it decoded.
+
 **Float/Double special values** — NaN and ±Infinity are not valid JSON numbers.
 Emit `null`. Consumers must treat `null` as a non-finite value in a float context.
 
 **Int64/UInt64 strings** — all adapters must emit strings for all 64-bit integer
 values, without exception. Consumers must parse them as strings.
+
+### 7.1 Structured values
+
+The member `structure` of an ExtensionObject (contract 1.1, clientFeatures
+`structured-values`) is what the **peer stack decoded**: the adapter prints the
+object the stack returned and decodes nothing itself. It is the observation to
+compare the fields of a structure with; `body` only shows its bytes.
+
+```json
+{
+  "typeId": "i=864", "encoding": "binary", "body": "<Base64>",
+  "dataTypeName": "ServerStatusDataType",
+  "structure": {
+    "dataType": "i=862",
+    "fields": {
+      "StartTime": "2026-11-30T12:00:00.000Z",
+      "CurrentTime": "2026-11-30T12:00:01.000Z",
+      "State": { "value": 0, "name": "Running" },
+      "BuildInfo": { "dataType": "i=338", "fields": { "ProductUri": "urn:x", "ProductName": "x" } },
+      "SecondsTillShutdown": 0,
+      "ShutdownReason": { "locale": "", "text": "" }
+    }
+  }
+}
+```
+
+(The fields of BuildInfo are shortened.)
+
+| Member | Meaning |
+|--------|---------|
+| `dataType` | NodeId (§6) of the DataType: the structure's own type, also for a subtype in a field that allows subtypes |
+| `fields` | one member per field by the name the specification (or the server's DataTypeDefinition) gives it, inherited fields included. The order is not significant |
+| `switchValue` | unions only, the discriminator: `0` is the null union with empty `fields`; otherwise `fields` has exactly the selected field |
+
+| Field value | JSON |
+|-------------|------|
+| built-in type | as in §7 |
+| null String, ByteString, XmlElement, DateTime, Variant, ExtensionObject | `null`; an empty String or ByteString is `""` |
+| null NodeId | `"i=0"` |
+| QualifiedName, LocalizedText | as in §7; a null name, locale or text is `""` |
+| array | JSON array; `null` for a null array, `[]` for an empty one; a multi-dimensional field is nested arrays |
+| enumeration | `{"value":0,"name":"Running"}`; `name` only when the stack knows one for the value |
+| OptionSet based on an integer type | the integer, as in §7 |
+| structure | `{"dataType":…,"fields":{…}}`, recursively |
+| structure field that allows subtypes, ExtensionObject | the ExtensionObject form of §7, with its own `structure` |
+| Variant | `{"dataType":…,"builtInType":…,"value":…}` |
+| optional field that is absent | the member is left out |
+
+`structure` is left out when the stack did not decode the structure (an unknown
+type, an XML body) or when its object does not tell one of the above (the warning
+is on stderr). A test that needs it must fail or skip on its absence, not fall
+back to `body`.
+
+| Adapter | `structured-values` | Scope and limits |
+|---------|:-:|------------------|
+| open62541 | ✓ | the stack's type table (namespace 0); a server's own types are not loaded. No enumeration names: the table has none |
+| Milo | ✓ | the stack's types and, by the server's DataTypeDefinitions, its own. An absent optional field of a generated class is `null` in the stack and left out, as is a null one |
+| UA-.NETStandard (`dotnet`) | ✓ | the stack's types; a server's own types are not loaded. No multi-dimensional fields |
+| node-opcua | ✓ | the stack's types and, by the server's DataTypeDefinitions, its own. |
+| asyncua | ✓ | the stack's types and, by the server's DataTypeDefinitions, its own |
+| async-opcua | — | async-opcua 0.19 decodes into Rust structs without reflection, or into a `DynamicStructure` whose type information and discriminator are private: the fields cannot be enumerated with their types |
+| `dotnet-gds`, own (`go-opcua`) | — | no operation that prints one / not implemented |
 
 ---
 

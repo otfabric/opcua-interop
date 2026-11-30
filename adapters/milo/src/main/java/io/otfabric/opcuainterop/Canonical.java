@@ -181,7 +181,7 @@ final class Canonical {
         return sb.toString();
     }
 
-    private static Object extensionObject(ExtensionObject eo) {
+    static Object extensionObject(ExtensionObject eo) {
         Object body = eo.getBody();
         if (body == null) return null;
         Map<String, Object> m = new LinkedHashMap<>();
@@ -196,6 +196,8 @@ final class Canonical {
             m.put("encoding", "json");
             m.put("body", String.valueOf(body));
         }
+        Map<String, Object> structure = Structures.of(eo);
+        if (structure != null) m.put("structure", structure);
         return m;
     }
 

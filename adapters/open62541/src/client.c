@@ -526,6 +526,7 @@ static const char *type_name(const UA_DataType *dt) {
     if (dt == &UA_TYPES[UA_TYPES_QUALIFIEDNAME]) return "QualifiedName";
     if (dt == &UA_TYPES[UA_TYPES_LOCALIZEDTEXT]) return "LocalizedText";
     if (dt == &UA_TYPES[UA_TYPES_STATUSCODE])    return "StatusCode";
+    if (output_is_structure(dt))                 return "ExtensionObject";
     return dt->typeName ? dt->typeName : "Unknown";
 }
 
@@ -1180,8 +1181,13 @@ static int cmd_endpoints(int argc, char **argv) {
                 pol_buf[ep->securityPolicyUri.length] = '\0';
             }
 
-            printf("{\"url\":\"%s\",\"securityPolicy\":\"%s\",\"securityMode\":\"%s\"}",
+            printf("{\"url\":\"%s\",\"securityPolicy\":\"%s\",\"securityMode\":\"%s\",\"serverCertificate\":",
                    url_buf, pol_buf, security_mode_name(ep->securityMode));
+            if (ep->serverCertificate.length > 0)
+                output_ua_scalar(&ep->serverCertificate, &UA_TYPES[UA_TYPES_BYTESTRING]);
+            else
+                printf("null");
+            printf("}");
         }
         output_close_results();
         output_null_error();

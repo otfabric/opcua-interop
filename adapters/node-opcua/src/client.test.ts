@@ -10,10 +10,10 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
 
-import { AttributeIds, OPCUACertificateManager, OPCUAServer } from "node-opcua";
+import { AttributeIds, EndpointDescription, OPCUACertificateManager, OPCUAServer, StatusCodes } from "node-opcua";
 
-import { clientCommand, parseDataToReturn, privateKeyFormat, PUSH_GROUPS } from "./client.js";
-import { Args, EXIT_INPUT, EXIT_SERVICE } from "./util.js";
+import { checkServerCertificate, clientCommand, parseDataToReturn, privateKeyFormat, PUSH_GROUPS } from "./client.js";
+import { Args, EXIT_INPUT, EXIT_OK, EXIT_SERVICE, EXIT_TRANSPORT, TransportError } from "./util.js";
 
 /** Runs `client <argv>` and returns the exit code and the JSON it printed. */
 async function run(argv: string[]): Promise<{ code: number; out: Record<string, unknown> }> {
@@ -109,6 +109,58 @@ test("client query: QueryFirst refused by the server is a service failure with t
         assert.deepEqual(res.queryNext, []);
         assert.deepEqual(res.queryDataSets, []);
         assert.match(((res.queryFirst as Record<string, unknown>).statusCode as { name: string }).name, /^Bad/);
+    } finally {
+        await server.shutdown(0).catch(() => undefined);
+        fs.rmSync(work, { recursive: true, force: true });
+    }
+});
+
+/** A self-signed application certificate with its key, in PEM files. */
+async function selfSigned(dir: string, applicationUri: string): Promise<{ cert: string; key: string }> {
+    const cm = new OPCUACertificateManager({ rootFolder: dir, disableFileWatchers: true });
+    await cm.initialize();
+    const cert = path.join(dir, "own.pem");
+    await cm.createSelfSignedCertificate({ applicationUri, dns: ["localhost"], outputFile: cert, startDate: new Date(), subject: "/CN=opcua-interop test", validity: 30 });
+    const key = cm.privateKey;
+    await cm.dispose();
+    return { cert, key };
+}
+
+test("--trust-list: the stack accepts a listed self-signed server certificate and refuses another", async () => {
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), "node-opcua-trust-"));
+    const own = await selfSigned(path.join(work, "own"), "urn:test:client");
+    const other = await selfSigned(path.join(work, "other"), "urn:test:other");
+    const srv = await selfSigned(path.join(work, "pki"), "urn:test:server");
+    const server = new OPCUAServer({
+        port: 0,
+        certificateFile: srv.cert,
+        privateKeyFile: srv.key,
+        serverInfo: { applicationUri: "urn:test:server" },
+        serverCertificateManager: new OPCUACertificateManager({ rootFolder: path.join(work, "pki"), disableFileWatchers: true, automaticallyAcceptUnknownCertificate: true }),
+        userCertificateManager: new OPCUACertificateManager({ rootFolder: path.join(work, "user-pki"), disableFileWatchers: true }),
+    });
+    try {
+        await server.start();
+        const url = server.getEndpointUrl().replace(/\/\/[^:/]+:/, "//127.0.0.1:");
+        const read = ["read", "--endpoint", url, "--node", "i=2256", "--security-policy", "Basic256Sha256", "--certificate", own.cert, "--private-key", own.key];
+        for (const mode of ["Sign", "SignAndEncrypt"]) {
+            const ok = await run([...read, "--security-mode", mode, "--trust-list", srv.cert]);
+            assert.equal(ok.code, EXIT_OK, JSON.stringify(ok.out));
+            const refused = await run([...read, "--security-mode", mode, "--trust-list", other.cert]);
+            assert.equal(refused.code, EXIT_TRANSPORT, JSON.stringify(refused.out));
+            assert.equal((refused.out.serviceResult as { name: string }).name, "BadCertificateUntrusted");
+            assert.equal((refused.out.error as { category: string }).category, "transport");
+        }
+        const open = await run([...read, "--security-mode", "Sign"]);
+        assert.equal(open.code, EXIT_OK, "without --trust-list every server certificate is accepted");
+
+        // The check of a reverse connection, where the stack fetches no certificate.
+        const ep = new EndpointDescription({ serverCertificate: server.getCertificate() });
+        await checkServerCertificate(new Args(["--trust-list", srv.cert]), ep);
+        await assert.rejects(
+            checkServerCertificate(new Args(["--trust-list", other.cert]), new EndpointDescription({ serverCertificate: server.getCertificate() })),
+            (e: unknown) => e instanceof TransportError && e.status === StatusCodes.BadCertificateUntrusted.value,
+        );
     } finally {
         await server.shutdown(0).catch(() => undefined);
         fs.rmSync(work, { recursive: true, force: true });

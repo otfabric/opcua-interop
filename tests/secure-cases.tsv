@@ -36,7 +36,11 @@ secure.basic256sha256-signandencrypt-read	node-opcua	open62541,milo	-	.success =
 secure.aes256_sha256_rsapss-signandencrypt-username	node-opcua	open62541,milo	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @a256 @cred @user
 secure.basic256sha256-signandencrypt-username	asyncua	open62541,milo	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256 @cred @user
 secure.aes256_sha256_rsapss-signandencrypt-write	asyncua	open62541,milo	-	.success == true and .results[0].statusCode.name == "Good"	write --node $MAccess.ReadWrite --type Int32 --value 4242 @a256 @cred
-secure.server-certificate-not-issued-by-a-trust-list-entry-is-rejected	asyncua	milo	-	.success == false	read --node $MScalar.Int32 @b256 @badca
+secure.server-certificate-not-issued-by-a-trust-list-entry-is-rejected	node-opcua	open62541,milo	-	.success == false	read --node $MScalar.Int32 @b256 @badca
+secure.server-certificate-not-issued-by-a-trust-list-entry-is-rejected	open62541	node-opcua,asyncua	-	.success == false	read --node $MScalar.Int32 @b256 @badca
+secure.server-certificate-not-issued-by-a-trust-list-entry-is-rejected	milo	node-opcua	-	.success == false	read --node $MScalar.Int32 @b256 @badca
+secure.basic256sha256-signandencrypt-read	async-opcua,dotnet	milo	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256 @cred
+secure.server-certificate-not-issued-by-a-trust-list-entry-is-rejected	asyncua,async-opcua,dotnet	milo	-	.success == false	read --node $MScalar.Int32 @b256 @badca
 secure.basic256sha256-sign-read	@own,open62541,milo	@own	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256s @cred
 secure.basic256sha256-signandencrypt-read	@own,open62541,milo	@own	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256 @cred
 secure.aes128_sha256_rsaoaep-signandencrypt-read	@own,open62541,milo	@own	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @a128 @cred

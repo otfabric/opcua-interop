@@ -7,7 +7,7 @@ namespace OpcUaInterop
     /// <summary>print-capabilities (docs/CAPABILITIES.md, schemas/capabilities.schema.json).</summary>
     internal static class Capabilities
     {
-        public const string AdapterVersion = "0.20.0";
+        public const string AdapterVersion = "0.21.0";
 
         /// <summary>The UA-.NETStandard package version the adapter runs on.</summary>
         public static string StackVersion
@@ -42,7 +42,7 @@ namespace OpcUaInterop
 
             var o = new JsonObject
             {
-                ["schemaVersion"] = "1.0",
+                ["schemaVersion"] = Result.SchemaVersion,
                 ["adapter"] = new JsonObject { ["name"] = Result.Adapter, ["version"] = AdapterVersion },
                 ["stack"] = new JsonObject { ["name"] = "opcfoundation-uanetstandard", ["version"] = StackVersion },
                 ["fixtureSchemaVersions"] = Json.Strings(["1.0"]),
@@ -59,7 +59,9 @@ namespace OpcUaInterop
                     // --endpoint opc.https://… / opc.wss://… (https-uabinary, wss-uasc-uabinary)
                     "transport-https", "transport-wss",
                     // client push: --group, the Part 12 1.05 methods, TransactionDiagnostics (§15)
-                    "push-groups", "push-certificates", "push-transaction-diagnostics"]),
+                    "push-groups", "push-certificates", "push-transaction-diagnostics",
+                    // "structure" of an ExtensionObject (§7.1), from the object the stack decoded
+                    "structured-values"]),
                 // Not listed: reverse-connect, lds, mdns, ecc-security (see above).
                 // transport-https / transport-wss: --https-port / --wss-port (needs --certificate)
                 ["serverFeatures"] = Json.Strings(["deadband", "percent-deadband", "register-with", "node-management", "pubsub",

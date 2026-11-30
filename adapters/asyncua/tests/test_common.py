@@ -147,7 +147,7 @@ class EnvelopeTest(unittest.TestCase):
 
         out = json.loads(r.to_json())
         self.assertEqual(out["adapter"], "asyncua")
-        self.assertEqual(out["schemaVersion"], "1.0")
+        self.assertEqual(out["schemaVersion"], "1.1")
         self.assertFalse(out["success"])
         self.assertEqual(out["error"], {"category": "service", "message": "boom"})
         self.assertEqual(out["serviceResult"]["name"], "BadNodeIdUnknown")

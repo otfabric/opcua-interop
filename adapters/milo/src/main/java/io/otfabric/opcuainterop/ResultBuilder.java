@@ -10,7 +10,7 @@ public class ResultBuilder {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     static final String ADAPTER = "milo";
-    static final String SCHEMA_VERSION = "1.0";
+    static final String SCHEMA_VERSION = "1.1";
 
     private final String operation;
     private boolean success = true;
@@ -133,6 +133,10 @@ public class ResultBuilder {
         if (val instanceof org.eclipse.milo.opcua.stack.core.types.builtin.XmlElement) {
             return ((org.eclipse.milo.opcua.stack.core.types.builtin.XmlElement) val).getFragment();
         }
+        if (val instanceof org.eclipse.milo.opcua.stack.core.types.builtin.ExtensionObject
+                || val instanceof org.eclipse.milo.opcua.stack.core.types.builtin.ExtensionObject[]) {
+            return Canonical.value(val);
+        }
         if (val instanceof org.eclipse.milo.opcua.stack.core.types.builtin.Matrix) {
             return ((org.eclipse.milo.opcua.stack.core.types.builtin.Matrix) val).nestedArrayValue();
         }
@@ -163,6 +167,8 @@ public class ResultBuilder {
         if (val instanceof org.eclipse.milo.opcua.stack.core.types.builtin.LocalizedText) return "LocalizedText";
         if (val instanceof StatusCode) return "StatusCode";
         if (val instanceof org.eclipse.milo.opcua.stack.core.types.builtin.XmlElement) return "XmlElement";
+        if (val instanceof org.eclipse.milo.opcua.stack.core.types.builtin.ExtensionObject
+                || val instanceof org.eclipse.milo.opcua.stack.core.types.builtin.ExtensionObject[]) return "ExtensionObject";
         if (val instanceof org.eclipse.milo.opcua.stack.core.types.builtin.Matrix) return "Unknown";
         return "Unknown";
     }
@@ -190,6 +196,7 @@ public class ResultBuilder {
             case "StatusCode":    return 19;
             case "QualifiedName": return 20;
             case "LocalizedText": return 21;
+            case "ExtensionObject": return 22;
             default:              return 0;
         }
     }
