@@ -376,7 +376,9 @@ The dotnet client speaks the RSA policies only (no `--reverse-listen`, no ECC; s
 and `opc.https://` (https-uabinary) endpoints, validating the server's TLS certificate
 against `--trust-list` (`print-capabilities` → `clientFeatures`: `transport-wss`,
 `transport-https`). With `--transport-encoding json` its Session uses the JSON mapping of
-these transports (wss-uajson, https-uajson; `transport-wss-json`, `transport-https-json`).
+these transports (wss-uajson, https-uajson; `transport-wss-json`, `transport-https-json`). Over
+HTTPS UA-.NETStandard 2.0.2 can leave it after CreateSession
+([CONTAINER_CONTRACT.md §9](CONTAINER_CONTRACT.md)).
 
 The asyncua (opcua-asyncio) client speaks the RSA policies only and has no `codec`
 (no `--reverse-listen`, no ECC; see [`adapters/asyncua/README.md`](../adapters/asyncua/README.md)). Since v0.15.0
