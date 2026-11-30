@@ -85,6 +85,35 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.22.0
+
+**Date:** 2026-11-30
+**Previous release:** v0.21.0
+
+### Added
+
+- Container contract 1.2 (additive, was 1.1): `schemaVersion` is `"1.2"` in every document of every image, and the schemas accept `"1.0"`, `"1.1"` and `"1.2"`. The result documents are otherwise unchanged; the fixture schema stays `1.0`.
+- dotnet client: `--transport-encoding json` uses the UA JSON mapping of `opc.wss` / `opc.https` for the Session (the `wss-uajson` / `https-uajson` endpoint; clientFeatures `transport-wss-json`, `transport-https-json`). GetEndpoints stays binary. Every other adapter takes `binary` only and refuses `json` (exit 2), as does dotnet on `opc.tcp` and for the operations without a Session (contract §1, §9).
+- dotnet PubSub: every running connection, group, writer and reader is an Object below `PublishSubscribe` with the `Status` / `State` of the stack's state machine (Part 14 §9.1.10, `pubsub.componentStatus`). It has no Methods, and `informationModel` stays false. open62541 declares `componentStatus` too: its information model has had these nodes before.
+
+### Changed
+
+- Contract §14.13 no longer says that the dotnet server has no `PublishSubscribe` object: it has the one of the NodeSet, without Methods.
+
+### Tests
+
+- UA JSON over `opc.https` and `opc.wss` (dotnet against itself), the refusal of `--transport-encoding json` over `opc.tcp` for every pairing, and the PubSub scenario `reader-status` (the State of a DataSetReader with a `MessageReceiveTimeout`; dotnet).
+
+### Own image (`own/go-opcua`, not part of this release)
+
+These reach users with the next manual build of `opcua-interop-otfabric`:
+
+- Contract 1.2, `--transport-encoding` (`binary` only) and `pubsub.componentStatus`.
+
+Every adapter reports version 0.22.0 (`make check-release VERSION=v0.22.0`).
+
+---
+
 ## v0.21.0
 
 **Date:** 2026-11-30
