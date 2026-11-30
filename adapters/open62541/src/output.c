@@ -639,7 +639,7 @@ void output_ua_variant_field(const char *key, const UA_Variant *var) {
  * ---------------------------------------------------------------------- */
 
 void output_begin(const char *adapter, const char *op) {
-    printf("{\"schemaVersion\":\"1.1\",\"adapter\":");
+    printf("{\"schemaVersion\":\"1.2\",\"adapter\":");
     print_json_string(adapter);
     printf(",\"operation\":");
     print_json_string(op);

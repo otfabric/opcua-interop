@@ -10,7 +10,7 @@ public class ResultBuilder {
 
     private static final ObjectMapper MAPPER = new ObjectMapper();
     static final String ADAPTER = "milo";
-    static final String SCHEMA_VERSION = "1.1";
+    static final String SCHEMA_VERSION = "1.2";
 
     private final String operation;
     private boolean success = true;

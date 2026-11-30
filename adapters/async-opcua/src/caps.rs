@@ -18,7 +18,7 @@ pub fn document() -> serde_json::Value {
         ("Aes256_Sha256_RsaPss", "SignAndEncrypt"),
     ];
     json!({
-        "schemaVersion": "1.1",
+        "schemaVersion": "1.2",
         "adapter": {"name": ADAPTER, "version": ADAPTER_VERSION},
         "stack": {"name": "async-opcua", "version": STACK_VERSION},
         "fixtureSchemaVersions": ["1.0"],

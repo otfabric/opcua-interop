@@ -169,7 +169,7 @@ namespace OpcUaInterop
         {
             using JsonDocument doc = JsonDocument.Parse(Capabilities.Document());
             JsonElement root = doc.RootElement;
-            Check(root.GetProperty("schemaVersion").GetString() == "1.1", "capabilities schemaVersion is 1.1");
+            Check(root.GetProperty("schemaVersion").GetString() == "1.2", "capabilities schemaVersion is 1.2");
             Check(root.GetProperty("adapter").GetProperty("name").GetString() == Result.Adapter,
                 "capabilities adapter.name is " + Result.Adapter);
             Check(root.GetProperty("adapter").GetProperty("version").GetString() == Capabilities.AdapterVersion,

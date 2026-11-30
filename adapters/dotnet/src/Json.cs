@@ -147,7 +147,7 @@ namespace OpcUaInterop
         public const string Adapter = "dotnet";
 
         /// <summary>The contract version of the documents (docs/CONTAINER_CONTRACT.md).</summary>
-        public const string SchemaVersion = "1.1";
+        public const string SchemaVersion = "1.2";
 
         private readonly string m_operation;
         private bool m_success = true;

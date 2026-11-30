@@ -23,7 +23,7 @@ import { extensionObjectJson } from "./structures.js";
 
 export const ADAPTER = "node-opcua";
 export const ADAPTER_VERSION = "0.21.0";
-export const SCHEMA_VERSION = "1.1";
+export const SCHEMA_VERSION = "1.2";
 
 // ---------------------------------------------------------------------------
 // Exit codes (§5)

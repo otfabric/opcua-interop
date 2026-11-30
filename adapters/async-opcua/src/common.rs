@@ -214,7 +214,7 @@ impl Envelope {
 
     pub fn to_json(&self) -> Value {
         let mut m = Map::new();
-        m.insert("schemaVersion".into(), json!("1.1"));
+        m.insert("schemaVersion".into(), json!("1.2"));
         m.insert("adapter".into(), json!(ADAPTER));
         m.insert("operation".into(), json!(self.operation));
         m.insert("success".into(), json!(self.success));

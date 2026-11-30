@@ -18,7 +18,7 @@ import (
 const adapterName = "otfabric"
 
 // contractVersion is the schemaVersion of every document (docs/CONTAINER_CONTRACT.md).
-const contractVersion = "1.1"
+const contractVersion = "1.2"
 
 // Set with -ldflags by the Dockerfile.
 var (

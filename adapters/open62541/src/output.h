@@ -7,7 +7,7 @@
  * No global state other than stdout itself.
  *
  * Every client command emits exactly one JSON object in this order:
- *   {"schemaVersion":"1.1","adapter":"...","operation":"...",
+ *   {"schemaVersion":"1.2","adapter":"...","operation":"...",
  *    "success":...,"serviceResult":{...},"results":[...],"error":...}
  */
 
@@ -15,7 +15,7 @@
  * Top-level envelope primitives
  * ---------------------------------------------------------------------- */
 
-/* Emit: {"schemaVersion":"1.1","adapter":"<adapter>","operation":"<op>", */
+/* Emit: {"schemaVersion":"1.2","adapter":"<adapter>","operation":"<op>", */
 void output_begin(const char *adapter, const char *op);
 
 /* Emit: ,"success":true|false, */
