@@ -5,7 +5,7 @@
 # No source archive hash is recorded: package registries and the open62541
 # tag are the pins; the open62541 build checks that the tag is tag_commit.
 
-interop_version: "0.22.0"
+interop_version: "0.22.1"
 contract_version: "1.2"        # docs/CONTAINER_CONTRACT.md, schemaVersion of every document
 fixture_schema: "1.0"          # fixtures/schema/opcua-fixture.schema.json
 
@@ -80,7 +80,7 @@ implementations:
     status: published
     upstream: "node-opcua"
     repository: "https://github.com/node-opcua/node-opcua"
-    version: "2.187.32"
+    version: "2.189.0"
     license: "MIT"
     language: "TypeScript"
     independent_engine: true
@@ -101,11 +101,11 @@ implementations:
       - adapters/asyncua/requirements.in
 
 base_images:
-  debian: "docker.io/library/debian:bookworm-slim@sha256:734a72b3d6142a71993b4bc580ca01d8ca687f77a2c422d96a961d3376b179bc"
+  debian: "docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
   debian_dated: "docker.io/library/debian:bookworm-20261005-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587"
   rust: "docker.io/library/rust:1.99.0-slim-bookworm@sha256:2c3a22f0a5533ea2dd5a16627bc841228151faa2d4de2644ac9987e4a2f1f2fa"
   maven: "docker.io/library/maven:3.9.16-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976"
-  temurin_jre: "docker.io/library/eclipse-temurin:25-jre-jammy@sha256:a4e9fb35b48412cafbf036dabe201f22ee5e96f789e975bd6866ba0cbec45d17"
+  temurin_jre: "docker.io/library/eclipse-temurin:25-jre-jammy@sha256:1c6798886da1ae157e6c751cedb80eacf15d883e651ffe9acdcc534c19f482de"
   dotnet_sdk: "mcr.microsoft.com/dotnet/sdk:10.0.402-noble@sha256:747cbade5bfd918a175ac32f8f1d931edec2c7d0d5397a3de72eaef1ac1f66d2"
   dotnet_runtime: "mcr.microsoft.com/dotnet/runtime:10.0.13-alpine3.24@sha256:6a97a629f6c44e7263b41175e79cb9aeb1df631d3714e74e80a4ddd016258646"
   dotnet_aspnet: "mcr.microsoft.com/dotnet/aspnet:10.0.13-alpine3.24@sha256:ecf8dcbaab8ebc4bdfb2322d6fe4217bbb118894310ebb6d53c580874ab4b27d"

@@ -85,6 +85,28 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.22.1
+
+**Date:** 2026-11-30
+**Previous release:** v0.22.0
+
+### Changed
+
+- The container contract (1.2) and the fixtures are unchanged.
+- node-opcua: 2.189.0 (was 2.187.32), with `node-opcua-types`, `node-opcua-server-configuration`, `node-opcua-extension-object` and `node-opcua-factory` 2.189.0. Of the upstream changes, these can reach a consumer of the image: `UpdateCertificate` of the application group answers `BadCertificateUriInvalid` when the application URI of the certificate is not the server's, and a TrustList change no longer closes a SecureChannel that the server is refusing, so the client receives the refusal. The known deviation `node-opcua-renewal-old-token` still reproduces: `server_secure_channel_layer.ts` is unchanged, and the waiver and its evidence now name 2.189.0.
+- Base images, the same tags at their current digests: `debian:bookworm-slim` and `eclipse-temurin:25-jre-jammy`.
+- THIRD_PARTY_NOTICES.md names the pinned versions of node-opcua and UA-.NETStandard (2.0.2).
+
+### Own image (`own/go-opcua`, not part of this release)
+
+This reaches users with the next manual build of `opcua-interop-otfabric`:
+
+- `debian:bookworm-slim` at its current digest.
+
+Every adapter reports version 0.22.1 (`make check-release VERSION=v0.22.1`).
+
+---
+
 ## v0.22.0
 
 **Date:** 2026-11-30

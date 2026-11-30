@@ -7,9 +7,9 @@ The repository's own adapters, fixtures, scripts and documentation are MIT ([LIC
 | `opcua-interop-open62541` | open62541 | v1.5.10 | MPL-2.0 | https://github.com/open62541/open62541 |
 | `opcua-interop-milo` | Eclipse Milo | 1.1.8 | EPL-2.0 | https://github.com/eclipse-milo/milo |
 | `opcua-interop-async-opcua` | async-opcua | 0.19.0 | MPL-2.0 | https://github.com/FreeOpcUa/async-opcua |
-| `opcua-interop-dotnet` | OPC Foundation UA-.NETStandard | 2.0.1 | OPC Foundation MIT License 1.00 (`requireLicenseAcceptance` on NuGet) | https://github.com/OPCFoundation/UA-.NETStandard |
-| `opcua-interop-dotnet-gds` | OPC Foundation UA-.NETStandard GDS | 2.0.1 | OPC Foundation MIT License 1.00 (`requireLicenseAcceptance` on NuGet) | https://github.com/OPCFoundation/UA-.NETStandard |
-| `opcua-interop-node-opcua` | node-opcua | 2.187.12 | MIT | https://github.com/node-opcua/node-opcua |
+| `opcua-interop-dotnet` | OPC Foundation UA-.NETStandard | 2.0.2 | OPC Foundation MIT License 1.00 (`requireLicenseAcceptance` on NuGet) | https://github.com/OPCFoundation/UA-.NETStandard |
+| `opcua-interop-dotnet-gds` | OPC Foundation UA-.NETStandard GDS | 2.0.2 | OPC Foundation MIT License 1.00 (`requireLicenseAcceptance` on NuGet) | https://github.com/OPCFoundation/UA-.NETStandard |
+| `opcua-interop-node-opcua` | node-opcua | 2.189.0 | MIT | https://github.com/node-opcua/node-opcua |
 | `opcua-interop-asyncua` | opcua-asyncio (PyPI `asyncua`) | 2.1.0 | LGPL-3.0-or-later | https://github.com/FreeOpcUa/opcua-asyncio |
 | `opcua-interop-otfabric` | go-opcua (OT Fabric's own stack, not in a harness release) | latest release when built | MIT | https://github.com/otfabric/go-opcua |
 
