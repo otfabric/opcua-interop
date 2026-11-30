@@ -1679,6 +1679,12 @@ OpenAPI profiles are never selected. The flag is about the Session:
   `opcua+uajson` and sends the Compact JSON encoding; over HTTPS its Content-Type is
   `application/opcua+uajson`. Both compare the host name of the server's TLS
   certificate with `--endpoint`: use a DNS name of the certificate.
+- Over HTTPS UA-.NETStandard 2.0.2 can leave the JSON mapping after CreateSession: it takes over
+  the description of the first endpoint in the server's ServerEndpoints with the same scheme, port,
+  policy and mode, without comparing its TransportProfileUri
+  ([UA-.NETStandard#5219](https://github.com/OPCFoundation/UA-.NETStandard/issues/5219)). With a
+  server that lists `https-uabinary` before `https-uajson` for the URL, CreateSession alone is JSON
+  and the rest of the Session is binary. The WebSocket mapping is not affected in the runs so far.
 
 Over TLS the client validates the server's TLS certificate
 against `--trust-list` (without `--trust-list` every certificate is accepted,
