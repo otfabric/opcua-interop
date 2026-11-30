@@ -210,6 +210,7 @@ namespace OpcUaInterop
                     resolver,
                     MaxNetworkMessageSize);
                 await app.StartAsync(ct).ConfigureAwait(false);
+                await nodes.AddPubSubStatusAsync(app, ct).ConfigureAwait(false);
             }
             catch (Exception)
             {

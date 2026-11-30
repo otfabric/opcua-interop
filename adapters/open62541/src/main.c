@@ -84,6 +84,7 @@ static void print_pubsub_capabilities(void) {
     printf("    \"sks\": {\"server\": true, \"pull\": true, \"push\": true,\n");
     printf("            \"methods\": [\"GetSecurityKeys\", \"SetSecurityKeys\", \"AddSecurityGroup\", \"RemoveSecurityGroup\"]},\n");
     printf("    \"informationModel\": true,\n");
+    printf("    \"componentStatus\": true,\n");
     printf("    \"informationModelMethods\": [\n");
     printf("      \"AddConnection\", \"RemoveConnection\", \"AddWriterGroup\", \"AddReaderGroup\", \"RemoveGroup\",\n");
     printf("      \"AddDataSetWriter\", \"RemoveDataSetWriter\", \"AddDataSetReader\", \"RemoveDataSetReader\",\n");
@@ -98,8 +99,8 @@ static void print_pubsub_capabilities(void) {
 
 static int cmd_print_capabilities(void) {
     printf("{\n");
-    printf("  \"schemaVersion\": \"1.1\",\n");
-    printf("  \"adapter\": {\"name\": \"open62541\", \"version\": \"0.21.0\"},\n");
+    printf("  \"schemaVersion\": \"1.2\",\n");
+    printf("  \"adapter\": {\"name\": \"open62541\", \"version\": \"0.22.0\"},\n");
     printf("  \"stack\": {\"name\": \"open62541\", \"version\": \"1.5.10\"},\n");
     printf("  \"fixtureSchemaVersions\": [\"1.0\"],\n");
     printf("  \"roles\": [\"client\", \"server\"],\n");

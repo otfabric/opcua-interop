@@ -1683,6 +1683,11 @@ async def run_async(op: str, argv: list[str]) -> int:
         for f, why in UNSUPPORTED_FLAGS.items():
             if args.has(f):
                 raise InputError(f"{f}: {why}")
+        encoding = args.get("--transport-encoding")
+        if encoding not in (None, "binary"):
+            raise InputError(
+                f"--transport-encoding {encoding} is not supported: asyncua has only opc.tcp with UA Binary (binary)"
+            )
         if op not in COMMANDS:
             log(f"unknown client subcommand: {op}")
             return 1

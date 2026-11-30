@@ -76,7 +76,7 @@ func classify(err error) outcome {
 // globals are the flags of every command (§1).
 type globals struct {
 	endpoint, policy, mode, cert, key, user string
-	password                                string
+	password, transportEncoding             string
 	userSet                                 bool
 	trust                                   repeated
 	connect, request, disconnect            float64
@@ -94,6 +94,7 @@ func (g *globals) define(fs *flag.FlagSet) {
 	fs.StringVar(&g.endpoint, "endpoint", "", "OPC UA endpoint URL")
 	fs.StringVar(&g.policy, "security-policy", "None", "security policy")
 	fs.StringVar(&g.mode, "security-mode", "None", "security mode")
+	fs.StringVar(&g.transportEncoding, "transport-encoding", "binary", "encoding of the opc.wss / opc.https transport: binary")
 	fs.StringVar(&g.cert, "certificate", "", "application certificate")
 	fs.StringVar(&g.key, "private-key", "", "private key")
 	fs.Var(&g.trust, "trust-list", "trusted certificate, repeatable")
@@ -116,6 +117,9 @@ func seconds(s float64) time.Duration { return time.Duration(s * float64(time.Se
 func (g *globals) validate() error {
 	if g.endpoint == "" {
 		return errors.New("--endpoint is required")
+	}
+	if g.transportEncoding != "binary" {
+		return fmt.Errorf("--transport-encoding %s is not provided by this image (binary)", g.transportEncoding)
 	}
 	if g.isReverse() && g.isTLS() {
 		return errors.New("--reverse-listen is for opc.tcp")

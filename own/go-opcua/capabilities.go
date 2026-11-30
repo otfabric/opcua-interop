@@ -98,6 +98,7 @@ func pubsubCapabilities() map[string]any {
 			"methods": []string{"GetSecurityKeys", "SetSecurityKeys", "AddSecurityGroup"}},
 		"chunking":                true,
 		"informationModel":        true,
+		"componentStatus":         true,
 		"informationModelMethods": []string{"AddConnection", "RemoveConnection"},
 		"discovery": map[string]any{"layout": "dotnet", "respond": []string{"DataSetMetaData", "DataSetWriterConfiguration"},
 			"probe": []string{"DataSetMetaData", "DataSetWriterConfiguration"}, "clientOperation": "pubsub-discover"},

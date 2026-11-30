@@ -4,7 +4,7 @@
 # Usage:
 #   pubsub-smoke.sh <adapter> [scenario ...]
 #
-# Scenarios (default: all but discovery, the open62541 set; `make pubsub` runs
+# Scenarios (default: all but discovery and reader-status, the open62541 set; `make pubsub` runs
 # this set for open62541 and the UA-.NETStandard set for dotnet):
 #   codec          UADP / JSON NetworkMessage encode → decode round trips (no transport)
 #   udp-unicast    UADP over opc.udp:// unicast, container → container
@@ -35,6 +35,10 @@
 #                  field on the wire carries the SourceTimestamp and ServerTimestamp
 #                  that the DataSetFieldContentMask selects
 #   chunking       the unicast pair with messages larger than MaxNetworkMessageSize
+#   reader-status  the Status / State of the subscriber's DataSetReader with a
+#                  MessageReceiveTimeout: Operational while the publisher runs, Error
+#                  without it, Operational when it is back (pubsub.componentStatus; not
+#                  open62541, whose reader stays in Error)
 #
 # Across stacks: PUBLISHER_ADAPTER and SUBSCRIBER_ADAPTER replace the adapter in that
 # role, CLIENT_ADAPTER the adapter whose `client` runs the checks. Unset, a scenario is
@@ -653,6 +657,47 @@ scenario_sign() {
     run_pair sign udp-secure
 }
 
+# reader_state <endpoint> <connection> <group> <reader>: the State below PublishSubscribe
+# (Part 14 9.1.10), empty when a component is not there.
+reader_state() {
+    local ep="$1" node=i=14443 name
+    shift
+    for name in "$@" Status State; do
+        node=$(client browse --endpoint "${ep}" --node "${node}" \
+            | jq -r --arg n "${name}" 'first(.results[]? | select(.browseName.name == $n) | .nodeId) // empty') || true
+        [[ -n "${node}" ]] || return 0
+    done
+    client read --endpoint "${ep}" --node "${node}" | jq -r '.results[0].value // empty' || true
+}
+
+# check_reader_state <label> <case> <want>: the State of the subscriber's reader becomes it.
+check_reader_state() {
+    local label="$1" want="$3" got="" deadline=$((SECONDS + FOLLOW_TIMEOUT))
+    at "reader-status-$2"
+    while (( SECONDS < deadline )); do
+        got=$(reader_state "opc.tcp://pubsub-subscriber:4840${ENDPOINT_PATH}" InteropSubscriber InteropReaderGroup InteropReader)
+        if [[ "${got}" == "${want}" ]]; then ok "reader-status: ${label} (${want})"; return; fi
+        sleep 1
+    done
+    fail "reader-status: ${label}: State is ${got:-not there}, want ${want}"
+}
+
+scenario_reader_status() {
+    local pubc="pubsub-smoke-pub-$$" subc="pubsub-smoke-sub-$$"
+    log "Scenario reader-status: the DataSetReader State of the subscriber"
+    derive udp-unicast-subscriber.json '.configuration.Connections[].ReaderGroups[].DataSetReaders[].MessageReceiveTimeout = 3000'
+    start_server "${subc}" pubsub-subscriber udp-unicast-subscriber.json || { reset_derived; return; }
+    start_server "${pubc}" pubsub-publisher udp-unicast-publisher.json || { stop_servers "${subc}"; reset_derived; return; }
+    check_reader_state "Operational while the publisher runs" operational 2
+    stop_servers "${pubc}"
+    check_reader_state "Error without the publisher" receive-timeout-error 3
+    if start_server "${pubc}" pubsub-publisher udp-unicast-publisher.json; then
+        check_reader_state "Operational when the publisher is back" recovered 2
+    fi
+    stop_servers "${pubc}" "${subc}"
+    reset_derived
+}
+
 # codec-cross: the documents of one stack decoded by the other, both ways.
 scenario_codec_cross() {
     local peer="${PUBLISHER_ADAPTER:?codec-cross needs PUBLISHER_ADAPTER}" peer_img="${PUB_IMG}" here_img="${IMG}"
@@ -710,6 +755,7 @@ for sc in "${SCENARIOS[@]}"; do
         datavalue)     scenario_field_encoding datavalue 7 DataValue ;;   # StatusCode, SourceTimestamp, ServerTimestamp
         rawdata)       scenario_field_encoding rawdata 32 RawData ;;
         chunking)      scenario_chunking ;;
+        reader-status) scenario_reader_status ;;
         *) echo "unknown scenario: ${sc}" >&2; exit 1 ;;
     esac
 done

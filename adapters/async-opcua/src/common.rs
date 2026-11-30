@@ -8,7 +8,7 @@ use serde_json::{json, Map, Value};
 /// print-capabilities.
 pub const ADAPTER: &str = "async-opcua";
 /// opcua-interop release this adapter belongs to.
-pub const ADAPTER_VERSION: &str = "0.21.0";
+pub const ADAPTER_VERSION: &str = "0.22.0";
 /// The async-opcua crate version the adapter is built against (Cargo.toml
 /// pins it with `=`).
 pub const STACK_VERSION: &str = "0.19.0";
@@ -214,7 +214,7 @@ impl Envelope {
 
     pub fn to_json(&self) -> Value {
         let mut m = Map::new();
-        m.insert("schemaVersion".into(), json!("1.1"));
+        m.insert("schemaVersion".into(), json!("1.2"));
         m.insert("adapter".into(), json!(ADAPTER));
         m.insert("operation".into(), json!(self.operation));
         m.insert("success".into(), json!(self.success));

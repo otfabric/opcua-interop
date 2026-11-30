@@ -79,6 +79,11 @@ public class ClientCommand {
             throw new InputException(
                 "--reverse-listen: reverse connect (ReverseHello) is not implemented by Eclipse Milo 1.1.8");
         }
+        String encoding = findArg(args, "--transport-encoding");
+        if (encoding != null && !encoding.equals("binary")) {
+            throw new InputException("--transport-encoding " + encoding
+                + " is not supported: Eclipse Milo 1.1.8 has no WSS or HTTPS client transport (binary)");
+        }
         String policy = findArg(args, "--security-policy");
         if (policy != null && !KNOWN_POLICIES.contains(policy)) {
             throw new InputException("--security-policy " + policy

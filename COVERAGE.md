@@ -22,9 +22,9 @@ in its own tests. The contract has the operations: [docs/CONTAINER_CONTRACT.md](
 | Certificate management (Part 12 push) | `push` | no |
 | Global Discovery Server (Part 12 pull) | `dotnet-gds`, `gds-pull` | `dotnet-gds` against itself |
 | Reverse connect | open62541, async-opcua, node-opcua | no |
-| Other transports | `opc.https`, `opc.wss` on UA-.NETStandard | no |
+| Other transports | `opc.https`, `opc.wss` on UA-.NETStandard, its client also with UA JSON (`--transport-encoding json`) | no (UA JSON: UA-.NETStandard against itself) |
 | Data encodings | `codec`: JSON, XML (open62541, Milo, UA-.NETStandard) | yes, per [tests/codec-cases.tsv](tests/codec-cases.tsv) |
-| PubSub (Part 14) | open62541 and UA-.NETStandard: UDP, MQTT, UADP, JSON, message security; open62541 also SKS and the information model | each stack against itself: `make pubsub` |
+| PubSub (Part 14) | open62541 and UA-.NETStandard: UDP, MQTT, UADP, JSON, message security; open62541 also SKS and the information model, UA-.NETStandard the states of its components | each stack against itself: `make pubsub` |
 | Shutdown | SIGTERM exits 0 | each image |
 
 ## Not provided on purpose

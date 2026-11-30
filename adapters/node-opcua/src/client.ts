@@ -2785,6 +2785,10 @@ export async function clientCommand(argv: string[]): Promise<number> {
     }
     let code: number;
     try {
+        const encoding = a.get("--transport-encoding");
+        if (encoding !== undefined && encoding !== "binary") {
+            throw new InputError(`--transport-encoding ${encoding} is not supported: node-opcua has only opc.tcp with UA Binary (binary)`);
+        }
         code = await cmd(a, r);
     } catch (e) {
         if (e instanceof InputError) {

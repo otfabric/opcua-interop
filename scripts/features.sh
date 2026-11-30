@@ -288,6 +288,32 @@ run_transports() {
     stop_server "${name}"
 }
 
+# run_json_transports <client> <server>: --transport-encoding json over opc.https and
+# opc.wss (docs/CONTAINER_CONTRACT.md 9). The server is reached by a DNS name of its
+# certificate: a client may compare the host name of the TLS certificate.
+run_json_transports() {
+    local c="$1" s="$2" host="$2" name="json-${RUN_ID}" out cert scheme url rc
+    local json=(--transport-encoding json --trust-list /pki/ca/ca.crt --username test-user --password test-password)
+    prepare_pki
+    cert=$(identity_of "${s}" server)
+    log "features: ${c} client, ${s} server, UA JSON over opc.https and opc.wss"
+    server_up "${name}" "${s}" --host "${host}" --certificate "/pki/${cert}/cert.crt" --private-key "/pki/${cert}/cert.key" \
+        --pki-dir "/pki/${cert}/pki" --https-port 4843 --wss-port 4844 || return 0
+    for scheme in https:4843 wss:4844; do
+        has_cap "${c}" client "transport-${scheme%:*}-json" || continue
+        url="opc.${scheme%:*}://${host}:${scheme#*:}${ENDPOINT_PATH}"
+        out=$(run_client "${c}" read --endpoint "${url}" --node "${MODEL}Scalar.Int32" "${json[@]}")
+        check_known "transport.${scheme%:*}-json-read" "${c}" "${s}" "${READ_OK}" "${out}"
+        out=$(run_client "${c}" write --endpoint "${url}" --node "${MODEL}Access.ReadWrite" --type Int32 --value 78 "${json[@]}")
+        check_known "transport.${scheme%:*}-json-write" "${c}" "${s}" '.success == true and .results[0].statusCode.severity == "Good"' "${out}"
+        out=$(run_client "${c}" subscribe --endpoint "${url}" --node "${MODEL}Dynamic.Counter" --notifications 3 --timeout-ms 15000 "${json[@]}")
+        check_known "transport.${scheme%:*}-json-subscribe" "${c}" "${s}" '.success == true and (.results[0].notifications | length) == 3' "${out}"
+    done
+    out=$(run_client "${c}" endpoints --endpoint "opc.wss://${host}:4844${ENDPOINT_PATH}" "${json[@]}"); rc=$?
+    check_exit transport.json-endpoints-is-refused "${c}" "${s}" 2 '.success == false and .error.category == "input"' "${out}" "${rc}"
+    stop_server "${name}"
+}
+
 # run_codec_literals <adapter>: codec documents the shared table does not reach: the
 # verbose JSON form, DataValues, matrices and a document that does not decode.
 run_codec_literals() {

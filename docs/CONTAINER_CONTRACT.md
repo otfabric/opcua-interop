@@ -1,10 +1,11 @@
 # opcua-interop Container Contract
 
-Version: **1.1**
+Version: **1.2**
 
 | Version | Change |
 |---------|--------|
-| 1.1 | Current. Additive, `schemaVersion` `"1.1"` in every document: an ExtensionObject that the stack decoded has the member `structure` (§7.1, clientFeatures `structured-values`), its `dataTypeName` comes from every adapter that decoded it, `typeId`, `encoding` and `body` are left out when they cannot be established, and `endpoints` reports `serverCertificate` (§4). The schemas accept `"1.0"` and `"1.1"`; a consumer that reads 1.0 documents reads 1.1 documents unchanged unless it compares `schemaVersion` or rejects unknown members. |
+| 1.2 | Current. Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
+| 1.1 | Additive, `schemaVersion` `"1.1"` in every document: an ExtensionObject that the stack decoded has the member `structure` (§7.1, clientFeatures `structured-values`), its `dataTypeName` comes from every adapter that decoded it, `typeId`, `encoding` and `body` are left out when they cannot be established, and `endpoints` reports `serverCertificate` (§4). The schemas accept `"1.0"` and `"1.1"`; a consumer that reads 1.0 documents reads 1.1 documents unchanged unless it compares `schemaVersion` or rejects unknown members. |
 | 1.0 | Only moved since it was published as `docs/CLIENT_CONTRACT.md`: section 13 is now [CAPABILITIES.md](CAPABILITIES.md), the other sections keep their numbers and text. No command, flag or JSON document changed, so the version stays 1.0.`schemas/client-result.schema.json` now accepts what the released images already send (`serverTimestamp` of a read, `securityLevel` and `userIdentityTokens` of an endpoint, the adapter `otfabric`, a subscribe result that fits two result shapes). |
 
 This document defines the stable external interface for the `client` subcommand of
@@ -69,6 +70,7 @@ refused with exit 2 / `error.category = "input"` — never silently ignored.
 | `--password <secret>` | Password for UserName identity token | — |
 | `--channel-lifetime-ms <n>` | Requested SecureChannel lifetime in ms; small values force SecurityToken renewals during the command | stack default |
 | `--application-uri <uri>` | Client ApplicationUri sent in CreateSession (open62541, async-opcua, dotnet, node-opcua, asyncua) | URI SAN of `--certificate`, else stack default |
+| `--transport-encoding binary\|json` | The encoding of the Session on an `opc.wss://` or `opc.https://` endpoint (§9; `json`: dotnet, adapters that declare `transport-wss-json` / `transport-https-json`). Every other adapter takes `binary` only and refuses `json` (exit 2) | `binary` |
 | `--reverse-listen <port>` | Do not dial: listen on `<port>` and wait for the server's ReverseHello (open62541, async-opcua, node-opcua; see below) | — |
 | `--reverse-timeout-ms <n>` | How long to wait for the reverse connection | 30000 |
 | `--reverse-server-uri <uri>` | Fail (exit 3, `BadServerUriInvalid`) unless the reverse-connected server's `ServerArray[0]` equals `<uri>` | — |
@@ -655,7 +657,7 @@ Every command produces exactly this top-level shape:
 
 ```json
 {
-  "schemaVersion": "1.1",
+  "schemaVersion": "1.2",
   "adapter":        "<string>",
   "operation":      "<string>",
   "success":        <bool>,
@@ -1659,9 +1661,26 @@ URL selects a `uatcp-uasc-uabinary` endpoint, `opc.wss://` (or `wss://`) a
 `wss-uasc-uabinary` endpoint and `opc.https://` (or `https://`) an
 `https-uabinary` endpoint (Part 6 §7.4, §7.5; adapters that declare
 `transport-wss` / `transport-https`, §13). An endpoint without a
-TransportProfileUri counts by the scheme of its URL. The JSON twins of the
-WSS / HTTPS endpoints (`wss-uajson`, `https-uajson`, the OpenAPI profiles) are
-never selected. Over TLS the client validates the server's TLS certificate
+TransportProfileUri counts by the scheme of its URL, as binary.
+
+`--transport-encoding json` selects the JSON mapping of that transport instead:
+the `wss-uajson` endpoint of an `opc.wss://` URL, the `https-uajson` endpoint of
+an `opc.https://` URL (Part 6 §7.4, §7.5; clientFeatures `transport-wss-json` /
+`transport-https-json`), with the requested policy and mode. Without such an endpoint: exit 3. The
+OpenAPI profiles are never selected. The flag is about the Session:
+
+- GetEndpoints that precedes it uses the binary mapping of the same URL (the
+  discovery client of UA-.NETStandard has no other), so a server has to serve
+  both mappings on that URL.
+- The operations without a Session (`endpoints`, `find-servers`,
+  `find-servers-on-network`, `register-server`, `codec`, `pubsub-discover`) refuse
+  `json`, as does an `opc.tcp://` endpoint and any other value of the flag (exit 2).
+- UA-.NETStandard 2.0.2 opens a WebSocket per request with the sub-protocol
+  `opcua+uajson` and sends the Compact JSON encoding; over HTTPS its Content-Type is
+  `application/opcua+uajson`. Both compare the host name of the server's TLS
+  certificate with `--endpoint`: use a DNS name of the certificate.
+
+Over TLS the client validates the server's TLS certificate
 against `--trust-list` (without `--trust-list` every certificate is accepted,
 as for the application certificate).
 
@@ -2345,6 +2364,7 @@ open62541:
   "keySources": ["static", "sks-pull", "sks-push", "sks-server"],
   "sks": {"server": true, "pull": true, "push": true, "methods": ["GetSecurityKeys", "SetSecurityKeys", "AddSecurityGroup", "RemoveSecurityGroup"]},
   "informationModel": true,
+  "componentStatus": true,
   "informationModelMethods": ["AddConnection", "RemoveConnection", "AddWriterGroup", "AddReaderGroup", "RemoveGroup", "…"],
   "codecOps": ["pubsub-uadp-encode", "pubsub-uadp-decode", "pubsub-json-encode", "pubsub-json-decode"],
   "codecSecurity": false
@@ -2373,6 +2393,7 @@ UA-.NETStandard (adapter 0.10.0):
   "keySources": ["static"],
   "sks": {"server": false, "pull": false, "push": false},
   "informationModel": false,
+  "componentStatus": true,
   "chunking": true,
   "discovery": {"layout": "dotnet", "respond": ["DataSetMetaData", "DataSetWriterConfiguration"],
                 "probe": ["DataSetMetaData", "DataSetWriterConfiguration"], "clientOperation": "pubsub-discover"},
@@ -2388,6 +2409,11 @@ size makes the publisher send chunk NetworkMessages, and subscribers
 reassemble them), `discovery` (UADP discovery, Part 14 §7.2.4.6: `layout`
 `spec` or `dotnet` (§14.13), the announcement types a publisher sends when
 probed (`respond`), the probe types `clientOperation` sends (`probe`)).
+
+`componentStatus` (absent = not offered): with `--pubsub-config`, every connection, group,
+writer and reader is an Object below PublishSubscribe (i=14443) with `Status` /
+`State` (Int32 PubSubState, Part 14 §9.1.10) that follows the running component. It
+says nothing about Methods: those are `informationModel` (§14.6).
 
 Milo:
 
@@ -2460,10 +2486,30 @@ up to 65535 bytes. The version is the top-level `mqtt.protocolVersion`:
 | `"3.1.1"`, `"3.1"` | ✓ | — the stack sets the MQTT 5 ContentType on every publication and MQTTnet refuses it below 5.0; a WriterGroup on an MQTT connection is refused (exit 1) |
 
 **Not offered** (refused with exit 1, or absent): `serveSks` and `sksClient`
-(static keys only, `keySources: ["static"]`), SKS push (the server has no
-`PublishSubscribe` object: `informationModel: false`, no SetSecurityKeys),
-the PublishSubscribe information model, raw Ethernet and AMQP (not in the
+(static keys only, `keySources: ["static"]`), SKS push (`PublishSubscribe` is there
+as in every NodeSet, without Methods behind it: no SetSecurityKeys), the
+PublishSubscribe information model (`informationModel: false`; its states, see
+below, are the exception), raw Ethernet and AMQP (not in the
 stack), PublishedEvents and SubscribedDataSetMirror, JSON message security.
+
+**Component status** (`componentStatus`, §14.11). Below `PublishSubscribe`
+(i=14443) the adapter adds one Object per running connection, WriterGroup,
+DataSetWriter, ReaderGroup and DataSetReader, with the types and references of
+Part 14 (HasPubSubConnection, HasWriterGroup, HasDataSetWriter, HasReaderGroup,
+HasDataSetReader) and the configured name as BrowseName, each with the child
+`Status` (PubSubStatusType) and its Variable `State` (Int32 PubSubState, read-only,
+§14.6). Its value is the state of the stack's own state machine (`IPubSubApplication`): the
+adapter shows it and does nothing else. The components are those after the
+adaptations above, so the send-only connection `<connection>/<writer group>` and the
+ReaderGroup `<connection>/probes` are among them, and a WriterGroup with a destination is
+below the former. Browse for the nodes: the NodeIds are numbered. There are no
+`Enable` / `Disable` Methods, none of the Properties the types require, and
+`PublishSubscribe.Status` is not bound.
+
+| DataSetReader | Opc.Ua.PubSub 2.0.2 |
+|---------------|---------------------|
+| `MessageReceiveTimeout` passes without a DataSetMessage, also before the first | Error (`BadTimeout`), checked once a second |
+| a DataSetMessage arrives, KeepAlive included | Operational, also from Error (open62541 stays in Error, §14.10) |
 
 **Codec** (§14.9, with the stack's UadpEncoder / UadpDecoder and
 JsonEncoder / JsonDecoder; `codecSecurity: false`). The description format is
@@ -2516,8 +2562,9 @@ layout to answer it.
 
 **Smoke.** `make smoke-pubsub-dotnet` (`scripts/pubsub-smoke.sh` with the
 dotnet image) runs the scenarios `codec`, `udp-unicast`, `udp-multicast`,
-`mqtt-uadp`, `mqtt-json`, `udp-secure` and `discovery` (a
-`pubsub-discover` of both types against the multicast publisher) on the
+`mqtt-uadp`, `mqtt-json`, `udp-secure`, `discovery` (a
+`pubsub-discover` of both types against the multicast publisher), `datavalue`
+and `reader-status` (the State of a DataSetReader with a `MessageReceiveTimeout`) on the
 example files of `fixtures/pubsub/`; the SKS and information-model scenarios
 do not apply.
 

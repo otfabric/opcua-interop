@@ -535,6 +535,10 @@ namespace OpcUaInterop
             {
                 throw new InputException("--reverse-listen: client reverse connect is not wired in this adapter");
             }
+            if (a.Has("--transport-encoding") && a.Get("--transport-encoding") != "binary")
+            {
+                throw new InputException("--transport-encoding: this adapter has only opc.tcp with UA Binary (binary)");
+            }
             c.PolicyName = a.Get("--security-policy") ?? "None";
             string modeName = a.Get("--security-mode") ?? "None";
             c.PolicyUri = Pki.PolicyUri(c.PolicyName);

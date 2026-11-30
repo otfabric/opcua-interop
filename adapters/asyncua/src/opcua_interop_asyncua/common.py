@@ -20,8 +20,8 @@ from asyncua.ua import ua_binary
 from asyncua.ua import status_codes
 
 ADAPTER = "asyncua"
-ADAPTER_VERSION = "0.21.0"
-SCHEMA_VERSION = "1.1"
+ADAPTER_VERSION = "0.22.0"
+SCHEMA_VERSION = "1.2"
 
 # OPC UA DateTime "zero" (1601-01-01) as decoded by asyncua.
 _EPOCH_1601 = datetime(1601, 1, 1, tzinfo=timezone.utc)

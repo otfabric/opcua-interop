@@ -4754,6 +4754,15 @@ int client_run(int argc, char **argv) {
     }
 
     const char *sub = argv[1];
+    const char *encoding = find_arg(argc, argv, "--transport-encoding");
+    if (encoding && strcmp(encoding, "binary") != 0) {
+        output_begin("open62541", sub);
+        output_success(0);
+        output_service_result(UA_STATUSCODE_BADINVALIDARGUMENT);
+        output_error("input", "--transport-encoding: open62541 v1.5.10 has only opc.tcp with UA Binary (binary)");
+        output_end();
+        return 2;
+    }
     if (strcmp(sub, "endpoints")              == 0) return cmd_endpoints(argc - 1, argv + 1);
     if (strcmp(sub, "find-servers")           == 0) return cmd_find_servers(argc - 1, argv + 1);
     if (strcmp(sub, "read")                   == 0) return cmd_read(argc - 1, argv + 1);

@@ -7,7 +7,7 @@ namespace OpcUaInterop
     /// <summary>print-capabilities (docs/CAPABILITIES.md, schemas/capabilities.schema.json).</summary>
     internal static class Capabilities
     {
-        public const string AdapterVersion = "0.21.0";
+        public const string AdapterVersion = "0.22.0";
 
         /// <summary>The UA-.NETStandard package version the adapter runs on.</summary>
         public static string StackVersion
@@ -58,6 +58,8 @@ namespace OpcUaInterop
                     "codec-json", "codec-xml", "codec-json-verbose", "codec-pubsub",
                     // --endpoint opc.https://… / opc.wss://… (https-uabinary, wss-uasc-uabinary)
                     "transport-https", "transport-wss",
+                    // --transport-encoding json: https-uajson, wss-uajson (§9)
+                    "transport-https-json", "transport-wss-json",
                     // client push: --group, the Part 12 1.05 methods, TransactionDiagnostics (§15)
                     "push-groups", "push-certificates", "push-transaction-diagnostics",
                     // "structure" of an ExtensionObject (§7.1), from the object the stack decoded
@@ -120,6 +122,8 @@ namespace OpcUaInterop
             ["keySources"] = Json.Strings(["static"]),
             ["sks"] = new JsonObject { ["server"] = false, ["pull"] = false, ["push"] = false },
             ["informationModel"] = false,
+            // Status / State of every component below PublishSubscribe (InteropNodeManager.PubSub.cs)
+            ["componentStatus"] = true,
             ["chunking"] = true,
             ["discovery"] = new JsonObject
             {

@@ -31,8 +31,8 @@ class CapabilitiesTest(unittest.TestCase):
 
     def test_document(self):
         c = self.caps
-        self.assertEqual(c["schemaVersion"], "1.1")
-        self.assertEqual(c["adapter"], {"name": "asyncua", "version": "0.21.0"})
+        self.assertEqual(c["schemaVersion"], "1.2")
+        self.assertEqual(c["adapter"], {"name": "asyncua", "version": "0.22.0"})
         self.assertEqual(c["stack"]["name"], "opcua-asyncio")
         self.assertRegex(c["stack"]["version"], r"^\d+\.\d+\.\d+$")
         self.assertEqual(c["roles"], ["client", "server"])
@@ -73,6 +73,12 @@ class ClientRefusalTest(unittest.TestCase):
 
     def test_reverse_listen(self):
         self.assertRefused("read", "--endpoint", "opc.tcp://localhost:4840", "--node", "i=2258", "--reverse-listen", "4855")
+
+    def test_transport_encoding(self):
+        for value in ("json", "xml"):
+            self.assertRefused("read", "--endpoint", "opc.tcp://127.0.0.1:1", "--node", "i=2258", "--transport-encoding", value)
+        rc, out = run_client("read", "--endpoint", "opc.tcp://127.0.0.1:1", "--node", "i=2258", "--transport-encoding", "binary")
+        self.assertEqual(rc, 3, out)
 
     def test_ecc_policy(self):
         out = self.assertRefused("read", "--endpoint", "opc.tcp://127.0.0.1:1", "--node", "i=2258",

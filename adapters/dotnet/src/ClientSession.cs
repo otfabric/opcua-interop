@@ -36,6 +36,9 @@ namespace OpcUaInterop
         public int ConnectTimeoutMs { get; private set; }
         public int RequestTimeoutMs { get; private set; }
         public int DisconnectTimeoutMs { get; private set; }
+
+        /// <summary>--transport-encoding json: the Session uses the JSON mapping of the transport (§9).</summary>
+        public bool JsonEncoding { get; private set; }
         public ISession Session { get; private set; }
 
         public static readonly HashSet<string> SupportedPolicies =
@@ -52,6 +55,7 @@ namespace OpcUaInterop
             {
                 throw new InputException("missing --endpoint");
             }
+            c.JsonEncoding = ParseTransportEncoding(a, c.EndpointUrl);
             if (a.Has("--reverse-listen") || a.Has("--reverse-server-uri"))
             {
                 throw new InputException("--reverse-listen: client reverse connect is not wired in this adapter");
@@ -224,8 +228,9 @@ namespace OpcUaInterop
                 throw new TransportException("GetEndpoints " + EndpointUrl + ": " + e.Message, e.StatusCode.Code);
             }
             // the transport of --endpoint: opc.tcp, opc.wss (wss-uasc-uabinary) or opc.https
-            // (https-uabinary); the JSON twins of the WSS / HTTPS endpoints are skipped
-            string profile = TransportProfileOf(EndpointUrl);
+            // (https-uabinary), or with --transport-encoding json the JSON mapping of the latter two
+            // (wss-uajson, https-uajson); GetEndpoints itself always uses the binary mapping
+            string profile = TransportProfileOf(EndpointUrl, JsonEncoding);
             EndpointDescription chosen = null;
             foreach (EndpointDescription ep in eps)
             {
@@ -239,7 +244,8 @@ namespace OpcUaInterop
             }
             if (chosen == null)
             {
-                throw new TransportException("no endpoint with SecurityPolicy=" + PolicyName + " and MessageSecurityMode=" + Mode + " at " + EndpointUrl);
+                throw new TransportException("no endpoint with SecurityPolicy=" + PolicyName + " and MessageSecurityMode=" + Mode +
+                    (JsonEncoding ? " and TransportProfileUri=" + profile : string.Empty) + " at " + EndpointUrl);
             }
             // dial the URL we were given (the advertised host may not resolve here)
             chosen.EndpointUrl = EndpointUrl;
@@ -289,16 +295,42 @@ namespace OpcUaInterop
             return Session;
         }
 
-        /// <summary>The binary transport profile of an endpoint URL, by its scheme.</summary>
-        public static string TransportProfileOf(string url)
+        /// <summary>
+        /// The transport profile of an endpoint URL, by its scheme: the binary mapping, or with json
+        /// the JSON mapping of WSS and HTTPS (Part 6 §7.4, §7.5).
+        /// </summary>
+        public static string TransportProfileOf(string url, bool json = false)
         {
             string scheme = url == null ? string.Empty : url.Split("://")[0].ToLowerInvariant();
             return scheme switch
             {
-                "opc.wss" or "wss" => Profiles.UaWssTransport,
-                "opc.https" or "https" => Profiles.HttpsBinaryTransport,
+                "opc.wss" or "wss" => json ? Profiles.UaWssJsonTransport : Profiles.UaWssTransport,
+                "opc.https" or "https" => json ? Profiles.HttpsJsonTransport : Profiles.HttpsBinaryTransport,
                 _ => Profiles.UaTcpTransport
             };
+        }
+
+        /// <summary>--transport-encoding binary|json (§1); true for json, which only WSS and HTTPS have.</summary>
+        internal static bool ParseTransportEncoding(Args a, string url)
+        {
+            if (!a.Has("--transport-encoding"))
+            {
+                return false;
+            }
+            string value = a.Get("--transport-encoding");
+            switch (value)
+            {
+                case "binary":
+                    return false;
+                case "json":
+                    if (TransportProfileOf(url, true) == Profiles.UaTcpTransport)
+                    {
+                        throw new InputException("--transport-encoding json needs an opc.wss:// or opc.https:// --endpoint");
+                    }
+                    return true;
+                default:
+                    throw new InputException("invalid --transport-encoding " + value + " (binary|json)");
+            }
         }
 
         /// <summary>Resolves a --node argument (nsu= through the session NamespaceArray).</summary>
