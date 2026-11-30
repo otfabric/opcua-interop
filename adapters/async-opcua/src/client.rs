@@ -606,6 +606,17 @@ pub const OPERATIONS: [&str; 22] = [
     "gds-pull",
 ];
 
+/// `--transport-encoding` other than `binary`: the stack has only opc.tcp with UA Binary.
+fn refuse_transport_encoding(args: &[String]) -> Option<Failure> {
+    let i = args.iter().rposition(|a| a == "--transport-encoding")?;
+    match args.get(i + 1).map(String::as_str) {
+        Some("binary") => None,
+        _ => Some(Failure::input(
+            "--transport-encoding: async-opcua has only opc.tcp with UA Binary (binary)",
+        )),
+    }
+}
+
 pub async fn run(args: &[String]) -> i32 {
     let Some(sub) = args.first() else {
         eprintln!("usage: client <subcmd> --endpoint <url> [flags]");
@@ -614,6 +625,9 @@ pub async fn run(args: &[String]) -> i32 {
     let rest = &args[1..];
     if sub == "codec" {
         return crate::codec::run(rest).await;
+    }
+    if let Some(f) = refuse_transport_encoding(rest) {
+        return Envelope::new(sub).fail(&f).emit();
     }
     if sub == "find-servers-on-network" {
         return run_op(sub, rest, |o| Box::pin(op_find_servers_on_network(o))).await;
@@ -3053,6 +3067,15 @@ mod alarm_tests {
         let o = Opts::parse(&args(&["--acknowledge", "false", "--node", "i=2253"])).unwrap();
         assert!(!o.bool("--acknowledge", true).unwrap());
         assert!(Opts::parse(&args(&["--node"])).is_err());
+    }
+
+    #[test]
+    fn transport_encoding() {
+        assert!(refuse_transport_encoding(&args(&["--endpoint", "opc.tcp://x"])).is_none());
+        assert!(refuse_transport_encoding(&args(&["--transport-encoding", "binary"])).is_none());
+        let f = refuse_transport_encoding(&args(&["--transport-encoding", "json", "--node", "i=1"])).unwrap();
+        assert_eq!(f.category, Category::Input);
+        assert!(refuse_transport_encoding(&args(&["--transport-encoding"])).is_some());
     }
 
     #[test]

@@ -74,6 +74,12 @@ class ClientRefusalTest(unittest.TestCase):
     def test_reverse_listen(self):
         self.assertRefused("read", "--endpoint", "opc.tcp://localhost:4840", "--node", "i=2258", "--reverse-listen", "4855")
 
+    def test_transport_encoding(self):
+        for value in ("json", "xml"):
+            self.assertRefused("read", "--endpoint", "opc.tcp://127.0.0.1:1", "--node", "i=2258", "--transport-encoding", value)
+        rc, out = run_client("read", "--endpoint", "opc.tcp://127.0.0.1:1", "--node", "i=2258", "--transport-encoding", "binary")
+        self.assertEqual(rc, 3, out)
+
     def test_ecc_policy(self):
         out = self.assertRefused("read", "--endpoint", "opc.tcp://127.0.0.1:1", "--node", "i=2258",
                                  "--security-policy", "ECC_nistP256", "--security-mode", "SignAndEncrypt")

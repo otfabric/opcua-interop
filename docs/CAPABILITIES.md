@@ -73,9 +73,11 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 | `mdns` | server | ✓ | — | — | — | — | — | `--mdns-name`, FindServersOnNetwork |
 | `register-with` | server | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `--register-with` |
 | `node-management` | server | ✓ | — | ✓ | ✓ | — | — | AddNodes / DeleteNodes served |
-| `pubsub` | server | ✓ | — | — | ✓ | — | — | `--pubsub-config` (§14); open62541 also the PubSub information model and SKS, UA-.NETStandard static keys only (§14.13) |
+| `pubsub` | server | ✓ | — | — | ✓ | — | — | `--pubsub-config` (§14); open62541 also the PubSub information model and SKS, UA-.NETStandard static keys only and the `Status` / `State` of its components (`pubsub.componentStatus`, §14.13) |
 | `transport-wss` | client, server | — | — | — | ✓ | — | — | `--endpoint opc.wss://…` (§9); server `--wss-port` (§11) |
 | `transport-https` | client, server | — | — | — | ✓ | — | — | `--endpoint opc.https://…` (§9); server `--https-port` (§11) |
+| `transport-wss-json` | client | — | — | — | ✓ | — | — | `--endpoint opc.wss://… --transport-encoding json`: the wss-uajson endpoint (§9) |
+| `transport-https-json` | client | — | — | — | ✓ | — | — | `--endpoint opc.https://… --transport-encoding json`: the https-uajson endpoint (§9) |
 | `push-management` | server | ✓ | — | — | ✓ | ✓ | — | ServerConfiguration push certificate management (Part 12 §7, §15) with `--certificate` / `--private-key` / `--pki-dir`; fixture users get the well-known roles of their `roles` (SecurityAdmin) |
 | `gds-pull` | server | — | — | — | — | — | — | `dotnet-gds` only (§16): the server is a Global Discovery Server (Directory, DefaultApplicationGroup, pull certificate management) |
 | `push-groups` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `push --group`, `--certificate-type-id` (adapter 0.15.0, §1 "push flags") |
@@ -373,7 +375,8 @@ The dotnet client speaks the RSA policies only (no `--reverse-listen`, no ECC; s
 "Reference stacks" below). Since v0.11.0 it also dials `opc.wss://` (wss-uasc-uabinary)
 and `opc.https://` (https-uabinary) endpoints, validating the server's TLS certificate
 against `--trust-list` (`print-capabilities` → `clientFeatures`: `transport-wss`,
-`transport-https`).
+`transport-https`). With `--transport-encoding json` its Session uses the JSON mapping of
+these transports (wss-uajson, https-uajson; `transport-wss-json`, `transport-https-json`).
 
 The asyncua (opcua-asyncio) client speaks the RSA policies only and has no `codec`
 (no `--reverse-listen`, no ECC; see [`adapters/asyncua/README.md`](../adapters/asyncua/README.md)). Since v0.15.0

@@ -23,6 +23,12 @@ namespace OpcUaInterop
             "pubsub-discover", "alarms", "push", "gds-pull", "history-read-events", "history-update-events"
         ];
 
+        /// <summary>The operations without a Session: --transport-encoding json is refused (§9).</summary>
+        private static readonly string[] s_withoutSession =
+        [
+            "endpoints", "find-servers", "find-servers-on-network", "register-server", "codec", "pubsub-discover"
+        ];
+
         public static async Task<int> RunAsync(string[] args)
         {
             if (args.Length < 1)
@@ -40,6 +46,11 @@ namespace OpcUaInterop
             ClientContext c = null;
             try
             {
+                if (s_withoutSession.Contains(op) && a.Get("--transport-encoding") == "json")
+                {
+                    // the stack's discovery client always uses the binary mapping (§9)
+                    throw new InputException("--transport-encoding json: client " + op + " opens no Session");
+                }
                 if (op == "codec")
                 {
                     return await CodecCommand.RunAsync(a).ConfigureAwait(false);

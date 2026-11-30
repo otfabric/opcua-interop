@@ -188,6 +188,7 @@ func TestInputIsRefusedWithoutANetworkRequest(t *testing.T) {
 		{"read", "--endpoint", nowhere},
 		{"read", "--node", "i=85"},
 		{"read", "--endpoint", nowhere, "--node", "i=85", "--no-such-flag"},
+		{"read", "--endpoint", nowhere, "--node", "i=85", "--transport-encoding", "json"},
 		{"read", "--endpoint", nowhere, "--node", "i=85", "--security-policy", "ECC_nistP256", "--security-mode", "Sign"},
 		{"read", "--endpoint", nowhere, "--node", "i=85", "--security-policy", "Basic256Sha256", "--security-mode", "Sign"},
 		{"subscribe", "--endpoint", nowhere, "--node", "i=85", "--deadband-absolute", "1", "--deadband-percent", "1"},

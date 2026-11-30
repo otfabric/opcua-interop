@@ -31,6 +31,7 @@ namespace OpcUaInterop
 
             Section("capabilities", CheckCapabilities);
             Section("literals", CheckLiterals);
+            Section("transport encoding", CheckTransportEncoding);
             Section("structures", CheckStructures);
             Section("pubsub codec", CheckPubSubCodec);
             Section("alarms", CheckAlarms);
@@ -180,8 +181,51 @@ namespace OpcUaInterop
                 "capabilities clientOperations are the implemented operations (" + ops.Length + ")");
             JsonElement pubsub = root.GetProperty("pubsub");
             Check(pubsub.GetProperty("supported").GetBoolean(), "capabilities pubsub.supported is true");
+            Check(pubsub.GetProperty("componentStatus").GetBoolean() && !pubsub.GetProperty("informationModel").GetBoolean(),
+                "capabilities pubsub.componentStatus is true without informationModel");
             Check(pubsub.GetProperty("codecOps").EnumerateArray().Select(e => e.GetString()).SequenceEqual(PubSubCodec.Operations),
                 "capabilities pubsub.codecOps are the implemented codec operations");
+        }
+
+        // ── --transport-encoding (§1, §9) ───────────────────────────────────
+
+        private static void CheckTransportEncoding()
+        {
+            const string wss = "opc.wss://h:4844/", https = "opc.https://h:4843/", tcp = "opc.tcp://h:4840/";
+            Check(ClientContext.TransportProfileOf(wss) == "http://opcfoundation.org/UA-Profile/Transport/wss-uasc-uabinary" &&
+                ClientContext.TransportProfileOf(https) == "http://opcfoundation.org/UA-Profile/Transport/https-uabinary" &&
+                ClientContext.TransportProfileOf(tcp) == "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary",
+                "binary transport profiles by scheme");
+            Check(ClientContext.TransportProfileOf(wss, true) == "http://opcfoundation.org/UA-Profile/Transport/wss-uajson" &&
+                ClientContext.TransportProfileOf(https, true) == "http://opcfoundation.org/UA-Profile/Transport/https-uajson",
+                "JSON transport profiles by scheme");
+            Check(!ClientContext.ParseTransportEncoding(new Args([]), wss), "default --transport-encoding is binary");
+            Check(!ClientContext.ParseTransportEncoding(new Args(["--transport-encoding", "binary"]), tcp), "--transport-encoding binary");
+            Check(ClientContext.ParseTransportEncoding(new Args(["--transport-encoding", "json"]), wss) &&
+                ClientContext.ParseTransportEncoding(new Args(["--transport-encoding", "json"]), https),
+                "--transport-encoding json on opc.wss and opc.https");
+            foreach ((string[] args, string url) in new[]
+            {
+                (new[] { "--transport-encoding", "json" }, tcp),
+                (new[] { "--transport-encoding", "xml" }, wss),
+                (new[] { "--transport-encoding" }, wss)
+            })
+            {
+                bool refused = false;
+                try
+                {
+                    ClientContext.ParseTransportEncoding(new Args(args), url);
+                }
+                catch (InputException)
+                {
+                    refused = true;
+                }
+                Check(refused, "refused: " + string.Join(' ', args) + " with " + url);
+            }
+            using JsonDocument doc = JsonDocument.Parse(Capabilities.Document());
+            string[] features = doc.RootElement.GetProperty("clientFeatures").EnumerateArray().Select(e => e.GetString()).ToArray();
+            Check(features.Contains("transport-wss-json") && features.Contains("transport-https-json"),
+                "capabilities clientFeatures has transport-wss-json and transport-https-json");
         }
 
         // ── history events ──────────────────────────────────────────────────

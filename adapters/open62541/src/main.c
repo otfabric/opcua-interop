@@ -84,6 +84,7 @@ static void print_pubsub_capabilities(void) {
     printf("    \"sks\": {\"server\": true, \"pull\": true, \"push\": true,\n");
     printf("            \"methods\": [\"GetSecurityKeys\", \"SetSecurityKeys\", \"AddSecurityGroup\", \"RemoveSecurityGroup\"]},\n");
     printf("    \"informationModel\": true,\n");
+    printf("    \"componentStatus\": true,\n");
     printf("    \"informationModelMethods\": [\n");
     printf("      \"AddConnection\", \"RemoveConnection\", \"AddWriterGroup\", \"AddReaderGroup\", \"RemoveGroup\",\n");
     printf("      \"AddDataSetWriter\", \"RemoveDataSetWriter\", \"AddDataSetReader\", \"RemoveDataSetReader\",\n");

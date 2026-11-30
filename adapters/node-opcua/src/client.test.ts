@@ -69,6 +69,15 @@ test("PUSH_GROUPS: the well-known certificate groups and their default types", (
     assert.equal(PUSH_GROUPS.UserToken.groupId, "i=14122");
 });
 
+test("--transport-encoding: only binary", async () => {
+    const read = ["read", "--endpoint", "opc.tcp://127.0.0.1:1", "--node", "i=2258", "--transport-encoding"];
+    for (const value of ["json", "xml"]) {
+        const { code, out } = await run([...read, value]);
+        assert.equal(code, EXIT_INPUT, value);
+        assert.equal((out.error as { category: string }).category, "input", value);
+    }
+});
+
 test("client push / query: bad flags are input errors before connecting", async () => {
     const ep = ["--endpoint", "opc.tcp://127.0.0.1:1"];
     for (const argv of [

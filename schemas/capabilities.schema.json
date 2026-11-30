@@ -61,13 +61,14 @@
     },
     "clientFeatures": {
       "type": "array",
-      "description": "Optional client-side features (docs/CAPABILITIES.md). Added in adapter 0.7.0; codec-pubsub in 0.8.0; transport-https and transport-wss in 0.11.0; push-groups, push-certificates and push-transaction-diagnostics in 0.15.0; structured-values in 0.21.0.",
+      "description": "Optional client-side features (docs/CAPABILITIES.md). Added in adapter 0.7.0; codec-pubsub in 0.8.0; transport-https and transport-wss in 0.11.0; push-groups, push-certificates and push-transaction-diagnostics in 0.15.0; structured-values in 0.21.0; transport-https-json and transport-wss-json in 0.22.0.",
       "items": {
         "type": "string",
         "enum": ["channel-lifetime", "deadband", "reverse-listen", "ecc-security", "ecc-user-token", "x509-user-token",
                  "application-uri", "register-server2", "codec-json", "codec-xml", "codec-json-verbose",
                  "codec-pubsub", "push-groups", "push-certificates", "push-transaction-diagnostics",
-                 "transport-https", "transport-wss", "structured-values"]
+                 "transport-https", "transport-wss", "structured-values",
+                 "transport-https-json", "transport-wss-json"]
       }
     },
     "serverFeatures": {
@@ -141,6 +142,7 @@
           }
         },
         "informationModel":        { "type": "boolean" },
+        "componentStatus":         { "type": "boolean", "description": "Every PubSub component has a Status / State below PublishSubscribe that follows its state (Part 14 §9.1.10). Added in adapter 0.22.0." },
         "informationModelMethods": { "type": "array", "items": { "type": "string" } },
         "chunking":           { "type": "boolean", "description": "A WriterGroup MaxNetworkMessageSize splits larger UADP NetworkMessages into chunks, and subscribers reassemble them (Part 14 §7.2.4.4.4). Added in adapter 0.10.0." },
         "discovery": {
