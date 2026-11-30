@@ -158,7 +158,15 @@ store. No per-certificate copies are needed.
   (`certs/generate.sh`, or `certs/generate.sh --add-node-opcua` for an
   existing PKI).
 - **Client:** `--trust-list` certificates are the only trust anchors
-  (`trusted/certs` of a private client PKI). Without `--trust-list` every
+  (`trusted/certs` of a private client PKI): the stack accepts a self-signed
+  server certificate that is listed, or one issued by a listed CA (its CRL is
+  not required: `ignoreMissingRevocationList`), and refuses any other with exit
+  3 and the status of its check (`BadCertificateUntrusted`,
+  `BadCertificateChainIncomplete`). The stack checks a certificate it fetches
+  itself and not one it is given, so with a trust list the adapter passes none
+  (up to 0.20.0 it did, and refused no server). On a reverse connection the
+  stack fetches none: the adapter calls `checkCertificate` of the same
+  certificate manager before the channel opens. Without `--trust-list` every
   server certificate is accepted (as Milo does).
 
 ## Stack deviations found by the go-opcua interop suite

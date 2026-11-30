@@ -4,6 +4,7 @@
 // Services are sent as raw requests (performMessageTransaction) so that every
 // status code the peer returns reaches the result unchanged.
 
+import * as crypto from "node:crypto";
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as path from "node:path";
@@ -223,10 +224,25 @@ function scratchDir(): string {
     return scratch;
 }
 
+/**
+ * The stack's certificate manager, with its option to accept a chain whose
+ * issuer has no CRL: --trust-list carries certificates and no CRLs. Trust,
+ * signatures, validity and any CRL that is present are still checked by the
+ * stack.
+ */
+class TrustListManager extends OPCUACertificateManager {
+    override async verifyCertificate(
+        ...[certificate, options]: Parameters<OPCUACertificateManager["verifyCertificate"]>
+    ): ReturnType<OPCUACertificateManager["verifyCertificate"]> {
+        return super.verifyCertificate(certificate, { ...options, ignoreMissingRevocationList: true });
+    }
+}
+
 /** Client PKI: the --trust-list certificates are the only trust anchors; without one every server certificate is accepted. */
-async function clientCertificateManager(a: Args): Promise<OPCUACertificateManager> {
+export async function clientCertificateManager(a: Args): Promise<OPCUACertificateManager> {
     const trust = a.all("--trust-list");
-    const root = path.join(scratchDir(), "pki");
+    // One folder per trust list: the stack reads a folder once.
+    const root = path.join(scratchDir(), `pki-${crypto.createHash("sha256").update(trust.join("\0")).digest("hex").slice(0, 16)}`);
     for (const d of ["trusted/certs", "trusted/crl", "issuers/certs", "issuers/crl", "rejected"]) {
         fs.mkdirSync(path.join(root, d), { recursive: true });
     }
@@ -234,7 +250,7 @@ async function clientCertificateManager(a: Args): Promise<OPCUACertificateManage
         const der = readCertificateDer(f);
         fs.writeFileSync(path.join(root, "trusted/certs", `trust-${i}.der`), der);
     });
-    const cm = new OPCUACertificateManager({
+    const cm = new TrustListManager({
         rootFolder: root,
         automaticallyAcceptUnknownCertificate: trust.length === 0,
         disableFileWatchers: true,
@@ -315,6 +331,17 @@ async function startReverse(a: Args): Promise<ClientReverseConnect | undefined> 
     return rc;
 }
 
+/** Checks the certificate of an endpoint against --trust-list: a refusal is a TransportError with the stack's status. */
+export async function checkServerCertificate(a: Args, ep: EndpointDescription): Promise<void> {
+    const cm = await clientCertificateManager(a);
+    try {
+        const status = await cm.checkCertificate(ep.serverCertificate);
+        if (status.isNotGood()) throw new TransportError(`server certificate: ${status.toString()}`, status.value);
+    } finally {
+        await cm.dispose();
+    }
+}
+
 function policyUri(p: SecurityPolicy): string {
     return p as string;
 }
@@ -355,8 +382,21 @@ export async function connect(a: Args, withSession = true): Promise<Conn> {
     let client = disc;
     if (sec.policy !== SecurityPolicy.None) {
         await disc.disconnect().catch(() => undefined);
-        client = await makeClient({ a, t, securityMode: sec.mode, securityPolicy: sec.policy, serverCertificate: ep.serverCertificate as Buffer });
+        // The stack checks the server certificate when it fetches it itself and
+        // skips the check when it is given one. So with a trust list it fetches
+        // it, except on a reverse connection, where it cannot: there the check
+        // is made here with the same certificate manager.
+        const checked = a.all("--trust-list").length > 0;
+        const fetchByStack = checked && !rc;
         try {
+            if (checked && rc) await checkServerCertificate(a, ep);
+            client = await makeClient({
+                a,
+                t,
+                securityMode: sec.mode,
+                securityPolicy: sec.policy,
+                serverCertificate: fetchByStack ? undefined : (ep.serverCertificate as Buffer),
+            });
             await openChannel(client, a, url, t, rc);
         } catch (e) {
             await client.disconnect().catch(() => undefined);
