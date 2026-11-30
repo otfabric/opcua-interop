@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 
 from .client import OPERATIONS
-from .common import ADAPTER, ADAPTER_VERSION, stack_version
+from .common import ADAPTER, ADAPTER_VERSION, SCHEMA_VERSION, stack_version
 
 # The profiles of the baseline fixture the server offers (with --certificate)
 # and the client was run with against a consumer's server. asyncua also
@@ -23,7 +23,7 @@ SECURITY_PROFILES = [
 
 def capabilities() -> dict:
     return {
-        "schemaVersion": "1.0",
+        "schemaVersion": SCHEMA_VERSION,
         "adapter": {"name": ADAPTER, "version": ADAPTER_VERSION},
         "stack": {"name": "opcua-asyncio", "version": stack_version()},
         "fixtureSchemaVersions": ["1.0"],
@@ -38,6 +38,8 @@ def capabilities() -> dict:
         # push-groups / push-certificates / push-transaction-diagnostics: the
         # `client push` flags of adapter 0.15.0 (§1 "push flags", §15), plain
         # Calls / Reads on the standard ServerConfiguration NodeIds.
+        # structured-values: "structure" of an ExtensionObject (§7.1), from the
+        # dataclass asyncua decoded.
         # Not listed: reverse-listen (no ReverseHello), ECC (no ECC policies),
         # codec-* (no JSON / XML DataEncoding).
         "clientFeatures": [
@@ -48,6 +50,7 @@ def capabilities() -> dict:
             "push-groups",
             "push-certificates",
             "push-transaction-diagnostics",
+            "structured-values",
         ],
         # register-with: Server.register_to_discovery (RegisterServer). Not listed:
         # deadband / percent-deadband (asyncua compares the absolute deadband with the

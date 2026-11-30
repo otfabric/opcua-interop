@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"strings"
 
 	opcua "github.com/otfabric/go-opcua"
@@ -21,9 +22,16 @@ func (g *globals) endpoints(ctx context.Context) outcome {
 	}
 	results := make([]any, len(eps))
 	for i, ep := range eps {
-		results[i] = map[string]any{"url": ep.EndpointURL, "securityPolicy": ep.SecurityPolicyURI, "securityMode": modeName(ep.SecurityMode)}
+		results[i] = map[string]any{"url": ep.EndpointURL, "securityPolicy": ep.SecurityPolicyURI, "securityMode": modeName(ep.SecurityMode), "serverCertificate": base64OrNil(ep.ServerCertificate)}
 	}
 	return outcome{status: ua.StatusOK, results: results}
+}
+
+func base64OrNil(b []byte) any {
+	if len(b) == 0 {
+		return nil
+	}
+	return base64.StdEncoding.EncodeToString(b)
 }
 
 func modeName(m ua.MessageSecurityMode) string {

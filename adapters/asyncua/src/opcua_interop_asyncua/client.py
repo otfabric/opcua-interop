@@ -20,8 +20,10 @@ from .common import (
     Result,
     ServiceError,
     TransportError,
+    encoding_id,
     file_format,
     fmt_datetime,
+    holds_undecoded,
     is_bad,
     is_good,
     lenient_variant,
@@ -352,7 +354,8 @@ async def _write_int32(conn: Conn, nodeid, v: int) -> None:
 async def cmd_endpoints(args: Args, r: Result) -> int:
     conn = Conn(args)
     for e in await conn.endpoints():
-        r.add({"url": e.EndpointUrl, "securityPolicy": e.SecurityPolicyUri, "securityMode": e.SecurityMode.name.rstrip("_")})
+        r.add({"url": e.EndpointUrl, "securityPolicy": e.SecurityPolicyUri, "securityMode": e.SecurityMode.name.rstrip("_"),
+               "serverCertificate": base64.b64encode(e.ServerCertificate).decode() if e.ServerCertificate else None})
     return 0
 
 
@@ -391,6 +394,14 @@ async def cmd_read(args: Args, r: Result) -> int:
         p.TimestampsToReturn = _timestamps(args)
         p.NodesToRead = [ua.ReadValueId(NodeId=i, AttributeId=ua.AttributeIds.Value, IndexRange=args.get("--index-range")) for i in ids]
         dvs = await conn.session.read(p)
+        if any(holds_undecoded(dv.Value) for dv in dvs):
+            # A structure of the server's own types: asyncua decodes it once it
+            # has read their DataTypeDefinitions.
+            try:
+                await conn.client.load_data_type_definitions()
+                dvs = await conn.session.read(p)
+            except Exception as e:  # noqa: BLE001 - whatever the server's types raise: they stay undecoded
+                log(f"warn: cannot read the data types of the server: {e!r}")
         any_bad = False
         for nid, dv in zip(ids, dvs):
             item = {"nodeId": nodeid_str(nid), "statusCode": status_json(dv.StatusCode)}
@@ -663,7 +674,7 @@ async def cmd_subscribe(args: Args, r: Result) -> int:
             if fr is None or (isinstance(fr, ua.ExtensionObject) and fr.TypeId.Identifier == 0):
                 item["filterResult"] = None
             else:
-                tid = fr.TypeId if isinstance(fr, ua.ExtensionObject) else ua.extension_object_typeids.get(type(fr).__name__)
+                tid = fr.TypeId if isinstance(fr, ua.ExtensionObject) else encoding_id(type(fr))
                 item["filterResult"] = {"typeId": nodeid_str(tid) if tid is not None else type(fr).__name__}
         item["notifications"] = notes
         r.add(item)

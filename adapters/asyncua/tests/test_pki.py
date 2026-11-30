@@ -175,6 +175,14 @@ class ClientValidatorTest(unittest.TestCase):
     def test_server_not_issued_by_a_listed_certificate(self):
         self.assertEqual(self.validate(["other.crt"], "leaf.crt"), ua.StatusCodes.BadCertificateUntrusted)
 
+    def test_explicitly_trusted_self_signed_server(self):
+        self.assertIsNone(self.validate(["self-signed.crt"], "self-signed.crt"))
+        self.assertIsNone(self.validate(["ca.crt", "self-signed.crt"], "self-signed.crt"))
+
+    def test_self_signed_server_that_is_not_listed(self):
+        for trust in (["ca.crt"], ["leaf.crt"], ["other.crt", "ca.crt"]):
+            self.assertEqual(self.validate(trust, "self-signed.crt"), ua.StatusCodes.BadCertificateUntrusted)
+
     def test_tampered_certificate(self):
         cert = pki.load_certificate(DATA / "leaf.crt")
         der = bytearray(cert.public_bytes(Encoding.DER))

@@ -32,7 +32,7 @@ var securityProfiles = []securityProfile{
 // is refused with exit 2.
 func capabilities() map[string]any {
 	return map[string]any{
-		"schemaVersion": "1.0",
+		"schemaVersion": contractVersion,
 		"adapter":       map[string]any{"name": adapterName, "version": adapterVersion},
 		"stack":         map[string]any{"name": "go-opcua", "version": upstreamVersion},
 		"upstream": map[string]any{

@@ -121,7 +121,10 @@ namespace OpcUaInterop
                 {
                     ["url"] = ep.EndpointUrl,
                     ["securityPolicy"] = ep.SecurityPolicyUri,
-                    ["securityMode"] = ep.SecurityMode.ToString()
+                    ["securityMode"] = ep.SecurityMode.ToString(),
+                    ["serverCertificate"] = ep.ServerCertificate.IsNull || ep.ServerCertificate.Span.IsEmpty
+                        ? null
+                        : Convert.ToBase64String(ep.ServerCertificate.Span)
                 });
             }
             r.Print();

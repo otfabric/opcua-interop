@@ -5,7 +5,6 @@
 // form (§6), the canonical value encoding (§7) and value literals (§12).
 
 import {
-    BinaryStream,
     DataType,
     DataValue,
     ExpandedNodeId,
@@ -20,9 +19,11 @@ import {
     ConstantStatusCode,
 } from "node-opcua";
 
+import { extensionObjectJson } from "./structures.js";
+
 export const ADAPTER = "node-opcua";
 export const ADAPTER_VERSION = "0.20.0";
-export const SCHEMA_VERSION = "1.0";
+export const SCHEMA_VERSION = "1.1";
 
 // ---------------------------------------------------------------------------
 // Exit codes (§5)
@@ -376,36 +377,6 @@ export function localizedTextJson(lt: LocalizedText | null | undefined): { local
 
 export function qualifiedNameJson(q: QualifiedName | null | undefined): { ns: number; name: string } {
     return { ns: q?.namespaceIndex ?? 0, name: q?.name ?? "" };
-}
-
-function extensionObjectJson(v: unknown): unknown {
-    if (v === null || v === undefined) return null;
-    const o = v as {
-        schema?: { encodingDefaultBinary?: NodeId; name?: string };
-        binaryStoreSize?: () => number;
-        encode?: (s: BinaryStream) => void;
-        constructor?: { encodingDefaultBinary?: NodeId };
-    };
-    // OpaqueStructure (unknown type) keeps its raw body.
-    const opaque = v as { nodeId?: NodeId; buffer?: Buffer };
-    if (opaque.buffer && opaque.nodeId && !o.encode) {
-        return { typeId: nodeIdToString(opaque.nodeId), encoding: "binary", body: opaque.buffer.toString("base64") };
-    }
-    try {
-        const typeId = o.schema?.encodingDefaultBinary ?? o.constructor?.encodingDefaultBinary;
-        const size = o.binaryStoreSize ? o.binaryStoreSize() : 0;
-        const stream = new BinaryStream(size);
-        o.encode?.(stream);
-        const out: Record<string, unknown> = {
-            typeId: typeId ? nodeIdToString(typeId) : "i=0",
-            encoding: "binary",
-            body: stream.buffer.subarray(0, stream.length).toString("base64"),
-        };
-        if (o.schema?.name) out.dataTypeName = o.schema.name;
-        return out;
-    } catch {
-        return { typeId: "i=0", encoding: "binary", body: "" };
-    }
 }
 
 export function scalarJson(dt: DataType, v: unknown): unknown {

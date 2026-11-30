@@ -318,9 +318,15 @@ namespace OpcUaInterop
             {
                 return null;
             }
+            if (eo.Body is IEncodeable decoded)
+            {
+                return EncodeableJson(decoded);
+            }
             var o = new JsonObject { ["typeId"] = ExpandedNodeId(eo.TypeId) };
             switch (eo.Body)
             {
+                case null:
+                    break;
                 case ByteString bs:
                     o["encoding"] = "binary";
                     o["body"] = Convert.ToBase64String(bs.Span);
@@ -333,22 +339,40 @@ namespace OpcUaInterop
                     o["encoding"] = "xml";
                     o["body"] = x.OuterXml ?? string.Empty;
                     break;
-                case IEncodeable enc:
-                    o["encoding"] = "binary";
-                    o["dataTypeName"] = enc.GetType().Name;
-                    try
-                    {
-                        o["body"] = Convert.ToBase64String(Codec.EncodeBinaryBody(enc));
-                    }
-                    catch
-                    {
-                        o["body"] = string.Empty;
-                    }
-                    break;
                 default:
                     o["encoding"] = "json";
                     o["body"] = Convert.ToString(eo.Body, Inv.C);
                     break;
+            }
+            return o;
+        }
+
+        /// <summary>
+        /// A structure the stack decoded, as an ExtensionObject. The body is the stack's encoding
+        /// of it; a member that cannot be established is left out.
+        /// </summary>
+        public static JsonObject EncodeableJson(IEncodeable enc)
+        {
+            var o = new JsonObject();
+            if (!enc.BinaryEncodingId.IsNull)
+            {
+                o["typeId"] = ExpandedNodeId(enc.BinaryEncodingId);
+            }
+            try
+            {
+                string body = Convert.ToBase64String(Codec.EncodeBinaryBody(enc));
+                o["encoding"] = "binary";
+                o["body"] = body;
+            }
+            catch (Exception e)
+            {
+                Console.Error.WriteLine("[dotnet] warn: cannot encode " + enc.GetType().Name + ": " + e.Message);
+            }
+            o["dataTypeName"] = enc.GetType().Name;
+            JsonObject structure = Structures.TryJson(enc);
+            if (structure != null)
+            {
+                o["structure"] = structure;
             }
             return o;
         }

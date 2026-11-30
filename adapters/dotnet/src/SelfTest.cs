@@ -31,6 +31,7 @@ namespace OpcUaInterop
 
             Section("capabilities", CheckCapabilities);
             Section("literals", CheckLiterals);
+            Section("structures", CheckStructures);
             Section("pubsub codec", CheckPubSubCodec);
             Section("alarms", CheckAlarms);
             Section("push / gds-pull flags", CheckPushFlags);
@@ -85,6 +86,43 @@ namespace OpcUaInterop
 
         // ── capabilities ────────────────────────────────────────────────────
 
+        // ── structures (§7.1) ───────────────────────────────────────────────
+
+        private static void CheckStructures()
+        {
+            var arg = new Argument
+            {
+                Name = "a",
+                DataType = DataTypeIds.Int32,
+                ValueRank = 1,
+                ArrayDimensions = new ArrayOf<uint>(new uint[] { 3 })
+            };
+            string json = Canonical.ExtensionObjectJson(new ExtensionObject(arg)).ToJsonString();
+            Check(json.Contains("\"typeId\":\"i=298\"", StringComparison.Ordinal) &&
+                json.Contains("\"encoding\":\"binary\"", StringComparison.Ordinal) &&
+                json.Contains("\"dataTypeName\":\"Argument\"", StringComparison.Ordinal), "ExtensionObject of an Argument: " + json);
+            Check(json.Contains("\"structure\":{\"dataType\":\"i=296\",\"fields\":{\"Name\":\"a\",\"DataType\":\"i=6\",\"ValueRank\":1," +
+                "\"ArrayDimensions\":[3],\"Description\":{\"locale\":\"\",\"text\":\"\"}}}", StringComparison.Ordinal), "fields of an Argument");
+
+            arg.Name = null;
+            arg.ArrayDimensions = default;
+            json = Structures.Json(arg).ToJsonString();
+            Check(json.Contains("\"Name\":null", StringComparison.Ordinal) && json.Contains("\"ArrayDimensions\":null", StringComparison.Ordinal),
+                "a null String and a null array are null: " + json);
+            arg.Name = string.Empty;
+            arg.ArrayDimensions = new ArrayOf<uint>(Array.Empty<uint>());
+            json = Structures.Json(arg).ToJsonString();
+            Check(json.Contains("\"Name\":\"\"", StringComparison.Ordinal) && json.Contains("\"ArrayDimensions\":[]", StringComparison.Ordinal),
+                "an empty String and an empty array are empty: " + json);
+
+            var status = new ServerStatusDataType { State = ServerState.Suspended, BuildInfo = new BuildInfo { ProductName = "p" } };
+            json = Structures.Json(status).ToJsonString();
+            Check(json.Contains("\"dataType\":\"i=862\"", StringComparison.Ordinal) &&
+                json.Contains("\"State\":{\"value\":3,\"name\":\"Suspended\"}", StringComparison.Ordinal) &&
+                json.Contains("\"BuildInfo\":{\"dataType\":\"i=338\",\"fields\":{", StringComparison.Ordinal) &&
+                json.Contains("\"StartTime\":null", StringComparison.Ordinal), "enumeration, nested structure and null DateTime: " + json);
+        }
+
         private static void CheckAlarms()
         {
             using (JsonDocument doc = JsonDocument.Parse(Capabilities.Document()))
@@ -130,7 +168,7 @@ namespace OpcUaInterop
         {
             using JsonDocument doc = JsonDocument.Parse(Capabilities.Document());
             JsonElement root = doc.RootElement;
-            Check(root.GetProperty("schemaVersion").GetString() == "1.0", "capabilities schemaVersion is 1.0");
+            Check(root.GetProperty("schemaVersion").GetString() == "1.1", "capabilities schemaVersion is 1.1");
             Check(root.GetProperty("adapter").GetProperty("name").GetString() == Result.Adapter,
                 "capabilities adapter.name is " + Result.Adapter);
             Check(root.GetProperty("adapter").GetProperty("version").GetString() == Capabilities.AdapterVersion,

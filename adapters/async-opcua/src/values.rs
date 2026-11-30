@@ -101,16 +101,37 @@ pub fn extension_object_json(eo: &ExtensionObject) -> Value {
         return Value::Null;
     };
     let ctx = default_ctx();
-    let mut buf: Vec<u8> = Vec::new();
-    let _ = body.encode_binary(&mut buf, &ctx.context());
     let mut m = Map::new();
-    m.insert(
-        "typeId".into(),
-        json!(fmt_expanded_node_id(&body.binary_type_id())),
-    );
-    m.insert("encoding".into(), json!("binary"));
-    m.insert("body".into(), json!(b64(&buf)));
-    m.insert("dataTypeName".into(), json!(body.type_name()));
+    // A member that cannot be established is left out. "structure" (§7.1) always is:
+    // the stack decodes into Rust structs (or a DynamicStructure with private type
+    // information) whose fields cannot be enumerated, so capabilities do not list
+    // structured-values.
+    let type_id = fmt_expanded_node_id(&body.binary_type_id());
+    if type_id != "i=0" {
+        m.insert("typeId".into(), json!(type_id));
+    }
+    // The Rust path of the type; its last segment is the DataType name of a type the
+    // stack knows, or the stack's holder of a body it did not decode.
+    let name = body.type_name().rsplit("::").next().unwrap_or_default();
+    let mut buf: Vec<u8> = Vec::new();
+    let encoded = body.encode_binary(&mut buf, &ctx.context()).is_ok();
+    match name {
+        "XmlBody" if encoded => {
+            m.insert("encoding".into(), json!("xml"));
+            m.insert("body".into(), json!(String::from_utf8_lossy(&buf)));
+        }
+        _ if encoded => {
+            m.insert("encoding".into(), json!("binary"));
+            m.insert("body".into(), json!(b64(&buf)));
+        }
+        _ => log::warn!("cannot encode the body of a {name}"),
+    }
+    if !matches!(
+        name,
+        "ByteStringBody" | "XmlBody" | "JsonBody" | "DynamicStructure"
+    ) {
+        m.insert("dataTypeName".into(), json!(name));
+    }
     Value::Object(m)
 }
 
@@ -560,6 +581,21 @@ mod tests {
             scalar_json(&v),
             json!({"symbolicId": 1, "additionalInfo": "more", "innerStatusCode": {"name": "Bad", "code": 0x8000_0000u32, "severity": "Bad"}})
         );
+    }
+
+    #[test]
+    fn extension_object_of_a_known_type() {
+        let eo = ExtensionObject::from_message(opcua::types::Range {
+            low: 1.0,
+            high: 2.0,
+        });
+        let v = extension_object_json(&eo);
+        assert_eq!(v["typeId"], json!("i=886"));
+        assert_eq!(v["encoding"], json!("binary"));
+        assert_eq!(v["body"], json!("AAAAAAAA8D8AAAAAAAAAQA=="));
+        assert_eq!(v["dataTypeName"], json!("Range"));
+        assert!(v.get("structure").is_none());
+        assert_eq!(extension_object_json(&ExtensionObject::null()), Value::Null);
     }
 
     #[test]

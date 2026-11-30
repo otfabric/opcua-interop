@@ -5,19 +5,23 @@ literals (§12)."""
 from __future__ import annotations
 
 import base64
+import dataclasses
+import enum
 import json
 import math
 import struct
 import sys
+import typing
 import uuid
 from datetime import datetime, timezone
 
 from asyncua import ua
+from asyncua.ua import ua_binary
 from asyncua.ua import status_codes
 
 ADAPTER = "asyncua"
 ADAPTER_VERSION = "0.20.0"
-SCHEMA_VERSION = "1.0"
+SCHEMA_VERSION = "1.1"
 
 # OPC UA DateTime "zero" (1601-01-01) as decoded by asyncua.
 _EPOCH_1601 = datetime(1601, 1, 1, tzinfo=timezone.utc)
@@ -301,26 +305,168 @@ def _scalar(v, vt: ua.VariantType):
     return str(v)
 
 
+def encoding_id(cls):
+    """The encoding NodeId (Default Binary) asyncua registered for a structure
+    class or, as its encoder looks it up, the class it derives from; or None."""
+    known = getattr(ua, "typeid_by_extension_objects", {})
+    return next((known[c] for c in cls.__mro__ if c in known), None)
+
+
 def extension_object_json(v):
+    """§7 ExtensionObject. A structure asyncua decoded has "structure" (§7.1);
+    its "body" is asyncua's own encoding of it. Members that cannot be
+    established are left out."""
     if v is None:
         return None
     if isinstance(v, ua.ExtensionObject):
-        return {
-            "typeId": nodeid_str(v.TypeId),
-            "encoding": "binary",
-            "body": base64.b64encode(v.Body or b"").decode(),
-        }
-    # A structure asyncua decoded: re-encode its binary body.
-    try:
-        from asyncua.ua.ua_binary import struct_to_binary
-
-        type_id = ua.extension_object_typeids.get(type(v).__name__)
-        body = struct_to_binary(v)
-        out = {"typeId": nodeid_str(type_id) if type_id else "i=0", "encoding": "binary", "body": base64.b64encode(body).decode()}
-        out["dataTypeName"] = type(v).__name__
+        # Not decoded (a type asyncua does not know), or the empty ExtensionObject.
+        if v.Body is None and v.TypeId == ua.NodeId():
+            return None
+        out = {"typeId": nodeid_str(v.TypeId)}
+        if v.Body is not None:
+            out["encoding"] = "binary"
+            out["body"] = base64.b64encode(v.Body).decode()
         return out
-    except Exception:
-        return {"typeId": "i=0", "encoding": "binary", "body": "", "dataTypeName": type(v).__name__}
+    out = {}
+    type_id = encoding_id(type(v))
+    if type_id is not None:
+        out["typeId"] = nodeid_str(type_id)
+    try:
+        body = ua_binary.struct_to_binary(v)
+        out["encoding"] = "binary"
+        out["body"] = base64.b64encode(body).decode()
+    except Exception as e:  # noqa: BLE001 - asyncua cannot encode it: no body
+        log(f"warn: cannot encode {type(v).__name__}: {e!r}")
+    out["dataTypeName"] = type(v).__name__
+    try:
+        out["structure"] = structure_json(v)
+    except Unrepresentable as e:
+        log(f"warn: no structure of {type(v).__name__}: {e}")
+    return out
+
+
+def holds_undecoded(v) -> bool:
+    """It holds an ExtensionObject of a type that is not in namespace 0 and that asyncua did not decode."""
+    values = v.Value if v is not None else None
+    values = values if isinstance(values, list) else [values]
+    return any(isinstance(x, ua.ExtensionObject) and x.Body is not None and x.TypeId.NamespaceIndex != 0 for x in values)
+
+
+# ── Structured values (§7.1) ──────────────────────────────────────────────────
+
+
+class Unrepresentable(Exception):
+    """asyncua's object does not tell what the contract asks for."""
+
+
+# The plain Python types asyncua uses for a built-in type.
+_PYTHON_TYPES = {
+    bool: ua.VariantType.Boolean,
+    float: ua.VariantType.Double,
+    str: ua.VariantType.String,
+    bytes: ua.VariantType.ByteString,
+    datetime: ua.VariantType.DateTime,
+    uuid.UUID: ua.VariantType.Guid,
+}
+
+
+def _field_types(cls) -> dict:
+    """The resolved annotations of a structure class, as asyncua's own codec resolves them."""
+    try:
+        return typing.get_type_hints(cls, {**vars(sys.modules[cls.__module__]), "ua": ua})
+    except Exception as e:  # noqa: BLE001 - whatever an annotation raises
+        raise Unrepresentable(f"the field types of {cls.__name__}: {e!r}")
+
+
+def _builtin_type(t):
+    """The built-in type of an annotation, or None."""
+    for c in getattr(t, "__mro__", ()):
+        if c.__module__.startswith("asyncua.") and c.__name__ in ua.VariantType.__members__:
+            return ua.VariantType[c.__name__]
+        if c in _PYTHON_TYPES:
+            return _PYTHON_TYPES[c]
+    return None
+
+
+def enum_json(v) -> dict:
+    """{"value", "name"}; the name only when asyncua has one for the value."""
+    out = {"value": int(v)}
+    if isinstance(v, enum.Enum) and v.name:
+        out["name"] = v.name.rstrip("_")
+    return out
+
+
+def _field_json(v, t):
+    if ua.type_is_optional(t):
+        t = ua.type_from_optional(t)
+    if ua.type_is_list(t):
+        if v is None:
+            return None
+        t = ua.type_from_list(t)
+        return [_field_json(x, t) for x in v]
+    if typing.get_origin(t) is typing.Annotated:  # load_data_type_definitions: allowed subtypes
+        t = type(v) if dataclasses.is_dataclass(v) else typing.get_args(t)[0]
+        if dataclasses.is_dataclass(t) and _builtin_type(t) is None:
+            return extension_object_json(v)
+    if typing.get_origin(t) is type or t is ua.ExtensionObject or isinstance(v, ua.ExtensionObject):
+        # A field that allows subtypes.
+        return extension_object_json(v)
+    if v is None:
+        return None
+    if isinstance(t, type) and issubclass(t, enum.IntFlag):
+        # An OptionSet: the value of its integer type.
+        width = getattr(t, "datatype", lambda: "UInt32")()
+        return _scalar(int(v), ua.VariantType[width])
+    if isinstance(t, type) and issubclass(t, enum.Enum):
+        return enum_json(v)
+    vt = _builtin_type(t)
+    if vt == ua.VariantType.DateTime:
+        aware = v if v.tzinfo is not None else v.replace(tzinfo=timezone.utc)
+        return fmt_datetime(aware) if ts_present(aware) else None
+    if vt == ua.VariantType.Variant:
+        return None if v.VariantType == ua.VariantType.Null else variant_fields(v)
+    if vt is not None:
+        return _scalar(v, vt)
+    if dataclasses.is_dataclass(v):
+        return structure_json(v)
+    raise Unrepresentable(f"a {type(v).__name__} where the field is a {t!r}")
+
+
+def structure_json(v) -> dict:
+    """§7.1: the DataType and the fields of a structure, walking the object
+    asyncua decoded."""
+    cls = type(v)
+    data_type = getattr(cls, "data_type", None) or getattr(ua, "datatype_by_extension_object", {}).get(cls)
+    if data_type is None:
+        raise Unrepresentable("asyncua registered no DataType for it")
+    out: dict = {"dataType": nodeid_str(data_type)}
+    if isinstance(v, ua.UaUnion):
+        # One property per member, in the order of the definition; Encoding is the switch.
+        names = [k for k, p in vars(cls).items() if isinstance(p, property)]
+        types = list(getattr(cls, "_union_types", []))
+        switch = int(v.Encoding or 0)
+        if len(names) != len(types) or switch > len(types):
+            raise Unrepresentable("the members of the union")
+        out["switchValue"] = switch
+        out["fields"] = {names[switch - 1]: _field_json(v.Value, types[switch - 1])} if switch else {}
+        return out
+    types = _field_types(cls)
+    has_optional = any(ua.type_is_optional(types[f.name]) for f in dataclasses.fields(v))
+    fields: dict = {}
+    for f in dataclasses.fields(v):
+        value = getattr(v, f.name)
+        if f.name == "Encoding":
+            # asyncua's encoding mask. Without an optional field it is a field
+            # of that name, which asyncua does not decode as such
+            # (SessionSecurityDiagnosticsDataType).
+            if not has_optional:
+                raise Unrepresentable("asyncua takes its field Encoding for an encoding mask")
+            continue
+        if ua.type_is_optional(types[f.name]) and value is None:
+            continue  # an optional field that is absent
+        fields[f.name] = _field_json(value, types[f.name])
+    out["fields"] = fields
+    return out
 
 
 def datavalue_json(dv) -> dict:

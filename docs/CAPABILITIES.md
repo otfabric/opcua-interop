@@ -81,6 +81,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 | `push-groups` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `push --group`, `--certificate-type-id` (adapter 0.15.0, §1 "push flags") |
 | `push-certificates` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `push --get-certificates`, `--create-self-signed`, `--delete-certificate`, `--update-certificate` (PEM / PFX key), `--reset-to-defaults`, `--cancel` (adapter 0.15.0) |
 | `push-transaction-diagnostics` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `push --transaction-diagnostics` (adapter 0.15.0) |
+| `structured-values` | client | ✓ | ✓ | — | ✓ | ✓ | ✓ | `structure` of an ExtensionObject, the fields the stack decoded (contract §7.1, adapter 0.21.0). async-opcua: the stack's decoded objects cannot be enumerated |
 | `alarms-branches` | server | — | — | — | — | ✓ | — | the alarm fixture's `s=Alarms.Clear`: condition branches (docs/FIXTURES.md "Alarms", adapter 0.15.0) |
 | `alarms-audible` | server | — | — | — | — | ✓ | — | InteropAlarm has AudibleEnabled / AudibleSound (AudioVariableType with ListId; adapter 0.15.0) |
 | `alarms` | server | ✓ (experimental) | — | — | ✓ | ✓ | — | the Alarms & Conditions fixture (`s=Alarms.*`, docs/FIXTURES.md "Alarms"); Acknowledge / Confirm / AddComment / Enable / Disable / ConditionRefresh by the stack's own handlers (ConditionRefresh2 too, not exercised by `alarms`) |

@@ -2,6 +2,8 @@
 
 #include "values.h"
 
+#include "output.h"
+
 #include <ctype.h>
 #include <inttypes.h>
 #include <math.h>
@@ -57,6 +59,7 @@ const char *value_type_name(const UA_DataType *type) {
     for (size_t i = 0; i < sizeof(g_builtin) / sizeof(g_builtin[0]); i++)
         if (type == &UA_TYPES[g_builtin[i].idx])
             return g_builtin[i].name;
+    if (output_is_structure(type)) return "ExtensionObject";
     return type->typeName ? type->typeName : "Unknown";
 }
 

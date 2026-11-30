@@ -52,7 +52,7 @@ namespace OpcUaInterop
 
             var o = new JsonObject
             {
-                ["schemaVersion"] = "1.0",
+                ["schemaVersion"] = Result.SchemaVersion,
                 ["adapter"] = new JsonObject { ["name"] = Result.Adapter, ["version"] = AdapterVersion },
                 ["stack"] = new JsonObject { ["name"] = "opcfoundation-uanetstandard", ["version"] = StackVersion },
                 ["fixtureSchemaVersions"] = Json.Strings(["1.0"]),

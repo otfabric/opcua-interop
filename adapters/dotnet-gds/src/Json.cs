@@ -146,6 +146,9 @@ namespace OpcUaInterop
     {
         public const string Adapter = "dotnet-gds";
 
+        /// <summary>The contract version of the documents (docs/CONTAINER_CONTRACT.md).</summary>
+        public const string SchemaVersion = "1.1";
+
         private readonly string m_operation;
         private bool m_success = true;
         private uint m_serviceResult;
@@ -192,7 +195,7 @@ namespace OpcUaInterop
         {
             var o = new JsonObject
             {
-                ["schemaVersion"] = "1.0",
+                ["schemaVersion"] = SchemaVersion,
                 ["adapter"] = Adapter,
                 ["operation"] = m_operation,
                 ["success"] = m_success,

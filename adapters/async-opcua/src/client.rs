@@ -797,6 +797,13 @@ pub fn endpoints_envelope(eps: Vec<EndpointDescription>) -> Envelope {
             ("securityMode", json!(mode_name(ep.security_mode))),
             ("securityLevel", json!(ep.security_level)),
             ("userIdentityTokens", Value::Array(tokens)),
+            (
+                "serverCertificate",
+                match ep.server_certificate.value.as_deref() {
+                    Some(der) if !der.is_empty() => json!(b64(der)),
+                    _ => Value::Null,
+                },
+            ),
         ]));
     }
     env

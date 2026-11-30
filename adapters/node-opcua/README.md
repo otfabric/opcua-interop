@@ -75,7 +75,9 @@ replace / update or DeleteEventDetails; since 0.17.0, contract §1 / §4).
 **Client features:** `channel-lifetime`, `deadband`, `reverse-listen`
 (also with security), `application-uri`, `register-server2`, `push-groups`,
 `push-certificates`, `push-transaction-diagnostics` (the `push` flags of
-0.15.0).
+0.15.0), `structured-values` (0.21.0, contract §7.1: the fields by the stack's
+structure schemas; `read` resolves a server's own types with the stack's
+`getExtraDataTypeManager` / `resolveDynamicExtensionObject`).
 
 **Server:** the baseline fixture address space in namespace
 `urn:otfabric:opcua-interop:model` (scalars, arrays incl. the 3×2 matrix,

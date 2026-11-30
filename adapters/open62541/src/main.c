@@ -44,6 +44,7 @@
 #include "client.h"
 #include "fixture.h"
 #include "history_events.h"
+#include "output.h"
 #include "server.h"
 
 #include <stdio.h>
@@ -97,7 +98,7 @@ static void print_pubsub_capabilities(void) {
 
 static int cmd_print_capabilities(void) {
     printf("{\n");
-    printf("  \"schemaVersion\": \"1.0\",\n");
+    printf("  \"schemaVersion\": \"1.1\",\n");
     printf("  \"adapter\": {\"name\": \"open62541\", \"version\": \"0.20.0\"},\n");
     printf("  \"stack\": {\"name\": \"open62541\", \"version\": \"1.5.10\"},\n");
     printf("  \"fixtureSchemaVersions\": [\"1.0\"],\n");
@@ -142,6 +143,10 @@ static int cmd_print_capabilities(void) {
     printf("    \"codec-json\",\n");
     printf("    \"codec-xml\",\n");
     printf("    \"codec-pubsub\",\n");
+#ifdef UA_ENABLE_TYPEDESCRIPTION
+    /* "structure" of an ExtensionObject (CONTAINER_CONTRACT §7.1) */
+    printf("    \"structured-values\",\n");
+#endif
     /* The `client push` flags of adapter 0.15.0 (CONTAINER_CONTRACT §1 "push flags") */
     printf("    \"push-groups\",\n");
     printf("    \"push-certificates\",\n");
@@ -263,7 +268,8 @@ static int cmd_test(int argc, char **argv) {
     /* The fixture parser has its own fixture_test binary (BUILD_TESTS); the
      * client helpers that need the open62541 types are tested in-process. */
     (void)argc; (void)argv;
-    return hev_selftest();
+    int rc = output_selftest();
+    return hev_selftest() != 0 ? 1 : rc;
 }
 
 /* -------------------------------------------------------------------------

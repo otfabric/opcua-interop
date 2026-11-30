@@ -18,7 +18,7 @@ pub fn document() -> serde_json::Value {
         ("Aes256_Sha256_RsaPss", "SignAndEncrypt"),
     ];
     json!({
-        "schemaVersion": "1.0",
+        "schemaVersion": "1.1",
         "adapter": {"name": ADAPTER, "version": ADAPTER_VERSION},
         "stack": {"name": "async-opcua", "version": STACK_VERSION},
         "fixtureSchemaVersions": ["1.0"],
@@ -26,6 +26,7 @@ pub fn document() -> serde_json::Value {
         "transports": ["opc.tcp"],
         "encodings": ["binary"],
         "clientOperations": crate::client::OPERATIONS.iter().chain(["find-servers-on-network"].iter()).collect::<Vec<_>>(),
+        // No "structured-values": the fields of a decoded structure cannot be enumerated.
         // push-*: the `client push` flags of adapter 0.15.0 (CONTAINER_CONTRACT §1 "push flags", §15).
         "clientFeatures": [
             "channel-lifetime", "deadband", "reverse-listen", "application-uri", "register-server2",

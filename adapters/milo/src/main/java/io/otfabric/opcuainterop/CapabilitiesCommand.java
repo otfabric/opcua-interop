@@ -31,7 +31,7 @@ public class CapabilitiesCommand {
         }
 
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("schemaVersion",         "1.0");
+        out.put("schemaVersion",         ResultBuilder.SCHEMA_VERSION);
         out.put("adapter",               adapter);
         out.put("stack",                 stack);
         out.put("fixtureSchemaVersions", Collections.singletonList("1.0"));
@@ -54,7 +54,8 @@ public class CapabilitiesCommand {
         out.put("clientFeatures",        Arrays.asList(
                 "channel-lifetime", "deadband", "register-server2",
                 "codec-json", "codec-xml", "codec-json-verbose",
-                "push-groups", "push-certificates", "push-transaction-diagnostics"));
+                "push-groups", "push-certificates", "push-transaction-diagnostics",
+                "structured-values"));
         out.put("serverFeatures",        Arrays.asList(
                 "deadband", "percent-deadband", "register-with"));
         Map<String, Object> codec = new LinkedHashMap<>();

@@ -96,6 +96,7 @@ import {
 } from "node-opcua-types";
 
 import { certificateUri, readCertificateDer, toPemFiles } from "./server.js";
+import { resolveStructures } from "./structures.js";
 import {
     Args,
     buildVariant,
@@ -534,7 +535,7 @@ async function cmdEndpoints(a: Args, r: Result): Promise<number> {
     try {
         const eps = await withTimeout(c.client.getEndpoints(), c.t.request, "GetEndpoints");
         for (const ep of eps) {
-            r.add({ url: ep.endpointUrl, securityPolicy: ep.securityPolicyUri, securityMode: MessageSecurityMode[ep.securityMode] });
+            r.add({ url: ep.endpointUrl, securityPolicy: ep.securityPolicyUri, securityMode: MessageSecurityMode[ep.securityMode], serverCertificate: ep.serverCertificate?.length ? ep.serverCertificate.toString("base64") : null });
         }
         return EXIT_OK;
     } finally {
@@ -580,6 +581,7 @@ async function cmdRead(a: Args, r: Result): Promise<number> {
         }
         let anyBad = false;
         const results: DataValue[] = resp.results ?? [];
+        await resolveStructures(c.session!, results.map((dv) => dv.value));
         ids.forEach((id, i) => {
             const dv = results[i];
             const item: Record<string, unknown> = { nodeId: nodeIdToString(id), statusCode: statusJson(dv?.statusCode) };

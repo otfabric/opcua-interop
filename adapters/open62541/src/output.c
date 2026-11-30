@@ -1,9 +1,12 @@
+#define _GNU_SOURCE
+
 #include "output.h"
 
 #include <inttypes.h>
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+#include <unistd.h>
 
 /* -------------------------------------------------------------------------
  * Internal helpers
@@ -82,6 +85,8 @@ int ua_type_to_builtin_id(const UA_DataType *type) {
     if (type == &UA_TYPES[UA_TYPES_DATAVALUE])     return 23;
     if (type == &UA_TYPES[UA_TYPES_VARIANT])       return 24;
     if (type == &UA_TYPES[UA_TYPES_DIAGNOSTICINFO]) return 25;
+    /* The stack unwraps the ExtensionObjects of a Variant it can decode. */
+    if (output_is_structure(type)) return 22;
     return 0;
 }
 
@@ -271,6 +276,12 @@ static void print_expanded_nodeid(const UA_ExpandedNodeId *en) {
 
 static void print_scalar(const void *data, const UA_DataType *type);
 
+/* The built-in type of a Variant: "ExtensionObject" for a structure the stack unwrapped. */
+static const char *variant_type_name(const UA_DataType *type) {
+    if (output_is_structure(type)) return "ExtensionObject";
+    return type->typeName ? type->typeName : "Unknown";
+}
+
 static void print_status_obj(UA_StatusCode sc) {
     printf("{\"name\":\"%s\",\"code\":%" PRIu32 ",\"severity\":\"%s\"}",
            output_status_code_name(sc), (uint32_t)sc, output_severity(sc));
@@ -281,7 +292,7 @@ void output_ua_datavalue(const UA_DataValue *dv) {
     int first = 1;
     if (dv->hasValue) {
         printf("\"dataType\":");
-        print_json_string(dv->value.type ? (dv->value.type->typeName ? dv->value.type->typeName : "Unknown") : "Null");
+        print_json_string(dv->value.type ? variant_type_name(dv->value.type) : "Null");
         printf(",\"builtInType\":%d", ua_type_to_builtin_id(dv->value.type));
         if (dv->value.arrayDimensionsSize > 0) {
             printf(",\"arrayDimensions\":[");
@@ -345,6 +356,131 @@ static void print_diagnostic_info(const UA_DiagnosticInfo *di) {
     printf("}");
 }
 
+/* -------------------------------------------------------------------------
+ * Structured values (docs/CONTAINER_CONTRACT.md §7.1): the object the stack
+ * decoded, walked by the stack's own UA_DataType description. The names of
+ * enumeration values are left out: the generated description of an enumeration
+ * has the position of a name, not the value it belongs to.
+ * ---------------------------------------------------------------------- */
+
+#ifdef UA_ENABLE_TYPEDESCRIPTION
+
+/* Every field has a name and a type that can be printed. */
+static int structure_printable(const UA_DataType *t, int depth) {
+    if (!output_is_structure(t) || depth > 16) return 0;
+    for (size_t i = 0; i < t->membersSize; i++) {
+        const UA_DataTypeMember *m = &t->members[i];
+        if (!m->memberName || !m->memberName[0] || !m->memberType) return 0;
+        if (m->memberType->typeKind <= UA_DATATYPEKIND_DIAGNOSTICINFO ||
+            m->memberType->typeKind == UA_DATATYPEKIND_ENUM)
+            continue;
+        if (!structure_printable(m->memberType, depth + 1)) return 0;
+    }
+    return 1;
+}
+
+static void print_structure(const void *data, const UA_DataType *t);
+
+static void print_member_scalar(const void *data, const UA_DataType *t) {
+    if (output_is_structure(t))
+        print_structure(data, t);
+    else if (t->typeKind == UA_DATATYPEKIND_ENUM)
+        printf("{\"value\":%" PRId32 "}", *(const UA_Int32 *)data);
+    else /* a built-in type or a simple type derived from one */
+        print_scalar(data, &UA_TYPES[t->typeKind]);
+}
+
+static void print_member_array(const void *data, size_t n, const UA_DataType *t) {
+    if (!data) { printf("null"); return; }
+    putchar('[');
+    for (size_t i = 0; i < n; i++) {
+        if (i > 0) putchar(',');
+        print_member_scalar((const char *)data + i * t->memSize, t);
+    }
+    putchar(']');
+}
+
+/* A member at p: its value, or an array as its length and its pointer. */
+static void print_member(const char *p, const UA_DataTypeMember *m) {
+    if (m->isArray)
+        print_member_array(*(void *const *)(p + sizeof(size_t)), *(const size_t *)p, m->memberType);
+    else
+        print_member_scalar(p, m->memberType);
+}
+
+static void print_structure(const void *data, const UA_DataType *t) {
+    const char *p = (const char *)data;
+    printf("{\"dataType\":");
+    print_ua_nodeid(&t->typeId);
+    if (t->typeKind == UA_DATATYPEKIND_UNION) {
+        UA_UInt32 sw = *(const UA_UInt32 *)p;
+        printf(",\"switchValue\":%" PRIu32 ",\"fields\":{", sw);
+        if (sw > 0 && sw <= t->membersSize) {
+            const UA_DataTypeMember *m = &t->members[sw - 1];
+            print_json_string(m->memberName);
+            putchar(':');
+            print_member(p + m->padding, m); /* the padding includes the switch field */
+        }
+        printf("}}");
+        return;
+    }
+    printf(",\"fields\":{");
+    int first = 1;
+    for (size_t i = 0; i < t->membersSize; i++) {
+        const UA_DataTypeMember *m = &t->members[i];
+        p += m->padding;
+        size_t size = m->isArray ? sizeof(size_t) + sizeof(void *)
+                    : m->isOptional ? sizeof(void *) : m->memberType->memSize;
+        /* An optional field is a pointer; NULL: the field is absent. */
+        int absent = m->isOptional &&
+            *(void *const *)(m->isArray ? p + sizeof(size_t) : p) == NULL;
+        if (!absent) {
+            if (!first) putchar(',');
+            first = 0;
+            print_json_string(m->memberName);
+            putchar(':');
+            print_member(m->isOptional && !m->isArray ? *(const char *const *)p : p, m);
+        }
+        p += size;
+    }
+    printf("}}");
+}
+
+#endif /* UA_ENABLE_TYPEDESCRIPTION */
+
+/* A structure the stack decoded, as an ExtensionObject (§7). The body is the
+ * stack's encoding of it, so that the value can be compared bit-exactly; a
+ * member that cannot be established is left out. */
+static void print_decoded_structure(const void *data, const UA_DataType *t) {
+    const char *sep = "";
+    putchar('{');
+    if (!UA_NodeId_isNull(&t->binaryEncodingId)) {
+        printf("\"typeId\":");
+        print_ua_nodeid(&t->binaryEncodingId);
+        sep = ",";
+    }
+    UA_ByteString bin = UA_BYTESTRING_NULL;
+    if (UA_encodeBinary(data, t, &bin, NULL) == UA_STATUSCODE_GOOD) {
+        printf("%s\"encoding\":\"binary\",\"body\":\"", sep);
+        if (bin.length > 0) print_base64(bin.data, bin.length);
+        putchar('"');
+        sep = ",";
+    }
+    UA_ByteString_clear(&bin);
+#ifdef UA_ENABLE_TYPEDESCRIPTION
+    if (t->typeName) {
+        printf("%s\"dataTypeName\":", sep);
+        print_json_string(t->typeName);
+        sep = ",";
+    }
+    if (structure_printable(t, 0)) {
+        printf("%s\"structure\":", sep);
+        print_structure(data, t);
+    }
+#endif
+    putchar('}');
+}
+
 static void print_extension_object(const UA_ExtensionObject *eo) {
     switch (eo->encoding) {
         case UA_EXTENSIONOBJECT_ENCODED_NOBODY:
@@ -367,23 +503,9 @@ static void print_extension_object(const UA_ExtensionObject *eo) {
             }
             printf("}");
             return;
-        default: {
-            /* Decoded structure: report the DataType and its binary body so
-             * the value can be compared bit-exactly. */
-            const UA_DataType *t = eo->content.decoded.type;
-            printf("{\"typeId\":");
-            print_ua_nodeid(&t->binaryEncodingId);
-            printf(",\"encoding\":\"binary\",\"dataTypeName\":");
-            print_json_string(t->typeName ? t->typeName : "");
-            printf(",\"body\":\"");
-            UA_ByteString bin = UA_BYTESTRING_NULL;
-            if (UA_encodeBinary(eo->content.decoded.data, t, &bin, NULL) == UA_STATUSCODE_GOOD
-                && bin.data)
-                print_base64(bin.data, bin.length);
-            UA_ByteString_clear(&bin);
-            printf("\"}");
+        default:
+            print_decoded_structure(eo->content.decoded.data, eo->content.decoded.type);
             return;
-        }
     }
 }
 
@@ -462,13 +584,15 @@ static void print_scalar(const void *data, const UA_DataType *type) {
             printf("null");
         } else {
             printf("{\"dataType\":");
-            print_json_string(inner->type->typeName ? inner->type->typeName : "Unknown");
+            print_json_string(variant_type_name(inner->type));
             printf(",\"builtInType\":%d,\"value\":", ua_type_to_builtin_id(inner->type));
             output_ua_variant_value(inner);
             printf("}");
         }
     } else if (type == &UA_TYPES[UA_TYPES_DIAGNOSTICINFO]) {
         print_diagnostic_info((const UA_DiagnosticInfo *)data);
+    } else if (output_is_structure(type)) {
+        print_decoded_structure(data, type);
     } else {
         printf("null");
     }
@@ -515,7 +639,7 @@ void output_ua_variant_field(const char *key, const UA_Variant *var) {
  * ---------------------------------------------------------------------- */
 
 void output_begin(const char *adapter, const char *op) {
-    printf("{\"schemaVersion\":\"1.0\",\"adapter\":");
+    printf("{\"schemaVersion\":\"1.1\",\"adapter\":");
     print_json_string(adapter);
     printf(",\"operation\":");
     print_json_string(op);
@@ -752,4 +876,77 @@ void output_call_result(const char *objectNodeId, const char *methodNodeId,
         output_ua_variant_value(&outputs[i]);
     }
     printf("]}");
+}
+
+/* -------------------------------------------------------------------------
+ * Self-test (`opcua-interop-open62541 test`): structured values
+ * ---------------------------------------------------------------------- */
+
+/* What output_ua_scalar prints, in buf. */
+static int capture_scalar(const void *data, const UA_DataType *type, char *buf, size_t len) {
+    int fd[2];
+    fflush(stdout);
+    int saved = dup(STDOUT_FILENO);
+    if (saved < 0 || pipe(fd) != 0) return -1;
+    dup2(fd[1], STDOUT_FILENO);
+    output_ua_scalar(data, type);
+    fflush(stdout);
+    dup2(saved, STDOUT_FILENO);
+    close(saved);
+    close(fd[1]);
+    ssize_t n = read(fd[0], buf, len - 1); /* less than a pipe holds */
+    close(fd[0]);
+    if (n < 0) return -1;
+    buf[n] = '\0';
+    return 0;
+}
+
+int output_selftest(void) {
+    int fails = 0;
+    char buf[4096];
+#define HAS(s) do { if (!strstr(buf, s)) { \
+        fprintf(stderr, "FAIL %s:%d: no %s in %s\n", __FILE__, __LINE__, s, buf); fails++; } } while (0)
+#ifdef UA_ENABLE_TYPEDESCRIPTION
+    UA_Argument arg;
+    UA_Argument_init(&arg);
+    arg.name = UA_STRING("A");
+    arg.dataType = UA_NODEID_NUMERIC(0, 7);
+    arg.valueRank = 1;
+    arg.arrayDimensions = (UA_UInt32 *)UA_EMPTY_ARRAY_SENTINEL;
+    arg.description = UA_LOCALIZEDTEXT("en", "x");
+    if (capture_scalar(&arg, &UA_TYPES[UA_TYPES_ARGUMENT], buf, sizeof(buf)) != 0) fails++;
+    HAS("{\"typeId\":\"i=298\",\"encoding\":\"binary\",\"body\":\"");
+    HAS("\"dataTypeName\":\"Argument\",\"structure\":{\"dataType\":\"i=296\",\"fields\":{\"Name\":\"A\","
+        "\"DataType\":\"i=7\",\"ValueRank\":1,\"ArrayDimensions\":[],"
+        "\"Description\":{\"locale\":\"en\",\"text\":\"x\"}}}}");
+    UA_Argument_init(&arg);
+    if (capture_scalar(&arg, &UA_TYPES[UA_TYPES_ARGUMENT], buf, sizeof(buf)) != 0) fails++;
+    HAS("\"Name\":null,\"DataType\":\"i=0\",\"ValueRank\":0,\"ArrayDimensions\":null,");
+
+    UA_ServerStatusDataType status;
+    UA_ServerStatusDataType_init(&status);
+    status.state = UA_SERVERSTATE_SUSPENDED;
+    status.buildInfo.productName = UA_STRING("p");
+    UA_ExtensionObject eo;
+    UA_ExtensionObject_init(&eo);
+    eo.encoding = UA_EXTENSIONOBJECT_DECODED_NODELETE;
+    eo.content.decoded.type = &UA_TYPES[UA_TYPES_SERVERSTATUSDATATYPE];
+    eo.content.decoded.data = &status;
+    if (capture_scalar(&eo, &UA_TYPES[UA_TYPES_EXTENSIONOBJECT], buf, sizeof(buf)) != 0) fails++;
+    HAS("\"structure\":{\"dataType\":\"i=862\",\"fields\":{\"StartTime\":null,");
+    HAS("\"State\":{\"value\":3},\"BuildInfo\":{\"dataType\":\"i=338\",\"fields\":{");
+    HAS("\"ProductName\":\"p\"");
+#endif
+    /* A structure the stack did not decode has its own typeId and body only. */
+    UA_ExtensionObject raw;
+    UA_ExtensionObject_init(&raw);
+    raw.encoding = UA_EXTENSIONOBJECT_ENCODED_BYTESTRING;
+    raw.content.encoded.typeId = UA_NODEID_NUMERIC(3, 5001);
+    raw.content.encoded.body = UA_BYTESTRING("\x01\x02");
+    if (capture_scalar(&raw, &UA_TYPES[UA_TYPES_EXTENSIONOBJECT], buf, sizeof(buf)) != 0) fails++;
+    HAS("{\"typeId\":\"ns=3;i=5001\",\"encoding\":\"binary\",\"body\":\"AQI=\"}");
+#undef HAS
+    fprintf(stderr, "structured-values self-test: %s (%d failure%s)\n",
+            fails ? "FAIL" : "PASS", fails, fails == 1 ? "" : "s");
+    return fails ? 1 : 0;
 }
