@@ -85,6 +85,34 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.21.0
+
+**Date:** 2026-11-30
+**Previous release:** v0.20.0
+
+### Added
+
+- Container contract 1.1 (additive, was 1.0): `schemaVersion` is `"1.1"` in every document of every image, and the schemas accept `"1.0"` and `"1.1"`. The fixture schema stays `1.0`.
+- Structured values (contract §7.1, clientFeatures `structured-values`): an ExtensionObject that the peer stack decoded has the member `structure`, with the DataType and every field by its specification name: nested structures and arrays, null and empty apart, enumerations with their number and, where the stack has one, their name, absent optional fields left out, and the discriminator of a union (`switchValue`). open62541, Milo, UA-.NETStandard, node-opcua and asyncua declare it; Milo, node-opcua and asyncua also load a server's own types. async-opcua does not: the fields of what it decodes cannot be enumerated.
+- `endpoints` reports `serverCertificate`, the Base64 of the DER, `null` when the server sent none.
+
+### Changed
+
+- An ExtensionObject leaves out `typeId`, `encoding` or `body` when the adapter cannot establish it. Before, dotnet and async-opcua printed an empty body after a failed encoding, and node-opcua the typeId `i=0` for a structure its stack did not decode. Every adapter that decoded a structure prints `dataTypeName`; async-opcua prints the type name without its Rust path.
+- open62541: a Variant that holds a decoded structure is an ExtensionObject (`builtInType` 22) with its body; before it was `null` with `builtInType` 0.
+
+### Fixed
+
+- node-opcua: `client --trust-list` refuses a server whose certificate is not covered by the list. Up to 0.20.0 the check was skipped and every server was accepted.
+
+### Tests
+
+- A refusal case (a server certificate that is not trusted) for the node-opcua, open62541, Milo, async-opcua and UA-.NETStandard clients, next to the one of asyncua; a case that reads `ServerStatus` as a structured value; the `endpoints` case expects `serverCertificate`.
+
+Every adapter reports version 0.21.0 (`make check-release VERSION=v0.21.0`).
+
+---
+
 ## v0.20.0
 
 **Date:** 2026-11-20
