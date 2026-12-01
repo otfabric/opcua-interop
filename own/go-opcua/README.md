@@ -134,9 +134,9 @@ they stay undeclared:
 - AMQP (`pubsub/transports.go:9` registers it) and Ethernet (`pubsub/transports.go:10`)
   PubSub: the contract and `fixtures/pubsub` have no such transport and no reference
   speaks them, so `transports` does not list them.
-- PublishedEvents (`pubsub/components.go:22`) and PubSub Actions: the contract's data
+- PublishedEvents (`pubsub/components.go:25`) and PubSub Actions: the contract's data
   sets are PublishedDataItems, and it has no scenario for these.
-- Discovery in the layout of Part 14 (`pubsub/message/message.go:463`): a server answers
+- Discovery in the layout of Part 14 (`pubsub/message/message.go:476`): a server answers
   it, but `client pubsub-discover` probes in the .NET layout of the contract, so
   `discovery.layout` says `dotnet`.
 - The other PubSub information model methods (AddWriterGroup, AddReaderGroup,
@@ -160,24 +160,20 @@ Limits of the public API of go-opcua, or of this adapter:
 - The `--trust-list` of opc.https and opc.wss checks the chain, not the host name,
   as the contract asks (the test certificates name other hosts).
 - Revocation lists in the trust directories are not read.
-- No GDS that pushes by itself: `gds.Client` (`gds/gds.go:88`) is what `client push` uses,
+- No GDS that pushes by itself: `gds.Client` (`gds/gds.go:91`) is what `client push` uses,
   and nothing in `gds/gdsserver` calls it. The contract has no such operation either.
 - The trust list served by push is one list for the three certificate groups, the one
   of `<pki-dir>`.
-- A connection has one address (`pubsub/config.go:689` refuses one on the writer group).
-  The adapter moves the unicast address of a DatagramWriterGroupTransport2DataType to the
-  connection. Two destinations on a connection, or one next to readers, are refused
-  (§14.14).
 - RawData has no pairing with open62541, on its side: with the data set of
   `fixtures/pubsub`, which has strings of no fixed length, its reader refuses to start
   ("MaxStringLength must be set in MetaData when using RawData field encoding") and its
   publisher logs BadInternalError for each message and sends nothing.
 - `codec pubsub-uadp-decode` has no fields for a DataSetMessage that is not valid
-  (`pubsub/uadp/decode.go:295`), so `reencoded` has none either.
+  (`pubsub/uadp/decode.go:342`), so `reencoded` has none either.
 - MQTT 3.1 is refused: go-opcua has 3.1.1 and 5.0 (`pubsub/builders.go:103`).
 - A reader with a configured MajorVersion drops other versions
-  (`pubsub/subscriber.go:746`), and open62541 generates its own: its publisher runs
+  (`pubsub/subscriber.go:1169`), and open62541 generates its own: its publisher runs
   with a subscriber that configures none (`any_version` in `scripts/pubsub-smoke.sh`).
 
-All versions refer to go-opcua v1.34.0. The other deviations of the versions under test are in
+All versions refer to go-opcua v1.45.0. The other deviations of the versions under test are in
 [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).

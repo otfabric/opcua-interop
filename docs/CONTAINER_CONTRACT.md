@@ -2581,9 +2581,6 @@ The image of OT Fabric's own stack (`own/go-opcua/README.md`) has `--pubsub-conf
 §14.1, with these differences from open62541 (§14.3, §14.6, §14.10):
 
 - The PublishSubscribe information model exists only with `--pubsub-config`.
-- A connection has one address. The `Address` of a DatagramWriterGroupTransport2DataType
-  (§14.4) becomes the address of its connection; two destinations on a connection, or one
-  next to readers, exit 1.
 - `mqtt` is honoured, as in §14.13: `"5.0"` or `"3.1.1"`, the default; `"3.1"` exits 1.
 - `deltaFrames` false sets `KeyFrameCount` of every writer to 1; true keeps the
   configured one.

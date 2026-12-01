@@ -188,41 +188,6 @@ func parsePubSubConfiguration(raw []byte, index map[string]uint16) (*ua.PubSubCo
 	return cfg, nil
 }
 
-// moveUnicastAddress gives a connection the destination its writer group names. The
-// contract's unicast publisher has it in DatagramWriterGroupTransport2DataType
-// (§14.4). go-opcua refuses an Address there (pubsub/config.go:669): a connection is
-// one destination. Two destinations on a connection, or a connection that also
-// receives on another address, are refused rather than dropped.
-func moveUnicastAddress(conn *ua.PubSubConnectionDataType) error {
-	var destination *ua.NetworkAddressURLDataType
-	for _, wg := range conn.WriterGroups {
-		if wg.TransportSettings == nil {
-			continue
-		}
-		ts, ok := wg.TransportSettings.Value.(*ua.DatagramWriterGroupTransport2DataType)
-		if !ok || ts.Address == nil || ts.Address.Value == nil {
-			continue
-		}
-		addr, ok := ts.Address.Value.(*ua.NetworkAddressURLDataType)
-		if !ok {
-			return fmt.Errorf("connection %q: writer group %q: address of type %T", conn.Name, wg.Name, ts.Address.Value)
-		}
-		if destination != nil && destination.URL != addr.URL {
-			return fmt.Errorf("connection %q: two unicast destinations: go-opcua has one per connection", conn.Name)
-		}
-		destination = addr
-		wg.TransportSettings = nil
-	}
-	if destination == nil {
-		return nil
-	}
-	if len(conn.ReaderGroups) > 0 {
-		return fmt.Errorf("connection %q: a unicast destination on a connection with readers: go-opcua has one address per connection", conn.Name)
-	}
-	conn.Address = ua.NewExtensionObject(destination)
-	return nil
-}
-
 // keyFramesOnly makes every writer send KeyFrames, unless deltaFrames asks for delta
 // frames (§14.1, false by default).
 func keyFramesOnly(conn *ua.PubSubConnectionDataType) {
@@ -265,9 +230,6 @@ func configurePubSub(s *server.Server, a *addressSpace, file *pubsubFile) error 
 		}
 	}
 	for _, conn := range cfg.Connections {
-		if err := moveUnicastAddress(conn); err != nil {
-			return err
-		}
 		if !file.DeltaFrames {
 			keyFramesOnly(conn)
 		}

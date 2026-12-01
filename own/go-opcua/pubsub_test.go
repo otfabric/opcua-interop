@@ -49,33 +49,6 @@ func TestResolveNamespaces(t *testing.T) {
 	}
 }
 
-func unicastGroup(url string) *ua.WriterGroupDataType {
-	return &ua.WriterGroupDataType{Name: "g" + url, TransportSettings: ua.NewExtensionObject(&ua.DatagramWriterGroupTransport2DataType{
-		Address: ua.NewExtensionObject(&ua.NetworkAddressURLDataType{URL: url})})}
-}
-
-func TestMoveUnicastAddress(t *testing.T) {
-	conn := &ua.PubSubConnectionDataType{Name: "c", WriterGroups: []*ua.WriterGroupDataType{unicastGroup("opc.udp://peer:1")},
-		Address: ua.NewExtensionObject(&ua.NetworkAddressURLDataType{URL: "opc.udp://localhost:2"})}
-	if err := moveUnicastAddress(conn); err != nil {
-		t.Fatal(err)
-	}
-	if got := conn.Address.Value.(*ua.NetworkAddressURLDataType).URL; got != "opc.udp://peer:1" {
-		t.Errorf("connection address %s", got)
-	}
-	if conn.WriterGroups[0].TransportSettings != nil {
-		t.Error("the address stays on the writer group")
-	}
-	two := &ua.PubSubConnectionDataType{Name: "c", WriterGroups: []*ua.WriterGroupDataType{unicastGroup("opc.udp://a:1"), unicastGroup("opc.udp://b:1")}}
-	if err := moveUnicastAddress(two); err == nil {
-		t.Error("two destinations were accepted")
-	}
-	readers := &ua.PubSubConnectionDataType{Name: "c", WriterGroups: []*ua.WriterGroupDataType{unicastGroup("opc.udp://a:1")}, ReaderGroups: []*ua.ReaderGroupDataType{{Name: "r"}}}
-	if err := moveUnicastAddress(readers); err == nil {
-		t.Error("a destination next to readers was accepted")
-	}
-}
-
 func TestCheckGroups(t *testing.T) {
 	conn := &ua.PubSubConnectionDataType{WriterGroups: []*ua.WriterGroupDataType{{Name: "g", SecurityGroupID: "unknown"}}}
 	if err := checkGroups(conn, map[string]bool{"known": true}); err == nil {
