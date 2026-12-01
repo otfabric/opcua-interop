@@ -74,32 +74,46 @@ func attachGDS(s *server.Server) (*gdsserver.GDS, error) {
 }
 
 // pushManagement is the ServerConfiguration of §15. Its application trust list is the
-// one new channels are validated with: <pki-dir>/trusted/certs. The other groups start
-// with the same store, for the X.509 user tokens and the TLS clients.
-func pushManagement(trusted [][]byte) server.PushManagement {
-	list := func() *ua.TrustListDataType { return &ua.TrustListDataType{TrustedCertificates: trusted} }
+// one new channels are validated with: that of <pki-dir>. The other groups start with
+// the same one, for the X.509 user tokens and the TLS clients.
+func pushManagement(tl *ua.TrustListDataType) server.PushManagement {
+	list := func() *ua.TrustListDataType { c := *tl; return &c }
 	return server.PushManagement{TrustList: list(), UserTokenTrustList: list(), HTTPSTrustList: list()}
 }
 
-// trustedCertificates are the DER certificates of <pki-dir>/trusted/certs.
-func trustedCertificates(pkiDir string) ([][]byte, error) {
-	files, err := filepath.Glob(filepath.Join(pkiDir, "trusted", "certs", "*"))
-	if err != nil {
-		return nil, err
-	}
-	var trusted [][]byte
-	for _, file := range files {
-		if info, err := os.Stat(file); err != nil || info.IsDir() {
-			continue
-		}
-		der, err := readDER(file)
+// readTrustList is the trust list of <pki-dir> (§13): the certificates of trusted/certs
+// and issuers/certs, and the revocation lists of trusted/crl and issuers/crl. A
+// certificate of a CA needs the current revocation list of that CA.
+func readTrustList(pkiDir string) (*ua.TrustListDataType, error) {
+	isCert := func(der []byte) bool { _, err := x509.ParseCertificate(der); return err == nil }
+	isCRL := func(der []byte) bool { _, err := x509.ParseRevocationList(der); return err == nil }
+	tl := &ua.TrustListDataType{SpecifiedLists: uint32(ua.TrustListMasksAll)}
+	for _, l := range []struct {
+		dir string
+		ok  func([]byte) bool
+		to  *[][]byte
+	}{
+		{"trusted/certs", isCert, &tl.TrustedCertificates},
+		{"trusted/crl", isCRL, &tl.TrustedCrls},
+		{"issuers/certs", isCert, &tl.IssuerCertificates},
+		{"issuers/crl", isCRL, &tl.IssuerCrls},
+	} {
+		files, err := filepath.Glob(filepath.Join(pkiDir, filepath.FromSlash(l.dir), "*"))
 		if err != nil {
 			return nil, err
 		}
-		if _, err := x509.ParseCertificate(der); err != nil {
-			continue
+		for _, file := range files {
+			if info, err := os.Stat(file); err != nil || info.IsDir() {
+				continue
+			}
+			der, err := readDER(file)
+			if err != nil {
+				return nil, err
+			}
+			if l.ok(der) {
+				*l.to = append(*l.to, der)
+			}
 		}
-		trusted = append(trusted, der)
 	}
-	return trusted, nil
+	return tl, nil
 }

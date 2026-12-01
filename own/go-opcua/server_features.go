@@ -98,11 +98,26 @@ func (a *addressSpace) addHistory() error {
 		seed()
 		return ua.StatusOK
 	})
-	if err := a.s.EnableEventHistory(notifier, server.EventHistoryOptions{Writable: true}); err != nil {
+	if err := a.s.EnableEventHistory(notifier, server.EventHistoryOptions{Writable: true, Filter: historyFields()}); err != nil {
 		return err
 	}
 	seed()
 	return nil
+}
+
+// historyFields are the fields of the events that are stored, those of seedEvent. An
+// event that is inserted needs each Mandatory field the filter selects (Part 11
+// §6.9.4.2): without a filter also the ReceiveTime, which the contract leaves out (§17.2).
+func historyFields() *ua.EventFilter {
+	f := &ua.EventFilter{}
+	for _, name := range []string{"EventId", "EventType", "SourceNode", "SourceName", "Time", "Message", "Severity"} {
+		f.SelectClauses = append(f.SelectClauses, &ua.SimpleAttributeOperand{
+			TypeDefinitionID: ua.NewNumericNodeID(0, id.BaseEventType),
+			BrowsePath:       []*ua.QualifiedName{{Name: name}},
+			AttributeID:      ua.AttributeIDValue,
+		})
+	}
+	return f
 }
 
 // seedEvent is event n of the table of docs/FIXTURES.md "History (events)".

@@ -156,7 +156,8 @@
                 "TransportSettings": {
                   "UaTypeId": "i=15670",
                   "UaBody": {
-                    "QueueName": "opcua-interop/uadp"
+                    "QueueName": "opcua-interop/uadp",
+                    "RequestedDeliveryGuarantee": 2
                   }
                 }
               }

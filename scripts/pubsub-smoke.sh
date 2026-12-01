@@ -609,7 +609,14 @@ scenario_field_encoding() {
     local mask=".configuration.Connections[].WriterGroups[].DataSetWriters[].DataSetFieldContentMask = $2"
     local reader=".configuration.Connections[].ReaderGroups[].DataSetReaders[].DataSetFieldContentMask = $2"
     local md since ts=""
-    md=$(jq -c '.configuration.PublishedDataSets[0].DataSetMetaData' "${EXAMPLES}/udp-unicast-publisher.json")
+    if [[ "$3" == RawData ]]; then
+        # Strings and arrays have a fixed length in RawData (Part 14 §7.2.4.5.11): the
+        # data set has no bounds.
+        local bounds='(.. | objects | select(has("BuiltInType"))) |= ((if .BuiltInType == 12 or .BuiltInType == 15
+            then .MaxStringLength = 64 else . end) | if .ValueRank == 1 then .ArrayDimensions = [3] else . end)'
+        mask+=" | ${bounds}" reader+=" | ${bounds}"
+    fi
+    md=$(jq -c "${mask} | .configuration.PublishedDataSets[0].DataSetMetaData" "${EXAMPLES}/udp-unicast-publisher.json")
     derive udp-unicast-publisher.json "${mask}"
     derive udp-unicast-subscriber.json "${reader}"
     run_pair "$1" udp-unicast

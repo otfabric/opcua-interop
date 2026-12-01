@@ -232,7 +232,7 @@ var eccCurves = map[string]string{
 
 // securityOptions gives the secure endpoints: the profiles of the fixture that this
 // adapter declares. An ECC profile needs the certificate of its curve in --ecc-dir
-// (§11). Trust is by <pki-dir>/trusted/certs, managed by push (§15).
+// (§11). Trust is by the trust list of <pki-dir>, managed by push (§15).
 func securityOptions(f *serverFlags, fx *fixture) ([]server.Option, error) {
 	cert, err := readDER(f.certificate)
 	if err != nil {
@@ -271,14 +271,14 @@ func securityOptions(f *serverFlags, fx *fixture) ([]server.Option, error) {
 		}
 		opts = append(opts, server.EnableSecurity(p.Policy, ua.MessageSecurityModeFromString(p.Mode)))
 	}
-	trusted, err := trustedCertificates(f.pkiDir)
+	trust, err := readTrustList(f.pkiDir)
 	if err != nil {
 		return nil, err
 	}
 	// The DefaultUserTokenGroup validates a user certificate before this is asked: this
 	// fixture has no certificate users, so any that passed is test-user.
 	validator := server.X509UserValidator(func([]byte) error { return nil })
-	return append(opts, server.WithPushManagement(pushManagement(trusted)),
+	return append(opts, server.WithPushManagement(pushManagement(trust)),
 		server.EnableAuthMode(ua.UserTokenTypeCertificate), server.WithX509UserValidator(validator)), nil
 }
 

@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -188,41 +187,6 @@ func parsePubSubConfiguration(raw []byte, index map[string]uint16) (*ua.PubSubCo
 	return cfg, nil
 }
 
-// moveUnicastAddress gives a connection the destination its writer group names. The
-// contract's unicast publisher has it in DatagramWriterGroupTransport2DataType
-// (§14.4). go-opcua refuses an Address there (pubsub/config.go:669): a connection is
-// one destination. Two destinations on a connection, or a connection that also
-// receives on another address, are refused rather than dropped.
-func moveUnicastAddress(conn *ua.PubSubConnectionDataType) error {
-	var destination *ua.NetworkAddressURLDataType
-	for _, wg := range conn.WriterGroups {
-		if wg.TransportSettings == nil {
-			continue
-		}
-		ts, ok := wg.TransportSettings.Value.(*ua.DatagramWriterGroupTransport2DataType)
-		if !ok || ts.Address == nil || ts.Address.Value == nil {
-			continue
-		}
-		addr, ok := ts.Address.Value.(*ua.NetworkAddressURLDataType)
-		if !ok {
-			return fmt.Errorf("connection %q: writer group %q: address of type %T", conn.Name, wg.Name, ts.Address.Value)
-		}
-		if destination != nil && destination.URL != addr.URL {
-			return fmt.Errorf("connection %q: two unicast destinations: go-opcua has one per connection", conn.Name)
-		}
-		destination = addr
-		wg.TransportSettings = nil
-	}
-	if destination == nil {
-		return nil
-	}
-	if len(conn.ReaderGroups) > 0 {
-		return fmt.Errorf("connection %q: a unicast destination on a connection with readers: go-opcua has one address per connection", conn.Name)
-	}
-	conn.Address = ua.NewExtensionObject(destination)
-	return nil
-}
-
 // keyFramesOnly makes every writer send KeyFrames, unless deltaFrames asks for delta
 // frames (§14.1, false by default).
 func keyFramesOnly(conn *ua.PubSubConnectionDataType) {
@@ -265,9 +229,6 @@ func configurePubSub(s *server.Server, a *addressSpace, file *pubsubFile) error 
 		}
 	}
 	for _, conn := range cfg.Connections {
-		if err := moveUnicastAddress(conn); err != nil {
-			return err
-		}
 		if !file.DeltaFrames {
 			keyFramesOnly(conn)
 		}
@@ -418,7 +379,7 @@ func startSKSClient(ctx context.Context, rt *pubsub.PubSub, f *serverFlags, file
 }
 
 // sksDialer opens a session with the SKS: the application identity is the server's,
-// trust is <pki-dir>/trusted/certs (§14.1).
+// trust is the trust list of <pki-dir> (§14.1).
 func sksDialer(f *serverFlags, c *pubsubSKS) (func(context.Context) (*opcua.Client, error), error) {
 	if f.certificate == "" || f.privateKey == "" {
 		return nil, errors.New("sksClient needs --certificate and --private-key")
@@ -431,17 +392,9 @@ func sksDialer(f *serverFlags, c *pubsubSKS) (func(context.Context) (*opcua.Clie
 	if err != nil {
 		return nil, err
 	}
-	trustedDER, err := trustedCertificates(f.pkiDir)
+	trust, err := readTrustList(f.pkiDir)
 	if err != nil {
 		return nil, err
-	}
-	trusted := make([]*x509.Certificate, 0, len(trustedDER))
-	for _, der := range trustedDER {
-		parsed, err := x509.ParseCertificate(der)
-		if err != nil {
-			return nil, err
-		}
-		trusted = append(trusted, parsed)
 	}
 	policy := "Basic256Sha256"
 	if c.PolicyURI != "" {
@@ -467,7 +420,7 @@ func sksDialer(f *serverFlags, c *pubsubSKS) (func(context.Context) (*opcua.Clie
 		if chosen == nil {
 			return nil, fmt.Errorf("%s: no endpoint %s %s", c.EndpointURL, policy, mode)
 		}
-		opts := []opcua.Option{opcua.Certificate(cert), opcua.PrivateKeySigner(key), opcua.TrustedCertificates(trusted...), opcua.AutoReconnect(false)}
+		opts := []opcua.Option{opcua.Certificate(cert), opcua.PrivateKeySigner(key), opcua.TrustList(trust), opcua.AutoReconnect(false)}
 		if c.Username != "" {
 			opts = append(opts, opcua.SecurityFromEndpoint(chosen, ua.UserTokenTypeUserName), opcua.AuthUsername(c.Username, c.Password))
 		} else {

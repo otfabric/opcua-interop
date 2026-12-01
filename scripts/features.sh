@@ -420,17 +420,26 @@ run_push() {
 
     if is_own "${s}"; then
         if has_cap "${c}" client push-certificates; then
-            out=$(run_client "${c}" push --endpoint "${url}" "${sec[@]}" "${admin[@]}" --create-self-signed --subject "CN=opcua-interop push" --dns localhost)
-            check_known push.create-self-signed "${c}" "${s}" '.success == true and (.results[0].selfSignedCertificate | startswith("MI")) and .results[0].cancelChangesStatus.code == 0' "${out}"
+            # A certificate is created for an empty slot only (Part 12 §7.10.6): the one of
+            # the HTTPS group, which no endpoint of this server uses, once it is deleted.
+            out=$(run_client "${c}" push --endpoint "${url}" "${sec[@]}" "${admin[@]}" --create-self-signed --subject "CN=opcua-interop push" --dns localhost); rc=$?
+            check_exit push.create-self-signed-assigned-is-refused "${c}" "${s}" 4 '.success == false and (.serviceResult.name | sub("_"; "")) == "BadInvalidState"' "${out}" "${rc}"
+            if has_cap "${c}" client push-groups; then
+                out=$(run_client "${c}" push --endpoint "${url}" "${sec[@]}" "${admin[@]}" --group Https --delete-certificate i=12558 --apply)
+                check_known push.delete-certificate-apply "${c}" "${s}" '.success == true and .results[0].deleteCertificateStatus.code == 0 and .results[0].applyChangesStatus.code == 0' "${out}"
+                out=$(run_client "${c}" push --endpoint "${url}" "${sec[@]}" "${admin[@]}" --group Https --create-self-signed --subject "CN=localhost" --dns localhost)
+                check_known push.create-self-signed "${c}" "${s}" '.success == true and (.results[0].selfSignedCertificate | startswith("MI")) and .results[0].cancelChangesStatus.code == 0' "${out}"
+            fi
             out=$(run_client "${c}" push --endpoint "${url}" "${sec[@]}" "${admin[@]}" --delete-certificate i=12560)
             check_known push.delete-certificate-cancel "${c}" "${s}" '.success == true and .results[0].deleteCertificateStatus.code == 0 and .results[0].cancelChangesStatus.code == 0' "${out}"
             out=$(run_client "${c}" push --endpoint "${url}" "${sec[@]}" "${admin[@]}" --update-certificate "/pki/${cert}/cert.crt" --update-private-key "/pki/${cert}/cert.key" --issuer-certificate /pki/ca/ca.crt --apply)
             check_known push.update-certificate-pem "${c}" "${s}" '.success == true and .results[0].updateCertificateStatus.code == 0 and .results[0].applyChangesStatus.code == 0' "${out}"
             out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" "${sec[@]}")
             check_known push.channel-after-update-certificate "${c}" "${s}" "${READ_OK}" "${out}"
-            # A change, then back to the configured lists.
+            # A change, then back to the configured lists: at once, so that there is nothing
+            # to apply (§7.10.13).
             run_client "${c}" push --endpoint "${url}" "${sec[@]}" "${admin[@]}" --add-certificate /pki/untrusted/cert.crt --apply >/dev/null
-            out=$(run_client "${c}" push --endpoint "${url}" "${sec[@]}" "${admin[@]}" --reset-to-defaults --apply)
+            out=$(run_client "${c}" push --endpoint "${url}" "${sec[@]}" "${admin[@]}" --reset-to-defaults)
             check_known push.reset-to-defaults "${c}" "${s}" ".success == true and .results[0].resetToServerDefaultsStatus.code == 0 and (.results[0].trustListAfter.trustedCertificates | index(\"${extra}\")) == null" "${out}"
         fi
         out=$(run_client "${c}" push --endpoint "${url}" "${sec[@]}"); rc=$?
