@@ -159,7 +159,6 @@ Limits of the public API of go-opcua, or of this adapter:
   `Client.HistoryReadRawModified` always asks for both.
 - The `--trust-list` of opc.https and opc.wss checks the chain, not the host name,
   as the contract asks (the test certificates name other hosts).
-- Revocation lists in the trust directories are not read.
 - No GDS that pushes by itself: `gds.Client` (`gds/gds.go:91`) is what `client push` uses,
   and nothing in `gds/gdsserver` calls it. The contract has no such operation either.
 - The trust list served by push is one list for the three certificate groups, the one

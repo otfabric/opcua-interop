@@ -156,7 +156,8 @@
                 "TransportSettings": {
                   "UaTypeId": "i=15670",
                   "UaBody": {
-                    "QueueName": "opcua-interop/json"
+                    "QueueName": "opcua-interop/json",
+                    "RequestedDeliveryGuarantee": 2
                   }
                 }
               }

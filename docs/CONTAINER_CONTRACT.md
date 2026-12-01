@@ -2193,10 +2193,10 @@ Subscriber, UDP unicast:
 
 MQTT JSON — the differences: `TransportProfileUri`
 `…/pubsub-mqtt-json`, `Address` `mqtt://mosquitto:1883`, WriterGroup
-`"TransportSettings": {"UaTypeId": "i=15667", "UaBody": {"QueueName": "opcua-interop/json"}}`
+`"TransportSettings": {"UaTypeId": "i=15667", "UaBody": {"QueueName": "opcua-interop/json", "RequestedDeliveryGuarantee": 2}}`
 and `"MessageSettings": {"UaTypeId": "i=15657", "UaBody": {"NetworkMessageContentMask": 11}}`,
 DataSetWriter `"MessageSettings": {"UaTypeId": "i=15664", "UaBody": {"DataSetMessageContentMask": 63}}`,
-DataSetReader `"TransportSettings": {"UaTypeId": "i=15670", "UaBody": {"QueueName": "opcua-interop/json"}}`
+DataSetReader `"TransportSettings": {"UaTypeId": "i=15670", "UaBody": {"QueueName": "opcua-interop/json", "RequestedDeliveryGuarantee": 2}}`
 and `"MessageSettings": {"UaTypeId": "i=15665", …}`. What open62541 publishes:
 
 ```json

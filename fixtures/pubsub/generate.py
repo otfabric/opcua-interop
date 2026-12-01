@@ -52,6 +52,10 @@ def json_dsw_settings():
     # DataSetWriterId | MetaDataVersion | SequenceNumber | Timestamp | Status | MessageType
     return eo("i=15664", {"DataSetMessageContentMask": 1 | 2 | 4 | 8 | 16 | 32})
 
+# BrokerTransportQualityOfService: NotSpecified is not allowed on a WriterGroup (OPC 10000-14
+# §6.4.2.3.4) nor on a DataSetReader (§6.4.2.6.4).
+AT_LEAST_ONCE = 2
+
 def publisher(url, profile, encoding="uadp", queue=None, writer_group_transport=None,
               security=None, interval=100):
     wg = {"Name": "InteropWriterGroup", "Enabled": True, "WriterGroupId": 100,
@@ -62,7 +66,7 @@ def publisher(url, profile, encoding="uadp", queue=None, writer_group_transport=
                               "DataSetFieldContentMask": 0,
                               "MessageSettings": uadp_dsw_settings() if encoding == "uadp" else json_dsw_settings()}]}
     if queue is not None:
-        wg["TransportSettings"] = eo("i=15667", {"QueueName": queue})
+        wg["TransportSettings"] = eo("i=15667", {"QueueName": queue, "RequestedDeliveryGuarantee": AT_LEAST_ONCE})
     if writer_group_transport is not None:
         wg["TransportSettings"] = writer_group_transport
     if security:
@@ -90,7 +94,7 @@ def subscriber(url, profile, encoding="uadp", queue=None, security=None, timeout
         dsr["MessageSettings"] = eo("i=15653", {"NetworkMessageContentMask": 1 | 2 | 4 | 32 | 64 | 128,
                                                 "DataSetMessageContentMask": 1 | 4 | 8 | 16 | 32})
     if queue is not None:
-        dsr["TransportSettings"] = eo("i=15670", {"QueueName": queue})
+        dsr["TransportSettings"] = eo("i=15670", {"QueueName": queue, "RequestedDeliveryGuarantee": AT_LEAST_ONCE})
     rg = {"Name": "InteropReaderGroup", "Enabled": True, "DataSetReaders": [dsr]}
     if security:
         rg["SecurityMode"] = security["mode"]

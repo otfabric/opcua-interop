@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"context"
-	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -380,7 +379,7 @@ func startSKSClient(ctx context.Context, rt *pubsub.PubSub, f *serverFlags, file
 }
 
 // sksDialer opens a session with the SKS: the application identity is the server's,
-// trust is <pki-dir>/trusted/certs (§14.1).
+// trust is the trust list of <pki-dir> (§14.1).
 func sksDialer(f *serverFlags, c *pubsubSKS) (func(context.Context) (*opcua.Client, error), error) {
 	if f.certificate == "" || f.privateKey == "" {
 		return nil, errors.New("sksClient needs --certificate and --private-key")
@@ -393,17 +392,9 @@ func sksDialer(f *serverFlags, c *pubsubSKS) (func(context.Context) (*opcua.Clie
 	if err != nil {
 		return nil, err
 	}
-	trustedDER, err := trustedCertificates(f.pkiDir)
+	trust, err := readTrustList(f.pkiDir)
 	if err != nil {
 		return nil, err
-	}
-	trusted := make([]*x509.Certificate, 0, len(trustedDER))
-	for _, der := range trustedDER {
-		parsed, err := x509.ParseCertificate(der)
-		if err != nil {
-			return nil, err
-		}
-		trusted = append(trusted, parsed)
 	}
 	policy := "Basic256Sha256"
 	if c.PolicyURI != "" {
@@ -429,7 +420,7 @@ func sksDialer(f *serverFlags, c *pubsubSKS) (func(context.Context) (*opcua.Clie
 		if chosen == nil {
 			return nil, fmt.Errorf("%s: no endpoint %s %s", c.EndpointURL, policy, mode)
 		}
-		opts := []opcua.Option{opcua.Certificate(cert), opcua.PrivateKeySigner(key), opcua.TrustedCertificates(trusted...), opcua.AutoReconnect(false)}
+		opts := []opcua.Option{opcua.Certificate(cert), opcua.PrivateKeySigner(key), opcua.TrustList(trust), opcua.AutoReconnect(false)}
 		if c.Username != "" {
 			opts = append(opts, opcua.SecurityFromEndpoint(chosen, ua.UserTokenTypeUserName), opcua.AuthUsername(c.Username, c.Password))
 		} else {
