@@ -43,10 +43,13 @@ RUN set -eu; \
         echo "go-opcua ${UPSTREAM_VERSION} is commit ${origin}, not ${UPSTREAM_SHA}" >&2; exit 1; \
     fi
 
+# The unit tests read fixtures/pubsub, which the image leaves out as the root
+# .dockerignore does (own/go-opcua/Dockerfile.dockerignore).
 RUN set -eu; \
     test -z "$(gofmt -l .)"; \
     go vet ./...; \
     go test ./...; \
+    rm -r /fixtures/pubsub; \
     go build -trimpath -ldflags "-s -w \
         -X main.adapterVersion=${ADAPTER_VERSION} \
         -X main.upstreamVersion=${UPSTREAM_VERSION} \
@@ -77,7 +80,7 @@ RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin interop \
 COPY --from=build /out/opcua-interop /usr/local/bin/opcua-interop
 COPY --from=build /out/licenses /licenses
 COPY LICENSE /licenses/opcua-interop/LICENSE
-COPY fixtures /fixtures
+COPY --from=build /fixtures /fixtures
 
 LABEL org.opencontainers.image.title="opcua-interop-otfabric" \
       org.opencontainers.image.description="OT Fabric go-opcua behind the opcua-interop client command contract, a core subset, for testing. Not an independent implementation." \

@@ -1,0 +1,16 @@
+# The own build: the root .dockerignore, but the build stage gets fixtures/pubsub
+# for the unit tests of own/go-opcua. The image does not contain them
+# (Dockerfile). BuildKit reads this file instead of the root one.
+.git
+.github
+reports
+certs/test-pki
+**/target
+**/build
+**/node_modules
+**/dist
+**/bin
+**/obj
+**/__pycache__
+**/*.pyc
+adapters/node-opcua/*.patch
