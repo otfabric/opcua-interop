@@ -154,7 +154,7 @@ PUBSUB_ADMIN_ROLES='["AuthenticatedUser", "ConfigureAdmin", "SecurityKeyServerAd
 PUBSUB_ADMIN=(--username "${PUBSUB_ADMIN_USER}" --password "${PUBSUB_ADMIN_PASSWORD}")
 
 # own_fixture: the baseline fixture with the user of PUBSUB_ADMIN, for an own server
-# (own/go-opcua maps the roles by name). The references serve the baseline itself.
+# (the own adapter maps the roles by name). The references serve the baseline itself.
 own_fixture() {
     [[ -z "${OWN_FIXTURE}" ]] || return 0
     OWN_FIXTURE=$(mktemp -d "${TMPDIR:-/tmp}/opcua-interop-own-fixture.XXXXXX")
