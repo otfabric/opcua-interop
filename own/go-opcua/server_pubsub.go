@@ -323,10 +323,10 @@ func configureKeys(s *server.Server, rt *pubsub.PubSub, file *pubsubFile) error 
 		}
 	}
 	if rings != nil {
-		// §14.6 asks for an encrypted session, not for a user: go-opcua's default is
-		// stricter and refuses an anonymous caller.
-		anyCaller := func(context.Context, *security.Caller, security.Operation, string) error { return nil }
-		return s.EnableSecurityKeyPush(rings, server.SKSAuthorizer(anyCaller))
+		// go-opcua's defaults: the caller needs the role SecurityKeyServerPush or
+		// SecurityKeyServerAdmin, and its certificate the ApplicationUri of an SKS that
+		// the SecurityKeyServices of the group name (Part 14 §9.1.3.3).
+		return s.EnableSecurityKeyPush(rings)
 	}
 	return nil
 }

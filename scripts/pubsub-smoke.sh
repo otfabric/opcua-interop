@@ -95,6 +95,7 @@ RESULT_SUBJECT="${ADAPTER}"
 NET="pubsub-smoke-$$"
 TMP=""
 DERIVED=""
+OWN_FIXTURE=""
 CONTAINERS=()
 
 cleanup() {
@@ -103,6 +104,7 @@ cleanup() {
     docker network rm "${NET}" &>/dev/null || true
     if [[ -n "${TMP}" ]]; then rm -rf "${TMP}"; fi
     if [[ -n "${DERIVED:-}" ]]; then rm -rf "${DERIVED}"; fi
+    if [[ -n "${OWN_FIXTURE}" ]]; then rm -rf "${OWN_FIXTURE}"; fi
     results_abort
     rm -rf "${WORK}"
 }
@@ -139,20 +141,49 @@ prepare_pki() {
     chmod -R a+rwX "${TMP}"
 }
 
+# The user of the PubSub configuration and SKS Methods on an own server, which grants
+# their Call by the RolePermissions of the standard NodeSet: AddConnection and
+# RemoveConnection to ConfigureAdmin, AddSecurityGroup to SecurityKeyServerAdmin,
+# SetSecurityKeys to SecurityKeyServerAdmin and SecurityKeyServerPush (the SKS roles of
+# OPC 10000-14 §8.8); Enable and Disable, which have none there, get those of
+# AddConnection. "The Client shall be authorized to modify the configuration" (§8.5.2,
+# §9.1.10.2, §9.1.10.3; "should", §9.1.3.4, §9.1.3.5).
+PUBSUB_ADMIN_USER=pubsub-admin
+PUBSUB_ADMIN_PASSWORD=pubsub-admin-password
+PUBSUB_ADMIN_ROLES='["AuthenticatedUser", "ConfigureAdmin", "SecurityKeyServerAdmin", "SecurityKeyServerPush"]'
+PUBSUB_ADMIN=(--username "${PUBSUB_ADMIN_USER}" --password "${PUBSUB_ADMIN_PASSWORD}")
+
+# own_fixture: the baseline fixture with the user of PUBSUB_ADMIN, for an own server
+# (own/go-opcua maps the roles by name). The references serve the baseline itself.
+own_fixture() {
+    [[ -z "${OWN_FIXTURE}" ]] || return 0
+    OWN_FIXTURE=$(mktemp -d "${TMPDIR:-/tmp}/opcua-interop-own-fixture.XXXXXX")
+    jq --arg user "${PUBSUB_ADMIN_USER}" --arg password "${PUBSUB_ADMIN_PASSWORD}" --argjson roles "${PUBSUB_ADMIN_ROLES}" \
+        '.users += [{"username": $user, "password": $password, "roles": $roles}]' \
+        "${REPO_ROOT}/fixtures/baseline/fixture.json" >"${OWN_FIXTURE}/fixture.json"
+    chmod -R a+rX "${OWN_FIXTURE}"
+}
+
 # start_server <container> <network-alias> <config> [extra server args...]
 start_server() {
-    local name="$1" net_alias="$2" config="$3" img="${IMG}"
+    local name="$1" net_alias="$2" config="$3" img="${IMG}" adapter="${ADAPTER}"
     shift 3
     case "${net_alias}" in
-        pubsub-publisher)  img="${PUB_IMG}" ;;
-        pubsub-subscriber) img="${SUB_IMG}" ;;
+        pubsub-publisher)  img="${PUB_IMG}" adapter="${PUBLISHER_ADAPTER:-${ADAPTER}}" ;;
+        pubsub-subscriber) img="${SUB_IMG}" adapter="${SUBSCRIBER_ADAPTER:-${ADAPTER}}" ;;
     esac
+    local fixture=(--fixture /fixtures/baseline/fixture.json) own=()
+    if is_own "${adapter}"; then
+        own_fixture
+        fixture=(--fixture /own/fixture.json)
+        own=(-v "${OWN_FIXTURE}:/own:ro")
+    fi
     docker rm -f "${name}" &>/dev/null || true
     CONTAINERS+=("${name}")
     docker run -d --name "${name}" --network "${NET}" --network-alias "${net_alias}" \
         -v "${REPO_ROOT}/fixtures:/fixtures:ro" -v "${DERIVED:-${EXAMPLES}}:/pubsub:ro" \
-        ${TMP:+-v "${TMP}/pki:/pki"} \
-        "${img}" server --fixture /fixtures/baseline/fixture.json \
+        ${TMP:+-v "${TMP}/pki:/pki"} ${own[@]+"${own[@]}"} \
+        "${img}" server "${fixture[@]}" \
         --advertised-host "${net_alias}" --endpoint-path "${ENDPOINT_PATH}" \
         --pubsub-config "/pubsub/${config}" "$@" >/dev/null
     if ! wait_ready "${name}"; then
@@ -352,24 +383,41 @@ scenario_codec() {
 
 # SKS push: subscriber without keys, the static-key publisher of udp-secure,
 # then SetSecurityKeys (PublishSubscribe i=17364) on the subscriber.
+# An own subscriber takes the keys only from the SKS that the SecurityKeyServices of the
+# group name: "The OPC UA Client calling this Method shall be the SKS application with
+# the ApplicationUri that matches the ApplicationUri in the SecurityKeyServices
+# parameter" (OPC 10000-14 §9.1.3.3). Here the SKS is the client, with the certificate
+# of open62541-client, and the user has SecurityKeyServerPush (PUBSUB_ADMIN).
 scenario_sks_push() {
     prepare_pki
-    local pubc="pubsub-smoke-pub-$$" subc="pubsub-smoke-sub-$$" out key
+    local pubc="pubsub-smoke-pub-$$" subc="pubsub-smoke-sub-$$" out key user=() set_keys
     local sub_ep="opc.tcp://pubsub-subscriber:4840${ENDPOINT_PATH}"
     log "Scenario sks-push: sks-push-subscriber.json ← udp-secure-publisher.json + SetSecurityKeys"
     any_version sks-push-subscriber.json
+    if is_own "${SUBSCRIBER_ADAPTER:-${ADAPTER}}"; then
+        derive sks-push-subscriber.json \
+            '.configuration.Connections[].ReaderGroups[].SecurityKeyServices = [{"Server": {"ApplicationUri": "urn:otfabric:opcua-interop:client:open62541"}}]'
+        user=("${PUBSUB_ADMIN[@]}")
+    fi
     start_server "${subc}" pubsub-subscriber sks-push-subscriber.json \
         --certificate /pki/open62541-server/cert.crt --private-key /pki/open62541-server/cert.key \
         --pki-dir /pki/open62541-server/pki || return
     start_server "${pubc}" pubsub-publisher udp-secure-publisher.json || { stop_servers "${subc}"; return; }
     key=$(jq -r '.securityGroups[0].keys[0].key' "${EXAMPLES}/udp-secure-publisher.json")
-    out=$(client call --endpoint "${sub_ep}" --security-policy Basic256Sha256 --security-mode SignAndEncrypt \
-            --certificate /pki/open62541-client/cert.crt --private-key /pki/open62541-client/cert.key \
-            --trust-list /pki/ca/ca.crt --object i=14443 --method i=17364 \
-            --input String:InteropGroup \
-            --input 'String:http://opcfoundation.org/UA/SecurityPolicy#PubSub-Aes256-CTR' \
-            --input UInt32:1 --input "ByteString:${key}" --input 'ByteString[]:' \
-            --input Double:0 --input Double:60000) || true
+    set_keys=(--endpoint "${sub_ep}" --security-policy Basic256Sha256 --security-mode SignAndEncrypt
+              --certificate /pki/open62541-client/cert.crt --private-key /pki/open62541-client/cert.key
+              --trust-list /pki/ca/ca.crt --object i=14443 --method i=17364
+              --input String:InteropGroup
+              --input 'String:http://opcfoundation.org/UA/SecurityPolicy#PubSub-Aes256-CTR'
+              --input UInt32:1 --input "ByteString:${key}" --input 'ByteString[]:'
+              --input Double:0 --input Double:60000)
+    if [[ ${#user[@]} -gt 0 ]]; then
+        out=$(client call "${set_keys[@]}") || true
+        at "sks-push-setsecuritykeys-anonymous-is-refused"
+        expect "sks-push: SetSecurityKeys of an anonymous user is refused" \
+            '.results[0].statusCode.name == "BadUserAccessDenied"' "${out}"
+    fi
+    out=$(client call "${set_keys[@]}" ${user[@]+"${user[@]}"}) || true
     at "sks-push-setsecuritykeys-signandencrypt"
     expect "sks-push: SetSecurityKeys (SignAndEncrypt)" '.success == true' "${out}"
     check_follow "sks-push"
@@ -380,9 +428,10 @@ scenario_sks_push() {
 scenario_infomodel() {
     prepare_pki
     local pubc="pubsub-smoke-im-$$" ep="opc.tcp://pubsub-publisher:4840${ENDPOINT_PATH}" out
-    local sec=(--security-policy Basic256Sha256 --security-mode SignAndEncrypt
-               --certificate /pki/open62541-client/cert.crt --private-key /pki/open62541-client/cert.key
-               --trust-list /pki/ca/ca.crt --username test-user --password test-password)
+    local chan=(--security-policy Basic256Sha256 --security-mode SignAndEncrypt
+                --certificate /pki/open62541-client/cert.crt --private-key /pki/open62541-client/cert.key
+                --trust-list /pki/ca/ca.crt)
+    local sec=("${chan[@]}" --username test-user --password test-password)
     local subc="pubsub-smoke-im-sub-$$"
     log "Scenario infomodel: SKS publisher, PublishSubscribe methods"
     # (the publisher's unicast destination must resolve when it starts)
@@ -404,21 +453,29 @@ scenario_infomodel() {
     at "infomodel-getsecuritykeys-over-none-is-refused"
     expect "infomodel: GetSecurityKeys over None is refused" \
         '.results[0].statusCode.name == "BadSecurityModeInsufficient"' "${out}"
-    # An own stack's group methods need an encrypted session (it restricts them;
-    # open62541 does not): over None they are refused, and the check below uses one.
-    local add_sec=()
-    if is_own "${ADAPTER}"; then
-        add_sec=("${sec[@]}")
-        out=$(client call --endpoint "${ep}" --object i=15443 --method i=15444 --input String:SmokeGroup \
-                --input Double:30000 --input 'String:http://opcfoundation.org/UA/SecurityPolicy#PubSub-Aes128-CTR' \
-                --input UInt32:2 --input UInt32:1) || true
+    # An own stack restricts the configuration methods (open62541 does not): AddSecurityGroup
+    # needs "at least a signed communication channel" and a user "authorized to modify the
+    # configuration for the SKS functionality" (OPC 10000-14 §8.5.2), the others such a
+    # user (PUBSUB_ADMIN). Over None the user of PUBSUB_ADMIN, whom only the channel
+    # refuses, gets BadSecurityModeInsufficient: §8.5.2 lists it and BadUserAccessDenied,
+    # and no clause says which comes first when both apply.
+    local add_sec=() cfg=() add_group
+    add_group=(--object i=15443 --method i=15444 --input String:SmokeGroup
+               --input Double:30000 --input 'String:http://opcfoundation.org/UA/SecurityPolicy#PubSub-Aes128-CTR'
+               --input UInt32:2 --input UInt32:1)
+    if is_own "${PUBLISHER_ADAPTER:-${ADAPTER}}"; then
+        add_sec=("${chan[@]}" "${PUBSUB_ADMIN[@]}")
+        cfg=("${PUBSUB_ADMIN[@]}")
+        out=$(client call --endpoint "${ep}" "${PUBSUB_ADMIN[@]}" "${add_group[@]}") || true
         at "infomodel-addsecuritygroup-over-none-is-refused"
         expect "infomodel: AddSecurityGroup over None is refused" \
             '.results[0].statusCode.name == "BadSecurityModeInsufficient"' "${out}"
+        out=$(client call --endpoint "${ep}" "${sec[@]}" "${add_group[@]}") || true
+        at "infomodel-addsecuritygroup-without-securitykeyserveradmin-is-refused"
+        expect "infomodel: AddSecurityGroup of a user without SecurityKeyServerAdmin is refused" \
+            '.results[0].statusCode.name == "BadUserAccessDenied"' "${out}"
     fi
-    out=$(client call --endpoint "${ep}" ${add_sec[@]+"${add_sec[@]}"} --object i=15443 --method i=15444 --input String:SmokeGroup \
-            --input Double:30000 --input 'String:http://opcfoundation.org/UA/SecurityPolicy#PubSub-Aes128-CTR' \
-            --input UInt32:2 --input UInt32:1) || true
+    out=$(client call --endpoint "${ep}" ${add_sec[@]+"${add_sec[@]}"} "${add_group[@]}") || true
     at "infomodel-addsecuritygroup"
     expect "infomodel: AddSecurityGroup" '.success == true and .results[0].outputArguments[0] == "SmokeGroup"' "${out}"
     out=$(client call --endpoint "${ep}" "${sec[@]}" --object i=14443 --method i=15215 \
@@ -434,12 +491,19 @@ scenario_infomodel() {
           "Address":{"UaTypeId":"i=15510","UaBody":{"Url":"opc.udp://224.0.0.23:4840"}}}}'
     body=$(client codec decode --format json --type ExtensionObject --document "${doc}" \
             | jq -r '.results[0].binary' | base64 -d | tail -c +10 | base64 | tr -d '\n') || true
-    out=$(client call --endpoint "${ep}" --object i=14443 --method i=17366 \
+    if [[ ${#cfg[@]} -gt 0 ]]; then
+        out=$(client call --endpoint "${ep}" --object i=14443 --method i=17366 \
+                --input "ExtensionObject:i=15694|${body}") || true
+        at "infomodel-addconnection-anonymous-is-refused"
+        expect "infomodel: AddConnection of an anonymous user is refused" \
+            '.results[0].statusCode.name == "BadUserAccessDenied"' "${out}"
+    fi
+    out=$(client call --endpoint "${ep}" ${cfg[@]+"${cfg[@]}"} --object i=14443 --method i=17366 \
             --input "ExtensionObject:i=15694|${body}") || true
     at "infomodel-addconnection-pubsubconnectiondatatype"
     expect "infomodel: AddConnection (PubSubConnectionDataType)" '.success == true' "${out}"
     cid=$(echo "${out}" | jq -r '.results[0].outputArguments[0] // empty')
-    out=$(client call --endpoint "${ep}" --object i=14443 --method i=17369 --input "NodeId:${cid}") || true
+    out=$(client call --endpoint "${ep}" ${cfg[@]+"${cfg[@]}"} --object i=14443 --method i=17369 --input "NodeId:${cid}") || true
     at "infomodel-removeconnection"
     expect "infomodel: RemoveConnection" '.success == true' "${out}"
 
@@ -449,13 +513,19 @@ scenario_infomodel() {
     wg=$(client browse --endpoint "${ep}" --node "${conn}" | jq -r '.results[] | select(.browseName.name=="InteropWriterGroup") | .nodeId')
     status=$(client browse --endpoint "${ep}" --node "${wg}" | jq -r '.results[] | select(.browseName.name=="Status") | .nodeId')
     state=$(client browse --endpoint "${ep}" --node "${status}" | jq -r '.results[] | select(.browseName.name=="State") | .nodeId')
-    out=$(client call --endpoint "${ep}" --object "${status}" --method i=14646) || true
+    if [[ ${#cfg[@]} -gt 0 ]]; then
+        out=$(client call --endpoint "${ep}" --object "${status}" --method i=14646) || true
+        at "infomodel-writergroup-status.disable-anonymous-is-refused"
+        expect "infomodel: WriterGroup Status.Disable of an anonymous user is refused" \
+            '.results[0].statusCode.name == "BadUserAccessDenied"' "${out}"
+    fi
+    out=$(client call --endpoint "${ep}" ${cfg[@]+"${cfg[@]}"} --object "${status}" --method i=14646) || true
     at "infomodel-writergroup-status.disable"
     expect "infomodel: WriterGroup Status.Disable" '.success == true' "${out}"
     out=$(client read --endpoint "${ep}" --node "${state}") || true
     at "infomodel-writergroup-state-disabled-0"
     expect "infomodel: WriterGroup State = Disabled (0)" '.results[0].value == 0' "${out}"
-    out=$(client call --endpoint "${ep}" --object "${status}" --method i=14645) || true
+    out=$(client call --endpoint "${ep}" ${cfg[@]+"${cfg[@]}"} --object "${status}" --method i=14645) || true
     at "infomodel-writergroup-status.enable"
     expect "infomodel: WriterGroup Status.Enable" '.success == true' "${out}"
     out=$(client read --endpoint "${ep}" --node "${state}") || true
