@@ -2588,9 +2588,16 @@ The image of OT Fabric's own stack (`own/go-opcua/README.md`) has `--pubsub-conf
   DataSetMessage with another one. open62541 generates its versions and ignores the
   configured one (§14.10), so `scripts/pubsub-own.sh` runs an open62541 publisher with
   the subscriber's `ConfigurationVersion` removed.
-- `GetSecurityKeys`, `AddSecurityGroup` and `RemoveSecurityGroup` need a SignAndEncrypt
-  session (`BadSecurityModeInsufficient`), and refuse an anonymous user
-  (`BadUserAccessDenied`). `SetSecurityKeys` needs the session and takes any user.
+- `GetSecurityKeys` and `SetSecurityKeys` need a SignAndEncrypt session,
+  `AddSecurityGroup` and `RemoveSecurityGroup` a signed one (`BadSecurityModeInsufficient`).
+  The Methods are granted by the RolePermissions of the standard NodeSet
+  (`BadUserAccessDenied` otherwise): AddConnection and RemoveConnection to ConfigureAdmin,
+  AddSecurityGroup and RemoveSecurityGroup to SecurityKeyServerAdmin, SetSecurityKeys to
+  SecurityKeyServerAdmin and SecurityKeyServerPush; Enable and Disable, which have none
+  in the NodeSet, get those of AddConnection. A fixture user gets the roles its `roles`
+  name. `SetSecurityKeys` also needs the client certificate of an SKS that the
+  `SecurityKeyServices` of the group name (OPC 10000-14 §9.1.3.3). `GetSecurityKeys`
+  refuses an anonymous user.
 - A component in Error is logged as `pubsub: <name> is in Error: <reason>`, and as
   `pubsub: <name> re-enabled (Operational)` when go-opcua recovers it.
 - `pubsub-discover` as in §14.13. The publisher answers a probe in the layout it came in.

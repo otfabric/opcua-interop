@@ -120,6 +120,19 @@ A fixture user with the role `DiscoveryAdmin` or `CertificateAuthorityAdmin`
 (`fixtures/gds/fixture.json`) makes the server a GDS, on top of its fixture: no flag
 turns this on. The GDS approves every request, and its store is in memory.
 
+A fixture user gets the well-known roles its `roles` name, the SKS roles of Part 14
+§8.8 (`SecurityKeyServerAdmin`, `SecurityKeyServerPush`, `SecurityKeyServerAccess`)
+among them. go-opcua grants the PubSub and SKS Methods by the RolePermissions of the
+standard NodeSet: AddConnection and RemoveConnection to `ConfigureAdmin`,
+AddSecurityGroup to `SecurityKeyServerAdmin`, SetSecurityKeys to `SecurityKeyServerAdmin`
+and `SecurityKeyServerPush`. Enable and Disable, which have none in the NodeSet, get
+those of AddConnection (`server/pubsub_access.go:19`). An anonymous user or `test-user`
+is refused with `BadUserAccessDenied`. SetSecurityKeys also needs a client certificate with the
+ApplicationUri of an SKS that the `SecurityKeyServices` of the group name (§9.1.3.3).
+`scripts/pubsub-smoke.sh` starts this server with the baseline fixture and the user
+`pubsub-admin`, who has these roles, and names the pushing SKS in the subscriber of
+`sks-push`.
+
 ## Left out
 
 The library has them, and the contract has no operation that would exercise them, so
@@ -174,5 +187,5 @@ Limits of the public API of go-opcua, or of this adapter:
   (`pubsub/subscriber.go:1169`), and open62541 generates its own: its publisher runs
   with a subscriber that configures none (`any_version` in `scripts/pubsub-smoke.sh`).
 
-All versions refer to go-opcua v1.46.0. The other deviations of the versions under test are in
+All versions refer to go-opcua v1.47.0. The other deviations of the versions under test are in
 [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).

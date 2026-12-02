@@ -14,11 +14,18 @@ import (
 	"github.com/otfabric/go-opcua/ua"
 )
 
-// wellKnownRoles are the roles of Part 3 §4.9.2 a fixture user may have by BrowseName
-// (§15). AuthenticatedUser goes with every user.
+// wellKnownRoles are the roles of Part 3 §4.9.2 and the SKS roles of Part 14 §8.8 a
+// fixture user may have by BrowseName (§15). AuthenticatedUser goes with every user.
+// go-opcua grants the Call of the PubSub and SKS Methods by the RolePermissions of
+// namespace 0: AddConnection and RemoveConnection to ConfigureAdmin, AddSecurityGroup
+// to SecurityKeyServerAdmin, SetSecurityKeys to SecurityKeyServerAdmin and
+// SecurityKeyServerPush. Enable and Disable, which have none there, get those of
+// AddConnection.
 var wellKnownRoles = map[string]ua.WellKnownRole{
 	"Observer": ua.RoleObserver, "Operator": ua.RoleOperator, "Engineer": ua.RoleEngineer,
 	"Supervisor": ua.RoleSupervisor, "ConfigureAdmin": ua.RoleConfigureAdmin, "SecurityAdmin": ua.RoleSecurityAdmin,
+	"SecurityKeyServerAdmin": ua.RoleSecurityKeyServerAdmin, "SecurityKeyServerPush": ua.RoleSecurityKeyServerPush,
+	"SecurityKeyServerAccess": ua.RoleSecurityKeyServerAccess,
 }
 
 // hasGDSRole says that a fixture user administers a GDS, which is what makes this

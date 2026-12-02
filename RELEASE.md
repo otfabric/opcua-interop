@@ -85,6 +85,25 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.23.1
+
+**Date:** 2026-12-02
+**Previous release:** v0.23.0
+
+### Tests
+
+- `scripts/pubsub-smoke.sh`, own server only: it starts with the baseline fixture plus the user `pubsub-admin` (AuthenticatedUser, ConfigureAdmin, SecurityKeyServerAdmin, SecurityKeyServerPush). The scenarios sks-push and infomodel call the PubSub and SKS Methods of an own server as that user, and check that the anonymous user and `test-user` are refused with BadUserAccessDenied (OPC 10000-14 §8.8, §8.5.2, §9.1.3.4, §9.1.10.2). AddSecurityGroup over None is checked as `pubsub-admin`, so only the channel refuses it (BadSecurityModeInsufficient, §8.5.2). An own subscriber in sks-push names the pushing SKS in `SecurityKeyServices` (§9.1.3.3). The reference adapters run as before; the fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged.
+
+### Own image (`own/go-opcua`, not part of this release)
+
+These reach users with the next manual build of `opcua-interop-otfabric`:
+
+- go-opcua v1.47.0 (was v1.46.0). Fixture users can have the roles SecurityKeyServerAdmin, SecurityKeyServerPush and SecurityKeyServerAccess; SetSecurityKeys is authorized by go-opcua itself (the role, and the caller's ApplicationUri named in `SecurityKeyServices`), no longer by the adapter for any user. Contract §14.14 describes the role requirements.
+
+Every adapter reports version 0.23.1 (`make check-release VERSION=v0.23.1`).
+
+---
+
 ## v0.23.0
 
 **Date:** 2026-12-02
