@@ -85,6 +85,31 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.23.0
+
+**Date:** 2026-12-02
+**Previous release:** v0.22.1
+
+### Changed
+
+- Fixtures: the MQTT publishers and subscribers of `fixtures/pubsub` request the delivery guarantee AtLeastOnce (`RequestedDeliveryGuarantee` 2) on the WriterGroup and the DataSetReader, where it was NotSpecified. NotSpecified is not allowed on either (OPC 10000-14 §6.4.2.3.4, §6.4.2.6.4). The fixture schema (1.0) and the container contract (1.2) are unchanged; every reference adapter runs the changed fixtures.
+- Contract §9: over HTTPS, UA-.NETStandard 2.0.2 can leave the UA JSON mapping after CreateSession ([UA-.NETStandard#5219](https://github.com/OPCFoundation/UA-.NETStandard/issues/5219)).
+- node-opcua adapter: `@types/node` updated (development dependency).
+
+### Tests
+
+- Push certificate management, own server: CreateSelfSignedCertificate for a certificate slot that has a certificate is refused with BadInvalidState; a new one is created for the HTTPS group after DeleteCertificate and ApplyChanges emptied its slot (OPC 10000-12 §7.10.6). ResetToServerDefaults is no longer followed by ApplyChanges: it leaves nothing pending (§7.10.13).
+- The PubSub scenario RawData bounds the strings and arrays of its data set (`MaxStringLength` 64, `ArrayDimensions` [3]): RawData fields have a fixed length (OPC 10000-14 §7.2.4.5.11).
+
+### Own image (`own/go-opcua`, not part of this release)
+
+These reach users with the next manual build of `opcua-interop-otfabric`:
+
+- go-opcua v1.46.0 (was v1.34.0). Trust lists are read with their certificate revocation lists, event history reads select their fields, and the Address of a DatagramWriterGroupTransport2DataType is applied by go-opcua itself (contract §14.14 no longer lists it as a difference).
+
+Every adapter reports version 0.23.0 (`make check-release VERSION=v0.23.0`).
+
+---
 ## v0.22.1
 
 **Date:** 2026-11-30
