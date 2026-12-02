@@ -24,6 +24,8 @@ transient+='|50[0-9] (Internal Server Error|Bad Gateway|Service Unavailable|Gate
 transient+='|error code: 5[0-9][0-9]|status code:? 5[0-9][0-9]|unexpected status.* 5[0-9][0-9]'
 transient+='|context deadline exceeded|Client\.Timeout exceeded|TLS handshake timeout|i/o timeout'
 transient+='|connection reset by peer|connection refused|unexpected EOF|broken pipe'
+# A registry that closes the connection: Go's net/http reports `Get "<url>": EOF`.
+transient+='|https?://[^"]*": EOF'
 transient+='|failed to fetch oauth token|failed to authorize|failed to do request'
 transient+='|[Tt]emporary failure in name resolution|no such host|server misbehaving'
 transient+='|net/http: request canceled|TLS handshake|could not resolve host|Could not resolve host'
