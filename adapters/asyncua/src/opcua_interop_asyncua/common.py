@@ -20,7 +20,7 @@ from asyncua.ua import ua_binary
 from asyncua.ua import status_codes
 
 ADAPTER = "asyncua"
-ADAPTER_VERSION = "0.22.1"
+ADAPTER_VERSION = "0.23.0"
 SCHEMA_VERSION = "1.2"
 
 # OPC UA DateTime "zero" (1601-01-01) as decoded by asyncua.
