@@ -2,7 +2,7 @@
 
 [o6-python](https://github.com/o6-automation/o6-python-agpl) by o6 Automation
 GmbH, **3.1.1**, AGPL edition, built from source, on CPython **3.15.0**
-(`python:3.15.0-slim-trixie`, pinned by digest). Adapter version **0.24.0**,
+(`python:3.15.0-slim-trixie`, pinned by digest). Adapter version **0.24.1**,
 image `ghcr.io/otfabric/opcua-interop-o6-python`. It implements the CLI
 contract of `docs/CONTAINER_CONTRACT.md` (`server`, `client <subcmd>`,
 `print-capabilities`, `validate-fixture`, `test`); result envelopes carry
@@ -173,7 +173,7 @@ layer**. Deviations that a harness case shows are in
 
 | # | Finding | Layer | Handling |
 |---|---|---|---|
-| 1 | Push AddCertificate refuses the harness's untrusted test certificate (self-signed, CA:TRUE, no KeyUsage) with `BadCertificateUseNotAllowed`: the bundled open62541 checks the KeyUsage of an application certificate (Part 6 6.2.2; `drivers/gds_receiver/gds_receiver.c:669-680` at `c100bd57`). v1.5.10 adds it. RemoveCertificate of it then answers `BadInvalidArgument` (not in the list). A CA-issued certificate with the Part 6 KeyUsage is added and removed | open62541 core | known deviations `o6-python-addcertificate-keyusage`, `o6-python-removecertificate-not-added` |
+| 1 | Push AddCertificate checks the KeyUsage of an application certificate (Part 6 6.2.2; `drivers/gds_receiver/gds_receiver.c:669-680` at `c100bd57`; v1.5.10 does not) and refuses one without it with `BadCertificateUseNotAllowed`. Up to v0.24.0 the harness's untrusted test certificate was a self-signed CA without KeyUsage and was refused, so RemoveCertificate of it answered `BadInvalidArgument`. That was the fixture, not o6: since v0.24.1 the certificate conforms to Table 50, and the o6 server adds and removes it | open62541 core (correct per Part 6) | none; the known deviations `o6-python-addcertificate-keyusage` and `o6-python-removecertificate-not-added` are removed (v0.24.1) |
 | 2 | `UA_ClientConfig_setAuthenticationCert` copies the user certificate into the X509IdentityToken as given but builds its authentication SecurityPolicies from the decoded certificate, then finds the policy for the token by comparing the two (`src/client/ua_client_connect.c`, `getAuthSecurityPolicy`). With a PEM file no policy matches and ActivateSession is never sent (`BadIdentityTokenRejected`, "SecurityPolicy … is not available") | open62541 core | the adapter passes DER |
 | 3 | The trust list given to the server is kept byte for byte: PEM files would come back as PEM in the push TrustList, which Part 12 defines as DER | open62541 core | the adapter passes DER |
 | 4 | The null ServerNonce of async-opcua's ActivateSession on a None/None channel is refused ("Session cannot be activated with a nonce that is too short"), as with the open62541 client | open62541 core (correct per Part 4; the deviation is async-opcua's) | known deviation `async-opcua-null-session-nonce-o6-python` |

@@ -25,7 +25,7 @@ certs/
     ├── o6-python-client/   # o6-python client certificate and key
     ├── go-server/        # Go OPC UA server certificate (consumer secure-server tests)
     ├── consumer/         # Certificate for use by consumer repositories (e.g. go-opcua)
-    └── untrusted/        # Intentionally untrusted self-signed client certificate
+    └── untrusted/        # Intentionally untrusted self-signed client certificate (in no trust list)
 ```
 
 `test-pki/` is git-ignored: generate it with `make certs`.
@@ -54,7 +54,9 @@ untrusted/ecc-nistp256/cert.crt|cert.key    # self-signed, for rejection tests
   `sha256WithRSAEncryption`). Every trust directory that trusts the CA
   therefore accepts the ECC certificates without change, and open62541 (OpenSSL
   backend) validates the mixed chain; no separate ECC CA is needed.
-- KeyUsage: `digitalSignature, nonRepudiation, keyAgreement`.
+- KeyUsage (critical): `digitalSignature, nonRepudiation, keyAgreement`; the
+  Ed25519 and Ed448 certificates `digitalSignature, nonRepudiation` only, since
+  those keys only sign (RFC 8410 §5).
 
 `certs/generate.sh --add-ecc` (re)generates only these directories in an
 existing PKI and leaves the CA and all RSA files byte-identical; a plain
@@ -75,10 +77,21 @@ The script generates:
 - A test CA (self-signed, 10-year validity)
 - Server certificates (signed by test CA, 5-year validity)
 - Client certificates (signed by test CA, 5-year validity)
-- An intentionally untrusted certificate (self-signed, not signed by test CA)
+- An intentionally untrusted certificate (self-signed, not signed by test CA, in no trust list)
 - Trust directories populated for each adapter
 
 ## Certificate properties
+
+The application instance certificates follow OPC 10000-6 §6.2.2 Table 50, the CA
+certificate Table 52 and RFC 5280: the CA is `CA:TRUE` with KeyUsage `keyCertSign,
+cRLSign`; every application certificate is `CA:FALSE` with a critical KeyUsage
+(RSA: `digitalSignature, nonRepudiation, keyEncipherment, dataEncipherment`).
+The untrusted certificates are well formed too: self-signed, so they add
+`keyCertSign` (Table 50 asks for it on a self-signed certificate, and it does
+not make them a CA), with the same Extended Key Usage and an ApplicationUri.
+The rejection cases therefore test trust, not a malformed certificate.
+`certs/generate.sh --add-untrusted` regenerates only them; `scripts/lib.sh`
+runs it, and `--add-ecc`, on a PKI generated before v0.24.1.
 
 All certificates include:
 

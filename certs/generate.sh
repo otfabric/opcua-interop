@@ -25,6 +25,9 @@
 #                           keep the existing CA and identities untouched and only
 #                           (re)generate the o6-python-server / o6-python-client identities
 #                           (new in v0.24.0) and their trust list entries
+#   generate.sh --add-untrusted
+#                           keep the existing CA and identities untouched and only
+#                           (re)generate the untrusted/ certificates (RSA and ECC)
 #
 # Requirements: openssl >= 1.1.1 (ECC: brainpool, Ed25519 and Ed448 support)
 # Output: certs/test-pki/
@@ -43,7 +46,8 @@ case "${1:-}" in
     --add-node-opcua) MODE="add-node-opcua" ;;
     --add-asyncua) MODE="add-asyncua" ;;
     --add-o6-python) MODE="add-o6-python" ;;
-    *) echo "usage: generate.sh [--add-ecc | --add-async-opcua | --add-dotnet | --add-node-opcua | --add-asyncua | --add-o6-python]" >&2; exit 2 ;;
+    --add-untrusted) MODE="add-untrusted" ;;
+    *) echo "usage: generate.sh [--add-ecc | --add-async-opcua | --add-dotnet | --add-node-opcua | --add-asyncua | --add-o6-python | --add-untrusted]" >&2; exit 2 ;;
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -163,18 +167,38 @@ EOF
     log "CRL: ${out_file}"
 }
 
+# The untrusted identity: a well-formed self-signed application instance certificate
+# (OPC 10000-6 6.2.2 Table 50) that no trust list holds, so that the rejection cases
+# test trust and not a malformed certificate. Self-signed, it has keyCertSign (Table 50
+# asks for it on a self-signed certificate), and it is no CA (CA:FALSE).
+UNTRUSTED_SAN="URI:urn:otfabric:opcua-interop:client:untrusted,DNS:localhost,IP:127.0.0.1"
+
+# self_sign <dir> <cn> <keyUsage>: a self-signed end-entity certificate for
+# <dir>/cert.key, written to <dir>/cert.crt.
+self_sign() {
+    local dir="$1"
+    local cn="$2"
+    local key_usage="$3"
+    openssl req -new -key "${dir}/cert.key" \
+        -out  "${dir}/cert.csr" \
+        -subj "/CN=${cn}/O=OTFabric/OU=Untrusted Test" 2>/dev/null
+    openssl x509 -req \
+        -in      "${dir}/cert.csr" \
+        -signkey "${dir}/cert.key" \
+        -sha256 \
+        -out     "${dir}/cert.crt" \
+        -days    "${CERT_DAYS}" \
+        -extfile <(printf "subjectAltName=%s\nextendedKeyUsage=serverAuth,clientAuth\nkeyUsage=critical,%s\nbasicConstraints=critical,CA:FALSE\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid" "${UNTRUSTED_SAN}" "${key_usage}") \
+        2>/dev/null
+    rm -f "${dir}/cert.csr"
+}
+
 gen_untrusted_cert() {
     local dir="$1"
     local cn="$2"
     mkdir -p "${dir}"
-
-    openssl req -x509 -newkey rsa:2048 -nodes \
-        -keyout "${dir}/cert.key" \
-        -out    "${dir}/cert.crt" \
-        -days   "${CERT_DAYS}" \
-        -subj   "/CN=${cn}/O=OTFabric/OU=Untrusted Test" \
-        -addext "subjectAltName=URI:urn:otfabric:opcua-interop:client:untrusted,DNS:localhost" \
-        2>/dev/null
+    openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out "${dir}/cert.key" 2>/dev/null
+    self_sign "${dir}" "${cn}" "digitalSignature,nonRepudiation,keyEncipherment,dataEncipherment,keyCertSign"
     log "Untrusted cert: ${cn}"
 }
 
@@ -234,6 +258,10 @@ gen_ecc_certs() {
         openssl req -new -key "${dir}/cert.key" \
             -out  "${dir}/cert.csr" \
             -subj "/CN=${cn}/O=OTFabric/OU=Test PKI" 2>/dev/null
+        # Ed25519 and Ed448 keys only sign: keyAgreement is not allowed with them
+        # (RFC 8410 section 5).
+        local key_usage="digitalSignature,nonRepudiation,keyAgreement"
+        case "${curve}" in curve25519|curve448) key_usage="digitalSignature,nonRepudiation" ;; esac
         openssl x509 -req \
             -in     "${dir}/cert.csr" \
             -CA     "${PKI_DIR}/ca/ca.crt" \
@@ -242,7 +270,7 @@ gen_ecc_certs() {
             -sha256 \
             -out    "${dir}/cert.crt" \
             -days   "${CERT_DAYS}" \
-            -extfile <(printf "subjectAltName=%s\nextendedKeyUsage=serverAuth,clientAuth\nkeyUsage=critical,digitalSignature,nonRepudiation,keyAgreement\nbasicConstraints=critical,CA:FALSE\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid" "${san}") \
+            -extfile <(printf "subjectAltName=%s\nextendedKeyUsage=serverAuth,clientAuth\nkeyUsage=critical,%s\nbasicConstraints=critical,CA:FALSE\nsubjectKeyIdentifier=hash\nauthorityKeyIdentifier=keyid" "${san}" "${key_usage}") \
             2>/dev/null
         rm -f "${dir}/cert.csr"
     done
@@ -255,12 +283,7 @@ gen_untrusted_ecc_cert() {
     rm -rf "${dir}"
     mkdir -p "${dir}"
     gen_ecc_key nistp256 "${dir}/cert.key"
-    openssl req -x509 -new -key "${dir}/cert.key" \
-        -out    "${dir}/cert.crt" \
-        -days   "${CERT_DAYS}" \
-        -subj   "/CN=${cn}/O=OTFabric/OU=Untrusted Test" \
-        -addext "subjectAltName=URI:urn:otfabric:opcua-interop:client:untrusted,DNS:localhost" \
-        2>/dev/null
+    self_sign "${dir}" "${cn}" "digitalSignature,keyCertSign"
     log "Untrusted ECC cert: ${cn}"
 }
 
@@ -540,6 +563,20 @@ if [[ "${MODE}" == "add-o6-python" ]]; then
     gen_o6_python
     log ""
     log "o6-python identities generated (CA and the other certificates unchanged; o6-python-client.crt added to their trust lists)."
+    exit 0
+fi
+
+if [[ "${MODE}" == "add-untrusted" ]]; then
+    if [[ ! -f "${PKI_DIR}/ca/ca.crt" ]]; then
+        echo "generate.sh --add-untrusted: no existing test PKI in ${PKI_DIR} (run generate.sh first)" >&2
+        exit 1
+    fi
+    log "Regenerating the untrusted certificates of the test PKI in ${PKI_DIR}"
+    rm -rf "${PKI_DIR}/untrusted"
+    gen_untrusted_cert "${PKI_DIR}/untrusted" "Untrusted Client"
+    gen_untrusted_ecc_cert "${PKI_DIR}/untrusted/ecc-nistp256" "Untrusted Client"
+    log ""
+    log "Untrusted certificates generated (CA and identities left untouched)."
     exit 0
 fi
 

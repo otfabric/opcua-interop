@@ -84,6 +84,18 @@ prepare_pki() {
             log "Adding the o6-python identities to the test PKI..."
             "${LIB_ROOT}/certs/generate.sh" --add-o6-python >/dev/null 2>&1
         fi
+        # A PKI generated before v0.24.1: its untrusted certificates are self-signed CAs
+        # without KeyUsage, and its Ed25519 / Ed448 certificates have keyAgreement.
+        # generate.sh writes certs/test-pki, so only that one is refreshed.
+        local untrusted ed25519
+        untrusted=$(openssl x509 -in "${pki}/untrusted/cert.crt" -noout -text 2>/dev/null)
+        ed25519=$(openssl x509 -in "${pki}/open62541-server/ecc-curve25519/cert.crt" -noout -text 2>/dev/null)
+        if [[ "${pki}" == "${LIB_ROOT}/certs/test-pki" ]] &&
+           [[ "${untrusted}" != *"Certificate Sign"* || "${ed25519}" == *"Key Agreement"* ]]; then
+            log "Regenerating the untrusted and ECC certificates of the test PKI..."
+            "${LIB_ROOT}/certs/generate.sh" --add-ecc >/dev/null 2>&1
+            "${LIB_ROOT}/certs/generate.sh" --add-untrusted >/dev/null 2>&1
+        fi
     fi
     PKI_TMP=$(mktemp -d "${TMPDIR:-/tmp}/opcua-interop-smoke.XXXXXX")
     cp -R "${pki}" "${PKI_TMP}/pki"
