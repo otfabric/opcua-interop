@@ -21,6 +21,10 @@
 #                           keep the existing CA and identities untouched and only
 #                           (re)generate the asyncua-server / asyncua-client identities
 #                           (opcua-asyncio, new in v0.9.0) and their trust list entries
+#   generate.sh --add-o6-python
+#                           keep the existing CA and identities untouched and only
+#                           (re)generate the o6-python-server / o6-python-client identities
+#                           (new in v0.24.0) and their trust list entries
 #
 # Requirements: openssl >= 1.1.1 (ECC: brainpool, Ed25519 and Ed448 support)
 # Output: certs/test-pki/
@@ -38,7 +42,8 @@ case "${1:-}" in
     --add-dotnet) MODE="add-dotnet" ;;
     --add-node-opcua) MODE="add-node-opcua" ;;
     --add-asyncua) MODE="add-asyncua" ;;
-    *) echo "usage: generate.sh [--add-ecc | --add-async-opcua | --add-dotnet | --add-node-opcua | --add-asyncua]" >&2; exit 2 ;;
+    --add-o6-python) MODE="add-o6-python" ;;
+    *) echo "usage: generate.sh [--add-ecc | --add-async-opcua | --add-dotnet | --add-node-opcua | --add-asyncua | --add-o6-python]" >&2; exit 2 ;;
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -55,6 +60,7 @@ ASYNC_OPCUA_CLIENT_URI="urn:otfabric:opcua-interop:client:async-opcua"
 DOTNET_CLIENT_URI="urn:otfabric:opcua-interop:client:dotnet"
 NODE_OPCUA_CLIENT_URI="urn:otfabric:opcua-interop:client:node-opcua"
 ASYNCUA_CLIENT_URI="urn:otfabric:opcua-interop:client:asyncua"
+O6_PYTHON_CLIENT_URI="urn:otfabric:opcua-interop:client:o6-python"
 CONSUMER_CLIENT_URI="urn:otfabric:opcua-interop:client:consumer"
 
 log() { echo "[certs] $*" >&2; }
@@ -423,6 +429,44 @@ link_asyncua() {
             cp "${PKI_DIR}/asyncua-client/cert.crt" "${PKI_DIR}/${id}/pki/trusted/certs/asyncua-client.crt"
         fi
     done
+    link_o6_python
+}
+
+# o6-python (v0.24.0) identities, RSA only (the adapter configures no ECC
+# SecurityPolicy). The o6 server (open62541's OpenSSL verification) trusts the CA
+# of its trust list and also lists the other client certificates, as the
+# asyncua server does; every other server trusts the o6-python client
+# certificate (async-opcua's by exact certificate).
+gen_o6_python() {
+    rm -rf "${PKI_DIR}/o6-python-server" "${PKI_DIR}/o6-python-client"
+    gen_cert "${PKI_DIR}/o6-python-server" \
+        "o6-python Server" \
+        "${SERVER_APP_URI}" \
+        "DNS:o6-python"
+    gen_cert "${PKI_DIR}/o6-python-client" \
+        "o6-python Client" \
+        "${O6_PYTHON_CLIENT_URI}" \
+        "DNS:o6-python"
+    populate_trust_dir "${PKI_DIR}/o6-python-server/pki"
+    populate_trust_dir "${PKI_DIR}/o6-python-client/pki"
+    link_o6_python
+}
+
+# Cross trust of the o6-python identities with every other identity present,
+# whichever was generated last (link_asyncua calls it).
+link_o6_python() {
+    [[ -f "${PKI_DIR}/o6-python-client/cert.crt" && -d "${PKI_DIR}/o6-python-server/pki" ]] || return 0
+    local id
+    for id in consumer open62541-client milo-client async-opcua-client dotnet-client node-opcua-client asyncua-client o6-python-client; do
+        if [[ -f "${PKI_DIR}/${id}/cert.crt" ]]; then
+            cp "${PKI_DIR}/${id}/cert.crt" "${PKI_DIR}/o6-python-server/pki/trusted/certs/${id}.crt"
+        fi
+    done
+    for id in open62541-server milo-server go-server async-opcua-server dotnet-server node-opcua-server asyncua-server; do
+        if [[ -d "${PKI_DIR}/${id}/pki/trusted/certs" ]]; then
+            cp "${PKI_DIR}/o6-python-client/cert.crt" "${PKI_DIR}/${id}/pki/trusted/certs/o6-python-client.crt"
+        fi
+    done
 }
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -484,6 +528,18 @@ if [[ "${MODE}" == "add-asyncua" ]]; then
     gen_asyncua
     log ""
     log "asyncua identities generated (CA and the other certificates unchanged; asyncua-client.crt added to their trust lists)."
+    exit 0
+fi
+
+if [[ "${MODE}" == "add-o6-python" ]]; then
+    if [[ ! -f "${PKI_DIR}/ca/ca.crt" || ! -f "${PKI_DIR}/ca/ca.key" || ! -f "${PKI_DIR}/ca/ca.crl" ]]; then
+        echo "generate.sh --add-o6-python: no existing CA in ${PKI_DIR}/ca (run generate.sh first)" >&2
+        exit 1
+    fi
+    log "Adding the o6-python identities to the existing test PKI in ${PKI_DIR}"
+    gen_o6_python
+    log ""
+    log "o6-python identities generated (CA and the other certificates unchanged; o6-python-client.crt added to their trust lists)."
     exit 0
 fi
 
@@ -557,6 +613,8 @@ gen_node_opcua
 gen_dotnet
 
 gen_asyncua
+
+gen_o6_python
 
 log ""
 log "Test PKI generated:"

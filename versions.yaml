@@ -5,7 +5,7 @@
 # No source archive hash is recorded: package registries and the open62541
 # tag are the pins; the open62541 build checks that the tag is tag_commit.
 
-interop_version: "0.23.2"
+interop_version: "0.24.0"
 contract_version: "1.2"        # docs/CONTAINER_CONTRACT.md, schemaVersion of every document
 fixture_schema: "1.0"          # fixtures/schema/opcua-fixture.schema.json
 
@@ -99,6 +99,27 @@ implementations:
     roles: [server, client]
     pinned_in:
       - adapters/asyncua/requirements.in
+  o6-python:
+    priority: P1
+    status: published
+    upstream: "o6-python (o6 Automation GmbH), AGPL edition"
+    repository: "https://github.com/o6-automation/o6-python-agpl"
+    version: "3.1.1"
+    tag_commit: "4d34812d5a3fd020a146d3bda60fa6e03a26d311"    # ARG O6_COMMIT; built from source, never the commercial PyPI wheel "o6"
+    # The submodules the o6 commit records (ARGs of the Dockerfile, checked by its build):
+    open62541_commit: "c100bd57e35fb262d0cdbc661bf9a40cb2606c9b"   # deps/open62541: the OPC UA core o6 bundles
+    ua_nodeset_commit: "6338cced8e6cc2fa2c3816bc6b3bad5daee3f101"  # deps/UA-Nodeset
+    mdnsd_commit: "3b1ac21b9b3a9f672793fc34f6c292d528df8ff7"       # deps/open62541/deps/mdnsd
+    mqttc_commit: "102e59c14dd0e01770b357a462bd462c83de62e2"       # deps/open62541/deps/mqtt-c
+    license: "AGPL-3.0-or-later"   # o6; bundled open62541 MPL-2.0. Corresponding Source in the image: THIRD_PARTY_NOTICES.md
+    language: "Python"
+    # Independent of OT Fabric's stack. Its protocol core is open62541 (another commit
+    # than the open62541 adapter): o6 against the open62541 adapter is not two engines.
+    independent_engine: true
+    engine: "open62541"
+    roles: [server, client]
+    pinned_in:
+      - adapters/o6-python/Dockerfile
 
 base_images:
   debian: "docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
@@ -136,6 +157,7 @@ images:
   dotnet: "ghcr.io/otfabric/opcua-interop-dotnet"
   node-opcua: "ghcr.io/otfabric/opcua-interop-node-opcua"
   asyncua: "ghcr.io/otfabric/opcua-interop-asyncua"
+  o6-python: "ghcr.io/otfabric/opcua-interop-o6-python"
   dotnet-gds: "ghcr.io/otfabric/opcua-interop-dotnet-gds"
 
 platforms:

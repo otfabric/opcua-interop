@@ -21,6 +21,8 @@ certs/
     ├── node-opcua-client/  # node-opcua client certificate and key
     ├── asyncua-server/     # opcua-asyncio (asyncua) server certificate and key
     ├── asyncua-client/     # opcua-asyncio (asyncua) client certificate and key
+    ├── o6-python-server/   # o6-python server certificate and key
+    ├── o6-python-client/   # o6-python client certificate and key
     ├── go-server/        # Go OPC UA server certificate (consumer secure-server tests)
     ├── consumer/         # Certificate for use by consumer repositories (e.g. go-opcua)
     └── untrusted/        # Intentionally untrusted self-signed client certificate
@@ -96,6 +98,7 @@ All certificates include:
 | async-opcua client | `urn:otfabric:opcua-interop:client:async-opcua` |
 | node-opcua client | `urn:otfabric:opcua-interop:client:node-opcua` |
 | asyncua (opcua-asyncio) client | `urn:otfabric:opcua-interop:client:asyncua` |
+| o6-python client | `urn:otfabric:opcua-interop:client:o6-python` |
 | Consumer client | `urn:otfabric:opcua-interop:client:consumer` |
 | Untrusted client | `urn:otfabric:opcua-interop:client:untrusted` |
 
@@ -128,6 +131,12 @@ RSA only) are trusted by every other server identity (async-opcua's by exact
 certificate) and trust the other clients; `certs/generate.sh --add-asyncua`
 adds them to an existing PKI without regenerating the CA or the other
 certificates.
+
+The `o6-python-server` / `o6-python-client` identities (v0.24.0, RSA only) are
+added the same way, by `certs/generate.sh --add-o6-python`; `scripts/lib.sh`
+runs it on a PKI that lacks them. The o6 server (open62541) validates a client
+certificate against the CA in `trusted/certs` with its CRL, and uses the same
+trust list for X.509 user tokens.
 
 ## Security note
 

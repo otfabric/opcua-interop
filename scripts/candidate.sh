@@ -7,13 +7,15 @@
 # release (scripts/latest-upstream.py).
 #
 # Usage:
-#   candidate.sh <open62541|milo|async-opcua|dotnet|dotnet-gds|node-opcua|asyncua> <version>
+#   candidate.sh <open62541|milo|async-opcua|dotnet|dotnet-gds|node-opcua|asyncua|o6-python> <version>
 #
 # The image is tagged ghcr.io/otfabric/opcua-interop-<adapter>:candidate. Pins are not changed:
 # async-opcua, node-opcua and asyncua pin exactly and build from a lock file,
 # so their manifest and lock file (async-opcua: also STACK_VERSION in
 # src/common.rs) are pointed at the candidate for the build and restored on
-# exit.
+# exit. o6-python builds from the commit of the candidate tag with the
+# submodule commits that commit records, resolved here with git (nothing of
+# it is executed).
 #
 # Exit codes:
 #   0  — built and every test passed
@@ -134,8 +136,31 @@ case "${ADAPTER}" in
         build
         self_test
         ;;
+    o6-python)
+        # The Dockerfile checks every submodule commit against its pin, so the
+        # candidate passes the ones the tag records (deps/open62541 and
+        # deps/UA-Nodeset of o6, deps/mdnsd and deps/mqtt-c of that open62541).
+        o6_repo=https://github.com/o6-automation/o6-python-agpl
+        src="${BACKUP}/o6-src"
+        git init -q "${src}/o6" && git init -q "${src}/open62541"
+        git -C "${src}/o6" fetch -q --depth 1 "${o6_repo}" "refs/tags/v${UPSTREAM}"
+        o6_commit=$(git -C "${src}/o6" rev-parse 'FETCH_HEAD^{commit}')
+        gitlink() { git -C "$1" ls-tree "$2" "$3" | awk '$2 == "commit" { print $3 }'; }
+        open62541_commit=$(gitlink "${src}/o6" "${o6_commit}" deps/open62541)
+        nodeset_commit=$(gitlink "${src}/o6" "${o6_commit}" deps/UA-Nodeset)
+        git -C "${src}/o6" show "${o6_commit}:.gitmodules" > "${src}/gitmodules"
+        open62541_url=$(git config -f "${src}/gitmodules" --get submodule.deps/open62541.url)
+        git -C "${src}/open62541" fetch -q --depth 1 "${open62541_url}" "${open62541_commit}"
+        mdnsd_commit=$(gitlink "${src}/open62541" FETCH_HEAD deps/mdnsd)
+        mqttc_commit=$(gitlink "${src}/open62541" FETCH_HEAD deps/mqtt-c)
+        log "o6 v${UPSTREAM}: ${o6_commit}; open62541 ${open62541_commit}, UA-Nodeset ${nodeset_commit}, mdnsd ${mdnsd_commit}, MQTT-C ${mqttc_commit}"
+        build --build-arg "O6_VERSION=${UPSTREAM}" --build-arg "O6_COMMIT=${o6_commit}" \
+            --build-arg "OPEN62541_COMMIT=${open62541_commit}" --build-arg "UA_NODESET_COMMIT=${nodeset_commit}" \
+            --build-arg "MDNSD_COMMIT=${mdnsd_commit}" --build-arg "MQTTC_COMMIT=${mqttc_commit}"
+        self_test
+        ;;
     *)
-        echo "Unknown adapter: ${ADAPTER}. Use open62541, milo, async-opcua, dotnet, dotnet-gds, node-opcua or asyncua." >&2
+        echo "Unknown adapter: ${ADAPTER}. Use open62541, milo, async-opcua, dotnet, dotnet-gds, node-opcua, asyncua or o6-python." >&2
         exit 1
         ;;
 esac

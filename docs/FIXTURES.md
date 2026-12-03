@@ -476,6 +476,8 @@ certs/test-pki/
 ├── node-opcua-client/     # node-opcua client identity
 ├── asyncua-server/        # opcua-asyncio server identity (v0.9.0)
 ├── asyncua-client/        # opcua-asyncio client identity (v0.9.0)
+├── o6-python-server/      # o6-python server identity (v0.24.0)
+├── o6-python-client/      # o6-python client identity (v0.24.0)
 ├── consumer/              # Consumer client identity (used by go-opcua test client)
 ├── go-server/             # go-opcua server identity (DNS:host.docker.internal SAN)
 └── untrusted/             # Self-signed cert for trust-rejection tests
@@ -501,6 +503,8 @@ regenerating the CA or the other certificates.
 The `asyncua-server` / `asyncua-client` identities (v0.9.0, RSA only) are trusted by the
 other server identities (async-opcua's by exact certificate) and trust the other client
 identities; `certs/generate.sh --add-asyncua` adds them to an existing PKI the same way.
+The `o6-python-server` / `o6-python-client` identities (v0.24.0, RSA only) likewise, with
+`certs/generate.sh --add-o6-python`.
 
 **WARNING:** These certificates are for isolated test environments only. They are not
 checked in: `certs/test-pki/` is git-ignored and generated locally with `make certs`.

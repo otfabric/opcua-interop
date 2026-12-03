@@ -87,6 +87,17 @@ build_sha=$(sed -nE 's/^ARG OPEN62541_SHA=([0-9a-f]{40})$/\1/p' adapters/open625
 if [[ -n "${tag_commit}" && "${build_sha}" == "${tag_commit}" ]]; then echo "ok   open62541 tag_commit: ${tag_commit}"
 else bad "open62541: tag_commit ${tag_commit:-missing} of versions.yaml is not ARG OPEN62541_SHA ${build_sha:-missing} of adapters/open62541/Dockerfile"; fi
 
+# ---- o6-python is built from the commits versions.yaml records ----
+# key of versions.yaml (implementations.o6-python) and ARG of its Dockerfile
+for pair in tag_commit:O6_COMMIT open62541_commit:OPEN62541_COMMIT ua_nodeset_commit:UA_NODESET_COMMIT \
+            mdnsd_commit:MDNSD_COMMIT mqttc_commit:MQTTC_COMMIT; do
+    key=${pair%%:*} arg=${pair#*:}
+    want=$(sed -n '/^  o6-python:$/,/^  [a-z0-9-]*:$/p' versions.yaml | sed -nE "s/^    ${key}: \"([0-9a-f]{40})\".*/\1/p")
+    got=$(sed -nE "s/^ARG ${arg}=([0-9a-f]{40})$/\1/p" adapters/o6-python/Dockerfile)
+    if [[ -n "${want}" && "${got}" == "${want}" ]]; then echo "ok   o6-python ${key}: ${want}"
+    else bad "o6-python: ${key} ${want:-missing} of versions.yaml is not ARG ${arg} ${got:-missing} of adapters/o6-python/Dockerfile"; fi
+done
+
 # ---- images and platforms ----
 images=$(sed -n '/^images:/,/^[a-z_]*:$/p' versions.yaml | sed -nE 's/^  ([a-z0-9-]+): "ghcr.io\/otfabric\/opcua-interop-([a-z0-9-]+)"$/\1 \2/p' | awk '$1 == $2 { print $1 }' | sort | xargs)
 adapters=$(sed -nE 's/^ADAPTERS \?= //p' Makefile | tr ' ' '\n' | sort | xargs)

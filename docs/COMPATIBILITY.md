@@ -21,6 +21,7 @@ below, and the cases it explains count as known differences instead of failures.
 | `dotnet-gds` | the same, GDS packages | 2.0.2 | NuGet, `adapters/dotnet-gds/src/*.csproj` | the engine of `dotnet` |
 | `node-opcua` | [node-opcua](https://github.com/node-opcua/node-opcua) | 2.189.0 | npm, `adapters/node-opcua/package-lock.json` | independent, TypeScript |
 | `asyncua` | [opcua-asyncio](https://github.com/FreeOpcUa/opcua-asyncio) | 2.1.0 | PyPI, hashed `adapters/asyncua/requirements.txt` | independent, Python |
+| `o6-python` | [o6-python](https://github.com/o6-automation/o6-python-agpl) (AGPL edition) | 3.1.1 | commit of the tag and its submodule commits in `adapters/o6-python/Dockerfile`, built from source (never the commercial PyPI wheel) | Python layer of its own over open62541 (master `c100bd57`, after v1.5.10): not independent of `open62541` |
 
 The pins live in the build files and are mirrored in
 [versions.yaml](../versions.yaml); `scripts/check-versions.sh` keeps them in
@@ -41,6 +42,7 @@ except the one marked as depending on timing.
 | Waiver | Stack | What happens | Specification |
 |--------|-------|--------------|---------------|
 | `async-opcua-null-session-nonce` | async-opcua 0.19.0 server | A None/None session of the open62541 client is refused: null ActivateSession nonce. [Evidence](https://github.com/FreeOpcUa/async-opcua/blob/9ad28fc011002398f2e8a95696a50408a14531d9/async-opcua-crypto/src/security_policy.rs#L179-L184) | OPC 10000-4 (v1.05) 5.7.3 ActivateSession |
+| `async-opcua-null-session-nonce-o6-python` | async-opcua 0.19.0 server | The same with the o6-python client, whose open62541 core rejects the null nonce. [Evidence](https://github.com/FreeOpcUa/async-opcua/blob/9ad28fc011002398f2e8a95696a50408a14531d9/async-opcua-crypto/src/security_policy.rs#L179-L184) | OPC 10000-4 (v1.05) 5.7.3 ActivateSession |
 | `node-opcua-renewal-old-token` | node-opcua 2.189.0 server | Responses keep the token of the request across a SecureChannel renewal; the open62541 subscription can stall. Depends on publish timing. [Evidence](https://github.com/node-opcua/node-opcua/blob/8b54cd542117789ed9759cf30834c0788b81688f/packages/node-opcua-secure-channel/source/server/server_secure_channel_layer.ts#L851-L856) | OPC 10000-6 (v1.05) 6.7.4 |
 | `open62541-chain-leaf-compare` | open62541 v1.5.10 client | The client compares the CreateSession server certificate with the leaf byte for byte, so it refuses a server that sends its chain ([contract 16.3](CONTAINER_CONTRACT.md)). [Evidence](https://github.com/open62541/open62541/blob/05c2b389b65cc35884eb40d800301af1f3d130cf/src/client/ua_client_connect.c#L1692-L1696) | OPC 10000-6 (v1.05) 6.2.6 Certificate Chains |
 | `asyncua-percent-deadband` | asyncua 2.1.0 server | A percent deadband on a node without EURange is accepted ([adapter README](../adapters/asyncua/README.md)). [Evidence](https://github.com/FreeOpcUa/opcua-asyncio/blob/a5a3ce0f6c012e8b09d3e9a948e25a64b2e29b37/asyncua/server/monitored_item_service.py#L298-L300) | OPC 10000-8 (v1.05) 7.2 PercentDeadband |
@@ -51,6 +53,9 @@ except the one marked as depending on timing.
 | `milo-history-release` | milo 1.1.8 server | A released history continuation point stays valid: the adapter checks a set of released points that it never fills, because the HistoryRead handler does not see the release. An adapter defect, not one of Milo. [Evidence](https://github.com/otfabric/opcua-interop/blob/a40bdc22fd45412ef9ddf1eeb435c5dbb4e80ce8/adapters/milo/src/main/java/io/otfabric/opcuainterop/InteropNamespace.java#L831-L843) |
 | `asyncua-history-no-continuation` | asyncua 2.1.0 server | NumValuesPerNode cuts the result without a continuation point: the rest of the samples cannot be read. The history storage only returns a point for its own response limit. [Evidence](https://github.com/FreeOpcUa/opcua-asyncio/blob/a5a3ce0f6c012e8b09d3e9a948e25a64b2e29b37/asyncua/server/history.py#L174-L180) |
 | `open62541-event-fields` | open62541 1.5.10 client | The event-subscribe of the adapter prints strings and numbers only: EventId, EventType, Message and Time come out as null with every server (docs/CONTAINER_CONTRACT.md asks for them). An adapter defect. [Evidence](https://github.com/otfabric/opcua-interop/blob/a40bdc22fd45412ef9ddf1eeb435c5dbb4e80ce8/adapters/open62541/src/client.c#L3029-L3075) |
+
+| `o6-python-addcertificate-keyusage` | o6-python 3.1.1 server (open62541 core) | Push AddCertificate refuses the harness's untrusted test certificate (self-signed, CA:TRUE, no KeyUsage) with BadCertificateUseNotAllowed: the bundled open62541 checks the KeyUsage of an application certificate. A CA-issued certificate with that KeyUsage is added and removed. [Evidence](https://github.com/open62541/open62541/blob/c100bd57e35fb262d0cdbc661bf9a40cb2606c9b/drivers/gds_receiver/gds_receiver.c#L669-L680) | OPC 10000-6 (v1.05) 6.2.2; OPC 10000-12 7.8.2.6 |
+| `o6-python-removecertificate-not-added` | o6-python 3.1.1 server (open62541 core) | Follows from the line above: RemoveCertificate of the certificate that was not added answers BadInvalidArgument. [Evidence](https://github.com/open62541/open62541/blob/c100bd57e35fb262d0cdbc661bf9a40cb2606c9b/drivers/gds_receiver/gds_receiver.c#L942-L948) | OPC 10000-12 7.8.2.7 |
 
 Each adapter README lists the deviations of its stack found by its consumers.
 
@@ -138,7 +143,7 @@ these images. Whether go-opcua is compatible is go-opcua's claim, with its evide
 its own [`INTEROP.md`](https://github.com/otfabric/go-opcua/blob/main/INTEROP.md): the
 consumer owns the compatibility claims of a library (REQUIREMENTS.md R1).
 
-- Full test PKI with CA, fifteen identities (including go-server and, since v0.9.0, the async-opcua, dotnet, node-opcua and asyncua server / client pairs), and OPC UA PKI directory layout
+- Full test PKI with CA, seventeen identities (including go-server and, since v0.9.0, the async-opcua, dotnet, node-opcua and asyncua server / client pairs; since v0.24.0 the o6-python pair), and OPC UA PKI directory layout
 - Server `--certificate`, `--private-key`, `--pki-dir` flags on all adapters
 - Secure endpoint advertisement driven by fixture `securityProfiles`
 - Trust list validation via open62541 `UA_ServerConfig_setDefaultWithSecurityPolicies`

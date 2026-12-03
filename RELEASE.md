@@ -85,6 +85,33 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.24.0
+
+**Date:** 2026-12-03
+**Previous release:** v0.23.2
+
+### Added
+
+- A new reference stack, **o6-python** (o6 Automation GmbH) 3.1.1, image `ghcr.io/otfabric/opcua-interop-o6-python`, client and server (`adapters/o6-python/README.md`). It is built from the AGPL source ([o6-automation/o6-python-agpl](https://github.com/o6-automation/o6-python-agpl) at the commit of tag v3.1.1, with its submodules open62541, UA-Nodeset, mdnsd and MQTT-C pinned by commit and checked), never from the commercial PyPI wheel `o6`. The base image is pinned by digest; the image builds natively for linux/amd64 and linux/arm64.
+- Licence: `adapters/o6-python/` and the image are **AGPL-3.0-or-later**; the rest of the repository stays MIT. The image carries the Corresponding Source (`/usr/src/o6-python`, `/usr/src/opcua-interop-o6-python`) and the licence texts of o6, open62541, mdnsd, MQTT-C, UA-Nodeset, numpy and OpenSSL (`/licenses`). See THIRD_PARTY_NOTICES.md.
+- o6 is a Python layer over open62541 (master `c100bd57`, after v1.5.10), so o6-python against the `open62541` adapter is not evidence between independent engines (versions.yaml `engine: open62541`). The adapter README attributes every finding to the open62541 core or to o6's Python layer.
+- What it offers: the RSA policies (None; Basic256Sha256 Sign and SignAndEncrypt; Aes128_Sha256_RsaOaep, Aes256_Sha256_RsaPss SignAndEncrypt); Anonymous, UserName and **X.509 user tokens** on both sides (`x509-user-token`, until now declared by the own stack only); read, write, browse, translate, call, subscriptions and their lifecycle, events, deadband (absolute), history read with the server's history backend, register-nodes, node management (served), discovery (`--register-with`, `find-servers-on-network`, RegisterServer2), **push management** on its server, and **reverse connect** in both directions. Refused with exit 2 and a reason: `codec`, `republish`, `transfer-subscriptions`, event history, `alarms`, `push` and `gds-pull` clients, `query`, opc.https / opc.wss, PubSub, LDS / mDNS, auditing. Issued tokens are not offered.
+- Test PKI: the `o6-python-server` / `o6-python-client` identities (`certs/generate.sh --add-o6-python`; `scripts/lib.sh` adds them to an older PKI).
+- `tests/secure-cases.tsv`: o6-python as server (references and the own stack as clients, X.509 user tokens from the own client, untrusted certificates) and as client (against open62541, Milo, async-opcua and the own server, X.509 user token against the own server).
+- `scripts/features.sh`: `--register-with` runs for o6-python too (scenario `lds.o6-python-registered`); the asyncua scenario id is unchanged.
+- Release workflow, `manifest.json` (`upstream."o6-python-agpl"`, `images."o6-python"`), the Upstream workflow (`scripts/latest-upstream.py`: GitHub releases of the AGPL repository; `make candidate-o6-python` resolves the tag's commit and submodule commits), the own-stack workflow's references, Dependabot (docker and pip for `adapters/o6-python`), `scripts/check-versions.sh` and `scripts/check-release.sh`.
+
+### Known deviations
+
+- `o6-python-addcertificate-keyusage`, `o6-python-removecertificate-not-added` (open62541 core): push AddCertificate refuses the harness's untrusted test certificate, which is self-signed with CA:TRUE and no KeyUsage, with BadCertificateUseNotAllowed (Part 6 6.2.2), so RemoveCertificate of it answers BadInvalidArgument. A CA-issued certificate is added and removed.
+- `async-opcua-null-session-nonce-o6-python`: the o6 client, like the open62541 client, refuses async-opcua's null ActivateSession nonce on None/None. Over a secured channel the pair interoperates.
+
+The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged; the contract lists `"o6-python"` as an adapter name.
+
+Every adapter reports version 0.24.0 (`make check-release VERSION=v0.24.0`).
+
+---
+
 ## v0.23.2
 
 **Date:** 2026-12-03

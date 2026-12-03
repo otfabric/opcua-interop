@@ -11,12 +11,17 @@ Test OPC UA libraries against established implementations without integrating th
 | `dotnet` | [OPC Foundation UA-.NETStandard](https://github.com/OPCFoundation/UA-.NETStandard) 2.0.2 | C# | yes | yes | `ghcr.io/otfabric/opcua-interop-dotnet` |
 | `node-opcua` | [node-opcua](https://github.com/node-opcua/node-opcua) 2.189.0 | TypeScript | yes | yes | `ghcr.io/otfabric/opcua-interop-node-opcua` |
 | `asyncua` | [opcua-asyncio](https://github.com/FreeOpcUa/opcua-asyncio) 2.1.0 | Python | yes | yes | `ghcr.io/otfabric/opcua-interop-asyncua` |
+| `o6-python` | [o6-python](https://github.com/o6-automation/o6-python-agpl) 3.1.1, AGPL edition built from source (open62541 core) | Python | yes | yes | `ghcr.io/otfabric/opcua-interop-o6-python` (AGPL-3.0-or-later) |
 | `dotnet-gds` | UA-.NETStandard 2.0.2, Global Discovery Server | C# | yes | yes | `ghcr.io/otfabric/opcua-interop-dotnet-gds` |
 
 The stacks do not all do the same: ECC policies, LDS and mDNS are served by
 open62541, PubSub by open62541 and UA-.NETStandard, `codec` by open62541, Milo and
 UA-.NETStandard, and the GDS pull model by its own image. Each image says what it
 supports (`print-capabilities`); see [docs/CAPABILITIES.md](docs/CAPABILITIES.md).
+o6-python is a Python API over open62541 (o6 bundles a development commit of
+open62541 master, after v1.5.10): its Python layer is its own, its protocol
+engine is not, so o6-python against the open62541 adapter is not evidence
+between two independent engines.
 
 **Docs:** [docs/CONTAINER_CONTRACT.md](docs/CONTAINER_CONTRACT.md) (commands, JSON documents, exit codes) · [docs/FIXTURES.md](docs/FIXTURES.md) (address spaces, PubSub configurations, test PKI) · [docs/CAPABILITIES.md](docs/CAPABILITIES.md) · [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) (pins, cross-stack matrix, findings) · [COVERAGE.md](COVERAGE.md) · [REQUIREMENTS.md](REQUIREMENTS.md) · [PLAN.md](PLAN.md) · [RELEASE.md](RELEASE.md)
 
@@ -143,7 +148,8 @@ opcua-interop/
 │   ├── dotnet/          C# adapter: Dockerfile, csproj, src/
 │   ├── dotnet-gds/      C# adapter, Global Discovery Server: Dockerfile, csproj, src/
 │   ├── node-opcua/      TypeScript adapter: Dockerfile, package.json, src/
-│   └── asyncua/         Python adapter: Dockerfile, hashed requirements, src/
+│   ├── asyncua/         Python adapter: Dockerfile, hashed requirements, src/
+│   └── o6-python/       Python adapter on o6 (AGPL-3.0-or-later): Dockerfile, hashed requirements, src/
 ├── certs/               test PKI: generate.sh, generated test-pki/ (git-ignored)
 ├── fixtures/
 │   ├── schema/          JSON Schema of the fixture format
@@ -198,3 +204,11 @@ loopback only, and they must never be attached to a plant network. See
 
 MIT. See [LICENSE](LICENSE). The images contain the upstream libraries under
 their own licences: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+One exception: the o6-python adapter (`adapters/o6-python/`) imports o6, which
+is AGPL-3.0-or-later, so that directory and the image
+`opcua-interop-o6-python` are AGPL-3.0-or-later. The image carries its
+Corresponding Source (`/usr/src/o6-python`, `/usr/src/opcua-interop-o6-python`)
+and the licence texts (`/licenses`); see
+[THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md#o6-python-agpl). Nothing else in
+this repository imports or links o6.

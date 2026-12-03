@@ -3,7 +3,8 @@ run-name: "Upstream check (${{ github.event_name }})"
 
 # Daily check of every pin against the latest upstream: the release of every
 # OPC UA stack (open62541, Milo, async-opcua, UA-.NETStandard and its GDS
-# packages, node-opcua, opcua-asyncio; scripts/latest-upstream.py) and the
+# packages, node-opcua, opcua-asyncio, o6-python's AGPL source;
+# scripts/latest-upstream.py) and the
 # digest of every base image. A stack whose pin is behind is built at the
 # latest release and self-tested (once per pin -> latest pair; later runs reuse
 # that result). A candidate is tested like a release: smoke test plus the
@@ -54,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        adapter: [open62541, milo, async-opcua, dotnet, dotnet-gds, node-opcua, asyncua]
+        adapter: [open62541, milo, async-opcua, dotnet, dotnet-gds, node-opcua, asyncua, o6-python]
     steps:
       - uses: actions/checkout@v7
 
@@ -127,6 +128,9 @@ jobs:
               `node-opcua-types` (exact) in `adapters/node-opcua/package.json`, then `package-lock.json`.
             - **asyncua:** `asyncua==X.Y.Z` in `adapters/asyncua/requirements.in`, then re-lock the hashed
               `adapters/asyncua/requirements.txt`.
+            - **o6-python:** `ARG O6_VERSION` and `ARG O6_COMMIT` (the commit of the AGPL tag) in
+              `adapters/o6-python/Dockerfile`, and the submodule pins beside them (`make candidate-o6-python`
+              logs the commits the tag records); `tag_commit` and the submodule commits in `versions.yaml`.
             - **Base image:** replace the digest in every file that pins it.
             - Mirror the pin in `versions.yaml` (`scripts/check-versions.sh` checks it). Reproduce a
               candidate with `make candidate-<adapter> CANDIDATE=<version>`; a `failure` needs the

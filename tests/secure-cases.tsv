@@ -83,3 +83,22 @@ secure.x509-user-token-basic256sha256	@own	@own	-	.success == true and .results[
 secure.x509-user-token-aes256_sha256_rsapss	@own	@own	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @a256 @cred @x509
 secure.x509-user-token-ecc_nistp256	@own	@own	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 --security-policy ECC_nistP256 --security-mode SignAndEncrypt @ecc-nistp256 @x509ecc
 secure.x509-user-token-untrusted-is-rejected	@own	@own	-	.success == false and .serviceResult.severity == "Bad"	read --node $MScalar.Int32 @b256 @cred @x509bad
+# o6-python (o6 over open62541, AGPL build) as server and as client.
+secure.basic256sha256-signandencrypt-read	open62541,milo,node-opcua,asyncua,@own	o6-python	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256 @cred
+secure.basic256sha256-sign-read	open62541,milo,@own	o6-python	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256s @cred
+secure.aes128_sha256_rsaoaep-signandencrypt-read	milo,asyncua,@own	o6-python	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @a128 @cred
+secure.aes256_sha256_rsapss-signandencrypt-read	open62541,milo,@own	o6-python	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @a256 @cred
+secure.basic256sha256-signandencrypt-username	open62541,milo,asyncua,@own	o6-python	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256 @cred @user
+secure.basic256sha256-signandencrypt-username-write	milo,@own	o6-python	-	.success == true and .results[0].statusCode.name == "Good"	write --node $MAccess.ReadWrite --type Int32 --value 4242 @b256 @cred @user
+secure.wrong-password-is-rejected	open62541,@own	o6-python	-	.success == false	read --node $MScalar.Int32 @b256 @cred --username test-user --password wrong
+secure.untrusted-client-certificate-is-rejected	open62541,milo,@own	o6-python	-	.success == false	read --node $MScalar.Int32 @b256 @bad
+secure.x509-user-token-basic256sha256	@own	o6-python	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256 @cred @x509
+secure.x509-user-token-aes256_sha256_rsapss	@own	o6-python	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @a256 @cred @x509
+secure.x509-user-token-untrusted-is-rejected	@own	o6-python	-	.success == false and .serviceResult.severity == "Bad"	read --node $MScalar.Int32 @b256 @cred @x509bad
+secure.basic256sha256-signandencrypt-read	o6-python	open62541,milo,async-opcua,@own	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256 @cred
+secure.basic256sha256-sign-username	o6-python	open62541,milo,@own	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256s @cred @user
+secure.aes128_sha256_rsaoaep-signandencrypt-read	o6-python	open62541,@own	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @a128 @cred
+secure.aes256_sha256_rsapss-signandencrypt-write	o6-python	milo,@own	-	.success == true and .results[0].statusCode.name == "Good"	write --node $MAccess.ReadWrite --type Int32 --value 4242 @a256 @cred
+secure.basic256sha256-signandencrypt-call-methods.add-10-20-30	o6-python	open62541,@own	-	.success == true and .results[0].outputArguments[0] == 30	call --object $MMethods --method $MMethods.Add --input Int32:10 --input Int32:20 @b256 @cred
+secure.server-certificate-not-issued-by-a-trust-list-entry-is-rejected	o6-python	open62541,milo,@own	-	.success == false	read --node $MScalar.Int32 @b256 @badca
+secure.x509-user-token-basic256sha256	o6-python	@own	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256 @cred @x509

@@ -32,7 +32,7 @@ BUILDER ?= opcua-interop
 
 # Adapters with a published image. The self-tests run over all of them; override
 # to work on one: make smoke ADAPTERS=milo
-ADAPTERS ?= open62541 milo async-opcua dotnet node-opcua asyncua dotnet-gds
+ADAPTERS ?= open62541 milo async-opcua dotnet node-opcua asyncua o6-python dotnet-gds
 # dotnet-gds is another kind of server: it has its own fixture and only gds-pull.
 INTEROP_ADAPTERS = $(filter-out dotnet-gds,$(ADAPTERS))
 
