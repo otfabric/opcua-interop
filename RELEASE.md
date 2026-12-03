@@ -85,7 +85,7 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
-## v0.24.0
+## v0.23.2
 
 **Date:** 2026-12-03
 **Previous release:** v0.23.1
@@ -102,7 +102,7 @@ These reach users with the next manual build of `opcua-interop-otfabric`:
 - The GDS approves every certificate request with `GDS.ApproveRequest`, within 20 ms, and logs each approval as `gds: approved request <id> of <ApplicationUri>`. Since go-opcua v1.50.0, `AutoApprove` approves only the renewal of a certificate that was approved before. It holds every other request, an application's first one included. Without the approver, the `gds-pull` scenarios against the own server would have polled FinishRequest until `--finish-timeout-ms` and failed. `AutoApprove` stays on, so a renewal is still approved when it is made.
 - The secure server keeps its trust list from `<pki-dir>`, managed by push (contract §15). The stricter default of go-opcua v1.50.0 for servers without a trust list does not apply to it.
 
-Every adapter reports version 0.24.0 (`make check-release VERSION=v0.24.0`).
+Every adapter reports version 0.23.2 (`make check-release VERSION=v0.23.2`).
 
 ---
 

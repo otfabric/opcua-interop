@@ -2,7 +2,7 @@ module github.com/otfabric/opcua-interop/own/go-opcua
 
 go 1.26.0
 
-require github.com/otfabric/go-opcua v1.49.2-0.20261202235117-bd6ff638da68
+require github.com/otfabric/go-opcua v1.50.0
 
 require (
 	github.com/ProtonMail/go-crypto v1.5.2 // indirect
