@@ -22,9 +22,10 @@ Pin locations and lookups:
                                                              Gds.Server and Gds.Client
     node-opcua   adapters/node-opcua/package.json (exact)             npm dist-tag latest
     asyncua      adapters/asyncua/requirements.in (asyncua==X.Y.Z)    PyPI (latest non-pre-release)
-    o6-python    adapters/o6-python/Dockerfile ARG O6_VERSION         latest GitHub release of the AGPL
-                                                             source (o6-automation/o6-python-agpl),
-                                                             never PyPI (the commercial build)
+    o6-python    adapters/o6-python/Dockerfile ARG O6_VERSION         highest vX.Y.Z tag of the AGPL source
+                                                             (o6-automation/o6-python-agpl publishes
+                                                             tags, no GitHub releases), never PyPI
+                                                             (the commercial build)
 
 Nothing is modified. GITHUB_TOKEN, when set, authenticates the GitHub API calls.
 """
@@ -47,12 +48,41 @@ def fetch(url, headers=None):
         return json.loads(response.read().decode())
 
 
-def github_latest(repository):
-    """tag_name of the latest GitHub release (never a draft or pre-release)."""
+def github_headers():
     headers = {"Accept": "application/vnd.github+json"}
     if os.environ.get("GITHUB_TOKEN"):
         headers["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
-    return fetch(f"https://api.github.com/repos/{repository}/releases/latest", headers)["tag_name"]
+    return headers
+
+
+def github_latest(repository):
+    """tag_name of the latest GitHub release (never a draft or pre-release)."""
+    return fetch(f"https://api.github.com/repos/{repository}/releases/latest", github_headers())["tag_name"]
+
+
+STABLE_TAG = re.compile(r"v?(\d+)\.(\d+)\.(\d+)")
+
+
+def newest_tag(tags):
+    """(version, commit) of the highest stable vX.Y.Z tag in tags, a list of GitHub tag
+    objects; pre-releases and other names are ignored."""
+    stable = [(tuple(int(x) for x in m.groups()), t) for t in tags
+              if (m := STABLE_TAG.fullmatch(t["name"]))]
+    if not stable:
+        raise SystemExit("no stable vX.Y.Z tag found")
+    version, tag = max(stable, key=lambda vt: vt[0])
+    return ".".join(map(str, version)), tag["commit"]["sha"]
+
+
+def github_tags(repository):
+    """Every tag of repository, following the pages of the GitHub API."""
+    tags, page = [], 1
+    while True:
+        batch = fetch(f"https://api.github.com/repos/{repository}/tags?per_page=100&page={page}", github_headers())
+        tags += batch
+        if len(batch) < 100:
+            return tags
+        page += 1
 
 
 def pinned(path, pattern):
@@ -117,8 +147,8 @@ def asyncua():
 
 def o6_python():
     pin = pinned("adapters/o6-python/Dockerfile", r"^ARG O6_VERSION=(.+)$")
-    latest = github_latest("o6-automation/o6-python-agpl").removeprefix("v")
-    return pin, latest, "GitHub release of o6-automation/o6-python-agpl"
+    latest, sha = newest_tag(github_tags("o6-automation/o6-python-agpl"))
+    return pin, latest, "highest tag of o6-automation/o6-python-agpl", sha
 
 
 RESOLVERS = {
@@ -136,10 +166,10 @@ RESOLVERS = {
 def main():
     if len(sys.argv) != 2 or sys.argv[1] not in RESOLVERS:
         raise SystemExit(f"usage: latest-upstream.py {'|'.join(RESOLVERS)}")
-    pin, latest, source = RESOLVERS[sys.argv[1]]()
+    pin, latest, source, *sha = RESOLVERS[sys.argv[1]]()
     print(f"pin={pin}")
     print(f"latest={latest}")
-    print("latest_sha=")
+    print(f"latest_sha={sha[0] if sha else ''}")
     print(f"update={'yes' if latest != pin else 'no'}")
     print(f"source={source}")
 
