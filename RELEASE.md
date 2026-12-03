@@ -105,6 +105,7 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 - `o6-python-addcertificate-keyusage`, `o6-python-removecertificate-not-added` (open62541 core): push AddCertificate refuses the harness's untrusted test certificate, which is self-signed with CA:TRUE and no KeyUsage, with BadCertificateUseNotAllowed (Part 6 6.2.2), so RemoveCertificate of it answers BadInvalidArgument. A CA-issued certificate is added and removed.
 - `async-opcua-null-session-nonce-o6-python`: the o6 client, like the open62541 client, refuses async-opcua's null ActivateSession nonce on None/None. Over a secured channel the pair interoperates.
+- `node-opcua-renewal-old-token-o6-python` (may pass, depends on timing): after a SecureChannel renewal the node-opcua server answers with the old token; the o6 client, the open62541 core client, drops the late response once the old token has expired and its subscription stalls, as with the open62541 client. The adapter now reports a cleanup request that o6 cannot send (a RuntimeError of DeleteSubscriptions or DeleteMonitoredItems) as BadUnexpectedError and keeps the outcome of the command, so the case ends in a timeout, not exit 6.
 
 The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged; the contract lists `"o6-python"` as an adapter name.
 

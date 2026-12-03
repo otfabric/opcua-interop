@@ -480,6 +480,8 @@ class Sub:
             resp = self.conn.native(lambda: c._service_deleteMonitoredItems(req))
         except o6.StatusCodeError as e:
             return _code(e)
+        except RuntimeError as e:
+            return _unsent("DeleteMonitoredItems", e)
         if not is_good(_svc(resp)):
             return _svc(resp)
         return sc_value(resp.results[0]) if resp.results else 0
@@ -491,9 +493,20 @@ class Sub:
             resp = self.conn.native(lambda: c._service_deleteSubscriptions(req))
         except o6.StatusCodeError as e:
             return _code(e)
+        except RuntimeError as e:
+            return _unsent("DeleteSubscriptions", e)
         if not is_good(_svc(resp)):
             return _svc(resp)
         return sc_value(resp.results[0]) if resp.results else 0
+
+
+def _unsent(service: str, e: Exception) -> int:
+    """o6 raises RuntimeError when it cannot send a request at all (the
+    session or channel is gone, for example after a stalled subscription).
+    The cleanup of a command reports that as BadUnexpectedError and leaves
+    the outcome of the command (a timeout, say) as it was."""
+    log(f"warn: {service} not sent: {e}")
+    return BAD_UNEXPECTED
 
 
 def _write_int32(conn: Conn, nodeid, v: int) -> None:
