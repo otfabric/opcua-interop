@@ -118,7 +118,14 @@ X.509 user token), `--ecc-dir` (server, one certificate per curve under
 
 A fixture user with the role `DiscoveryAdmin` or `CertificateAuthorityAdmin`
 (`fixtures/gds/fixture.json`) makes the server a GDS, on top of its fixture: no flag
-turns this on. The GDS approves every request, and its store is in memory.
+turns this on. Its store is in memory. It is a lab GDS: its CertificateAuthority
+approves every certificate request, whoever makes it (`approveEveryRequest`,
+`server_certmgmt.go`). Since go-opcua v1.50.0 `AutoApprove` approves only the renewal
+of a certificate that was approved before, and holds an application's first request
+for `GDS.ApproveRequest`; the adapter calls that for every pending request, within
+20 ms, and logs `gds: approved request <id> of <ApplicationUri>`. `AutoApprove` stays
+on, so renewals are approved when they are made. A GDS of a real site has someone
+decide instead.
 
 A fixture user gets the well-known roles its `roles` name, the SKS roles of Part 14
 §8.8 (`SecurityKeyServerAdmin`, `SecurityKeyServerPush`, `SecurityKeyServerAccess`)
@@ -187,5 +194,5 @@ Limits of the public API of go-opcua, or of this adapter:
   (`pubsub/subscriber.go:1169`), and open62541 generates its own: its publisher runs
   with a subscriber that configures none (`any_version` in `scripts/pubsub-smoke.sh`).
 
-All versions refer to go-opcua v1.47.0. The other deviations of the versions under test are in
+All versions refer to go-opcua v1.50.0. The other deviations of the versions under test are in
 [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).

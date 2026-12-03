@@ -3,10 +3,16 @@
 package main
 
 import (
+	"context"
 	"crypto/x509"
+	"errors"
+	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"sync"
+	"time"
 
 	"github.com/otfabric/go-opcua/gds"
 	"github.com/otfabric/go-opcua/gds/gdsserver"
@@ -68,8 +74,15 @@ func roleMapper(fx *fixture, directory func() *gdsserver.GDS) server.RoleMapper 
 	}
 }
 
-// attachGDS makes the server the Global Discovery Server of §16.1: every request is
-// approved at once, and nothing outlives the container.
+// attachGDS makes the server the Global Discovery Server of §16.1, a lab GDS: once the
+// server runs, its CertificateAuthority approves every certificate request
+// (approveEveryRequest), and nothing outlives the container.
+//
+// AutoApprove alone no longer does this: since go-opcua v1.50.0 it approves only the
+// renewal of a certificate that was approved before, and holds every other request,
+// an application's first one included, for GDS.ApproveRequest. The clients of
+// `gds-pull` poll FinishRequest until --finish-timeout-ms, so without an approver
+// each first request would end with BadNothingToDo.
 func attachGDS(s *server.Server) (*gdsserver.GDS, error) {
 	return gdsserver.Attach(s, gdsserver.Config{
 		AutoApprove: true,
@@ -78,6 +91,48 @@ func attachGDS(s *server.Server) (*gdsserver.GDS, error) {
 			gds.RsaSha256ApplicationCertificateType, gds.EccNistP256ApplicationCertificateType,
 		},
 	})
+}
+
+// gdsApproveInterval is how often the lab CertificateAuthority looks for pending
+// requests: well within the 200 ms in which `gds-pull` polls FinishRequest (§16.2).
+const gdsApproveInterval = 20 * time.Millisecond
+
+// approveEveryRequest is the CertificateAuthority of the lab GDS: every interval, it
+// approves each pending certificate request with GDS.ApproveRequest, whoever made it
+// and whatever it asks for, and logs it to log. A GDS of a real site has a person or a
+// policy decide here. stop ends it and returns once it has.
+func approveEveryRequest(g *gdsserver.GDS, interval time.Duration, log io.Writer) (stop func()) {
+	done, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		tick := time.NewTicker(interval)
+		defer tick.Stop()
+		for {
+			select {
+			case <-done:
+				return
+			case <-tick.C:
+			}
+			for _, r := range g.Requests() {
+				if r.State != gdsserver.RequestPending {
+					continue
+				}
+				if err := g.ApproveRequest(context.Background(), r.ID, true); err != nil {
+					if errors.Is(err, gdsserver.ErrClosed) {
+						return
+					}
+					fmt.Fprintf(log, "gds: approving request %s of %s: %v\n", r.ID, r.ApplicationURI, err)
+					continue
+				}
+				fmt.Fprintf(log, "gds: approved request %s of %s (lab CertificateAuthority)\n", r.ID, r.ApplicationURI)
+			}
+		}
+	}()
+	var once sync.Once
+	return func() {
+		once.Do(func() { close(done) })
+		<-stopped
+	}
 }
 
 // pushManagement is the ServerConfiguration of §15. Its application trust list is the

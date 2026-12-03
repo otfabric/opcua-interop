@@ -2991,6 +2991,26 @@ exit 3, bad input exit 2 (§5).
   open62541 client from both kinds of `dotnet` server (Good with
   `--no-certificate-chain`, `BadCertificateInvalid` with the chain).
 
+### 16.4 go-opcua (own image)
+
+The image of OT Fabric's own stack (`own/go-opcua/README.md`) is a GDS when a fixture
+user has the role `DiscoveryAdmin` or `CertificateAuthorityAdmin`
+(`fixtures/gds/fixture.json`), on top of the fixture's address space: go-opcua's
+`gdsserver`, its store in memory, its CAs generated at startup
+(common name `opcua-interop otfabric CA` followed by the key type).
+
+- **Every request is approved.** It is a lab GDS: the adapter's CertificateAuthority
+  approves each pending StartSigningRequest and StartNewKeyPairRequest with
+  `GDS.ApproveRequest` within 20 ms, whoever made it, and logs
+  `gds: approved request <id> of <ApplicationUri>`. Since go-opcua v1.50.0 `AutoApprove`
+  approves only the renewal of a certificate that was approved before (same
+  application, group and type, neither revoked nor expired) and holds every other
+  request, an application's first one included. Without the approver the first
+  FinishRequest of every `gds-pull` would answer `BadNothingToDo` until
+  `--finish-timeout-ms`. `AutoApprove` stays on: a renewal is approved when it is made.
+- FinishRequest answers `BadNothingToDo` until the request is approved, so a client
+  polls it as in §16.2 step 4.
+
 ---
 
 ## 17. Historical events (OPC UA Part 11)

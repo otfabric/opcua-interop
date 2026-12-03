@@ -215,7 +215,12 @@ func startServer(ctx context.Context, f *serverFlags, fx *fixture) (*server.Serv
 		fmt.Fprintln(os.Stderr, "fixture:", err)
 		return nil, nil, exitFixture
 	}
+	stopApprovals := func() {}
+	if directory != nil {
+		stopApprovals = approveEveryRequest(directory, gdsApproveInterval, os.Stderr)
+	}
 	return s, func() {
+		stopApprovals()
 		if directory != nil {
 			directory.Close()
 		}
