@@ -1,0 +1,4 @@
+# Runtime dependency of the o6-python adapter: o6's only dependency
+# (pyproject.toml "dependencies"). Lock: requirements.txt (see README.md).
+# o6 itself is not here: the Dockerfile builds it from the AGPL source.
+numpy==2.5.5

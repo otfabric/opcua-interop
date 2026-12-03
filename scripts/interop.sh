@@ -114,6 +114,7 @@ if [[ -z "${FOCUS}" ]]; then
     if named open62541 && named milo; then run_lds_features open62541 milo; fi
     if named dotnet && named open62541; then run_chain dotnet open62541; fi
     if named asyncua && named open62541; then run_register_with asyncua open62541; fi
+    if named o6-python && named open62541; then run_register_with o6-python open62541; fi
 fi
 
 finish

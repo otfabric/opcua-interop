@@ -75,9 +75,15 @@ prepare_pki() {
     if [[ ! -f "${pki}/ca/ca.crt" ]]; then
         log "Generating test PKI..."
         "${LIB_ROOT}/certs/generate.sh" >/dev/null 2>&1
-    elif [[ ! -f "${pki}/open62541-server/ecc-nistp256/cert.crt" ]]; then
-        log "Adding ECC certificates to the test PKI..."
-        "${LIB_ROOT}/certs/generate.sh" --add-ecc >/dev/null 2>&1
+    else
+        if [[ ! -f "${pki}/open62541-server/ecc-nistp256/cert.crt" ]]; then
+            log "Adding ECC certificates to the test PKI..."
+            "${LIB_ROOT}/certs/generate.sh" --add-ecc >/dev/null 2>&1
+        fi
+        if [[ ! -f "${pki}/o6-python-server/cert.crt" ]]; then
+            log "Adding the o6-python identities to the test PKI..."
+            "${LIB_ROOT}/certs/generate.sh" --add-o6-python >/dev/null 2>&1
+        fi
     fi
     PKI_TMP=$(mktemp -d "${TMPDIR:-/tmp}/opcua-interop-smoke.XXXXXX")
     cp -R "${pki}" "${PKI_TMP}/pki"

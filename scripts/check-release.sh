@@ -34,6 +34,7 @@ check adapters/dotnet-gds/src/Capabilities.cs 's/.*const string AdapterVersion =
 check adapters/node-opcua/src/util.ts 's/^export const ADAPTER_VERSION = "([0-9.]+)";$/\1/p' "node-opcua adapter.version"
 check adapters/node-opcua/package.json 's/^  "version": "([0-9.]+)",$/\1/p' "node-opcua package version"
 check adapters/asyncua/src/opcua_interop_asyncua/common.py 's/^ADAPTER_VERSION = "([0-9.]+)"$/\1/p' "asyncua adapter.version (also its BuildInfo version)"
+check adapters/o6-python/src/opcua_interop_o6/common.py 's/^ADAPTER_VERSION = "([0-9.]+)"$/\1/p' "o6-python adapter.version"
 
 # release-notes.sh fails when the section is missing, empty or not closed by "---".
 notes="$("${ROOT}/scripts/release-notes.sh" "${TAG}")" || fail "RELEASE.md has no closed, non-empty section \"## ${TAG}\""

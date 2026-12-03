@@ -137,9 +137,10 @@ run_chain() {
     stop_server "${chain}" "${leaf}"
 }
 
-# run_register_with <asyncua> <open62541>: the asyncua server registers with an
-# open62541 LDS (with its server certificate), the asyncua client calls
-# FindServersOnNetwork and RegisterServer2 (with its client certificate) there.
+# run_register_with <adapter> <open62541>: the adapter's server (asyncua,
+# o6-python) registers with an open62541 LDS (with its server certificate), the
+# adapter's client calls FindServersOnNetwork and RegisterServer2 (with its
+# client certificate) there.
 run_register_with() {
     local a="$1" o="$2" lds="lds-${RUN_ID}" srv="reg-${RUN_ID}" out i registered=0 lds_url url
     lds_url=$(url_of "${lds}"); url=$(url_of "${srv}")
@@ -147,14 +148,14 @@ run_register_with() {
     log "features: ${a} server registers with an ${o} LDS"
     server_up "${lds}" "${o}" --certificate /pki/open62541-server/cert.crt --private-key /pki/open62541-server/cert.key \
         --pki-dir /pki/open62541-server/pki --lds || return 0
-    server_up "${srv}" "${a}" --certificate /pki/asyncua-server/cert.crt --private-key /pki/asyncua-server/cert.key \
-        --pki-dir /pki/asyncua-server/pki --register-with "${lds_url}" --register-interval-ms 2000 || { stop_server "${lds}"; return 0; }
+    server_up "${srv}" "${a}" --certificate "/pki/${a}-server/cert.crt" --private-key "/pki/${a}-server/cert.key" \
+        --pki-dir "/pki/${a}-server/pki" --register-with "${lds_url}" --register-interval-ms 2000 || { stop_server "${lds}"; return 0; }
     for _ in $(seq 1 30); do
         out=$(run_client "${o}" find-servers --endpoint "${lds_url}")
         if jq -e "[.results[].discoveryUrls[]] | index(\"${url}\") != null" <<<"${out}" >/dev/null 2>&1; then registered=1; break; fi
         sleep 1
     done
-    at lds.asyncua-registered "${a}" "${o}"
+    at "lds.${a}-registered" "${a}" "${o}"
     if [[ "${registered}" == 1 ]]; then ok "${a} server registered with the ${o} LDS"
     else fail "${a} server is not listed by the ${o} LDS after 30 polls: ${out:0:400}"; fi
     out=$(run_client "${a}" find-servers-on-network --endpoint "${lds_url}")

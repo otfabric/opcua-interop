@@ -132,3 +132,23 @@ updates:
       - "dependencies"
     ignore:
       - dependency-name: "asyncua"
+
+  - package-ecosystem: "docker"
+    directory: "/adapters/o6-python"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"
+
+  # o6 itself is built from its AGPL source at a pinned commit (Dockerfile
+  # ARG O6_COMMIT), checked by the daily Upstream workflow; Dependabot keeps
+  # the locked wheels current: numpy (requirements.txt) and o6's build
+  # requirements (requirements-build.txt).
+  - package-ecosystem: "pip"
+    directory: "/adapters/o6-python"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"

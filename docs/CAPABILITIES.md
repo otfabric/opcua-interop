@@ -21,22 +21,23 @@ Section numbers are those of [CONTAINER_CONTRACT.md](CONTAINER_CONTRACT.md).
 | UA-.NETStandard (`dotnet`) | C# | OPC Foundation UA-.NETStandard 2.0.1 (NuGet `OPCFoundation.NetStandard.Opc.Ua.*`) on .NET 10 | The OPC Foundation reference implementation, the stack most commercial servers and clients build on |
 | node-opcua | TypeScript | node-opcua 2.187.12 (npm, Node.js 24 / OpenSSL) | JavaScript ecosystem stack, independent encoder/decoder and session/subscription engine; see [`adapters/node-opcua/README.md`](../adapters/node-opcua/README.md) |
 | opcua-asyncio (`asyncua`) | Python | opcua-asyncio 2.1.0 (PyPI `asyncua`, `cryptography`) on CPython 3.14 | The most used Python stack, independent encoder/decoder and security code; see [`adapters/asyncua/README.md`](../adapters/asyncua/README.md) |
+| o6-python (`o6-python`) | Python | o6-python 3.1.1 (o6 Automation GmbH), AGPL edition built from [source](https://github.com/o6-automation/o6-python-agpl), on CPython 3.15; its protocol core is a bundled open62541 (master `c100bd57`, after v1.5.10) with OpenSSL | A Python API with its own address-space, access-control and subscription layer over open62541; the only reference that serves push certificate management, reverse connect and X.509 user tokens from Python. Not an independent engine from open62541; AGPL-3.0-or-later image. See [`adapters/o6-python/README.md`](../adapters/o6-python/README.md) |
 | UA-.NETStandard GDS (`dotnet-gds`) | C# | OPC Foundation UA-.NETStandard 2.0.1 with `Opc.Ua.Gds.Server` / `Opc.Ua.Gds.Client` on .NET 10 | The reference Global Discovery Server and GDS client (Part 12 pull model, §16); a separate image (the GDS packages had no 2.0.x release until v0.14.0) |
 
 Feature support differs per stack and is declared by `print-capabilities`:
 
-| Feature | open62541 | Eclipse Milo | async-opcua | UA-.NETStandard | node-opcua | opcua-asyncio |
-|---|:---:|:---:|:---:|:---:|:---:|:---:|
-| DataChangeFilter (absolute / percent deadband, trigger) — client and server | ✓ | ✓ | ✓ | ✓ | ✓ | client ✓; server — (absolute deadband against the previous sample, percent deadband accepted but not applied) |
-| Reverse connect (server `--reverse-connect`, client `--reverse-listen`) | ✓ | — (no ReverseHello in Milo 1.1.8) | ✓ | — (not wired in the adapter) | ✓ | — (no ReverseHello in the adapter) |
-| ECC security policies | ✓ | — (no ECC `SecurityPolicy` in Milo 1.1.8) | — (none in async-opcua 0.19) | — (2.0.1 refuses the test PKI's ECC certificates issued by the RSA CA) | — (none in node-opcua 2.187) | — (RSA policies only) |
-| LDS server (`--lds`), mDNS | ✓ | — (Milo answers `Bad_ServiceUnsupported`) | — (stubs answer `BadServiceUnsupported`) | — (not an LDS) | — (the stack's LDS is a separate server, not run) | — (not an LDS) |
-| `--register-with`, `register-server`, `find-servers-on-network` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| AddNodes / DeleteNodes served (`node-management`) | ✓ | — | ✓ | ✓ | — (`BadServiceUnsupported`) | — (`BadUserAccessDenied`) |
-| `codec` JSON (OPC UA 1.05) | ✓ compact | ✓ compact + verbose | — (the stack's JSON is the 1.04 `Type` / `Body` form) | ✓ compact + verbose | — (not wired into the adapter) | — (not wired into the adapter) |
-| `codec` XML | ✓ (no DataValue / DiagnosticInfo / matrices) | ✓ | — (the stack's Variant XML is the NodeSet2 value form, without the Part 6 `<Value>` element) | ✓ (decodes namespace-qualified documents only) | — (no Part 6 XML Variant encoding) | — (not wired into the adapter) |
-| PubSub (Part 14): UDP / MQTT, UADP / JSON, security, SKS, information model (v0.8.0) | ✓ | — (no PubSub in Milo 1.1.8) | — (no PubSub in async-opcua 0.19) | ✓ (v0.10.0) UDP / MQTT, UADP / JSON, static keys, chunking, discovery; no SKS, no information model | — (no open-source PubSub) | — (not wired into the adapter) |
-| `codec pubsub-*` (UADP / JSON NetworkMessages) | ✓ | — | — | ✓ (v0.10.0) | — | — |
+| Feature | open62541 | Eclipse Milo | async-opcua | UA-.NETStandard | node-opcua | opcua-asyncio | o6-python |
+|---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
+| DataChangeFilter (absolute / percent deadband, trigger) — client and server | ✓ | ✓ | ✓ | ✓ | ✓ | client ✓; server — (absolute deadband against the previous sample, percent deadband accepted but not applied) | client ✓; server absolute deadband / trigger ✓, percent — (o6 builds open62541 without `UA_ENABLE_DA`: `BadMonitoredItemFilterUnsupported`) |
+| Reverse connect (server `--reverse-connect`, client `--reverse-listen`) | ✓ | — (no ReverseHello in Milo 1.1.8) | ✓ | — (not wired in the adapter) | ✓ | — (no ReverseHello in the adapter) | ✓ |
+| ECC security policies | ✓ | — (no ECC `SecurityPolicy` in Milo 1.1.8) | — (none in async-opcua 0.19) | — (2.0.1 refuses the test PKI's ECC certificates issued by the RSA CA) | — (none in node-opcua 2.187) | — (RSA policies only) | — (not configured by the adapter) |
+| LDS server (`--lds`), mDNS | ✓ | — (Milo answers `Bad_ServiceUnsupported`) | — (stubs answer `BadServiceUnsupported`) | — (not an LDS) | — (the stack's LDS is a separate server, not run) | — (not an LDS) | — (not wired into the adapter) |
+| `--register-with`, `register-server`, `find-servers-on-network` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| AddNodes / DeleteNodes served (`node-management`) | ✓ | — | ✓ | ✓ | — (`BadServiceUnsupported`) | — (`BadUserAccessDenied`) | ✓ |
+| `codec` JSON (OPC UA 1.05) | ✓ compact | ✓ compact + verbose | — (the stack's JSON is the 1.04 `Type` / `Body` form) | ✓ compact + verbose | — (not wired into the adapter) | — (not wired into the adapter) | — (not wired into the adapter) |
+| `codec` XML | ✓ (no DataValue / DiagnosticInfo / matrices) | ✓ | — (the stack's Variant XML is the NodeSet2 value form, without the Part 6 `<Value>` element) | ✓ (decodes namespace-qualified documents only) | — (no Part 6 XML Variant encoding) | — (not wired into the adapter) | — (not wired into the adapter) |
+| PubSub (Part 14): UDP / MQTT, UADP / JSON, security, SKS, information model (v0.8.0) | ✓ | — (no PubSub in Milo 1.1.8) | — (no PubSub in async-opcua 0.19) | ✓ (v0.10.0) UDP / MQTT, UADP / JSON, static keys, chunking, discovery; no SKS, no information model | — (no open-source PubSub) | — (not wired into the adapter) | — (`o6.pubsub` not wired into the adapter) |
+| `codec pubsub-*` (UADP / JSON NetworkMessages) | ✓ | — | — | ✓ (v0.10.0) | — | — | — |
 
 ## 13. `print-capabilities`
 
@@ -53,45 +54,45 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 | `pubsub` | PubSub (Part 14) support, §14.11. Milo: `{"supported": false, …}` with empty lists |
 | `upstream` | only in an image of OT Fabric's own stack: `{name, version, revision, independentEngine}`, with `independentEngine` false. It is not a reference: `own/go-opcua/README.md`, which also says what it leaves out of this contract |
 
-| Feature string | In | open62541 | Milo | async-opcua | UA-.NETStandard | node-opcua | asyncua | Meaning |
-|----------------|----|:---------:|:----:|:-----------:|:---------------:|:----------:|:-------:|---------|
-| `channel-lifetime` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `--channel-lifetime-ms` |
-| `deadband` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `subscribe --deadband-absolute/--deadband-percent/--trigger` |
-| `reverse-listen` | client | ✓ | — | ✓ | — | ✓ | — | `--reverse-listen` |
-| `ecc-security` | client, server | ✓ | — | — | — | — | — | ECC SecurityPolicies (`securityProfiles` lists them) |
-| `x509-user-token` | client, server | — | — | — | — | — | — | own stack only (`own/go-opcua/README.md`): an X.509 user token, `--user-certificate` / `--user-private-key`. No reference declares it, so only the own stack against itself exercises it |
-| `ecc-user-token` | client, server | ✓ | — | — | — | — | — | UserName token over an ECC endpoint (EccEncryptedSecret) |
-| `application-uri` | client | ✓ | — | ✓ | ✓ | ✓ | ✓ | `--application-uri`, ApplicationUri from the certificate |
-| `register-server2` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `register-server` can call RegisterServer2 |
-| `codec-json`, `codec-xml` | client | ✓ | ✓ | — | ✓ | — | — | `codec` formats |
-| `codec-json-verbose` | client | — | ✓ | — | ✓ | — | — | `codec --json-mode verbose` |
-| `codec-pubsub` | client | ✓ | — | — | ✓ | — | — | `codec pubsub-{uadp,json}-{encode,decode}` (§14.9) |
-| `deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | — | DataChangeFilter absolute deadband / trigger honoured |
-| `percent-deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | — | percent deadband on AnalogItems with EURange (`Analog.*`) |
-| `reverse-connect` | server | ✓ | — | ✓ | — | ✓ | — | `--reverse-connect` |
-| `lds` | server | ✓ | — | — | — | — | — | `--lds` |
-| `mdns` | server | ✓ | — | — | — | — | — | `--mdns-name`, FindServersOnNetwork |
-| `register-with` | server | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `--register-with` |
-| `node-management` | server | ✓ | — | ✓ | ✓ | — | — | AddNodes / DeleteNodes served |
-| `pubsub` | server | ✓ | — | — | ✓ | — | — | `--pubsub-config` (§14); open62541 also the PubSub information model and SKS, UA-.NETStandard static keys only and the `Status` / `State` of its components (`pubsub.componentStatus`, §14.13) |
-| `transport-wss` | client, server | — | — | — | ✓ | — | — | `--endpoint opc.wss://…` (§9); server `--wss-port` (§11) |
-| `transport-https` | client, server | — | — | — | ✓ | — | — | `--endpoint opc.https://…` (§9); server `--https-port` (§11) |
-| `transport-wss-json` | client | — | — | — | ✓ | — | — | `--endpoint opc.wss://… --transport-encoding json`: the wss-uajson endpoint (§9) |
-| `transport-https-json` | client | — | — | — | ✓ | — | — | `--endpoint opc.https://… --transport-encoding json`: the https-uajson endpoint (§9) |
-| `push-management` | server | ✓ | — | — | ✓ | ✓ | — | ServerConfiguration push certificate management (Part 12 §7, §15) with `--certificate` / `--private-key` / `--pki-dir`; fixture users get the well-known roles of their `roles` (SecurityAdmin) |
-| `gds-pull` | server | — | — | — | — | — | — | `dotnet-gds` only (§16): the server is a Global Discovery Server (Directory, DefaultApplicationGroup, pull certificate management) |
-| `push-groups` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `push --group`, `--certificate-type-id` (adapter 0.15.0, §1 "push flags") |
-| `push-certificates` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `push --get-certificates`, `--create-self-signed`, `--delete-certificate`, `--update-certificate` (PEM / PFX key), `--reset-to-defaults`, `--cancel` (adapter 0.15.0) |
-| `push-transaction-diagnostics` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `push --transaction-diagnostics` (adapter 0.15.0) |
-| `structured-values` | client | ✓ | ✓ | — | ✓ | ✓ | ✓ | `structure` of an ExtensionObject, the fields the stack decoded (contract §7.1, adapter 0.21.0). async-opcua: the stack's decoded objects cannot be enumerated |
-| `alarms-branches` | server | — | — | — | — | ✓ | — | the alarm fixture's `s=Alarms.Clear`: condition branches (docs/FIXTURES.md "Alarms", adapter 0.15.0) |
-| `alarms-audible` | server | — | — | — | — | ✓ | — | InteropAlarm has AudibleEnabled / AudibleSound (AudioVariableType with ListId; adapter 0.15.0) |
-| `alarms` | server | ✓ (experimental) | — | — | ✓ | ✓ | — | the Alarms & Conditions fixture (`s=Alarms.*`, docs/FIXTURES.md "Alarms"); Acknowledge / Confirm / AddComment / Enable / Disable / ConditionRefresh by the stack's own handlers (ConditionRefresh2 too, not exercised by `alarms`) |
-| `alarms-105` | server | — | — | — | ✓ | — | — | adapter 0.15.0: the Part 9 1.05 extension of the Alarms fixture (`s=Alarms.ExtAlarm`, `s=Alarms.Dialog`, `s=Alarms.Group`, docs/FIXTURES.md "Alarms (1.05)"): Suppress / Silence / OutOfService / Latched / Shelving state methods, a dialog, condition branches, an alarm group and AudibleSound |
-| `auditing` | server | — | — | — | ✓ | — | — | adapter 0.15.0: `--auditing` (§11) turns the server's auditing on: audit events (AuditCondition*EventType of the alarm methods among them) reach event monitored items of SignAndEncrypt sessions |
-| `pubsub-multicast-loopback` | server | — | — | — | ✓ | — | — | adapter 0.15.0: the PubSub runtime (§14) loops its own UDP multicast back to the host (IP_MULTICAST_LOOP), so a subscriber on the same host (e.g. `--network host`) receives the publisher's multicast |
-| `history-events` | server | — | — | — | ✓ | — | ✓ | adapter 0.17.0: the event history fixture `s=History.Events` (§17, docs/FIXTURES.md "History (events)"): HistoryRead with ReadEventDetails of the five seeded events, SelectClauses, WhereClause and continuation points |
-| `history-events-update` | server | — | — | — | ✓ | — | — | adapter 0.17.0: HistoryUpdate of `s=History.Events` with UpdateEventDetails (insert / replace / update) and DeleteEventDetails, and the method `s=History.ResetEvents` (§17) |
+| Feature string | In | open62541 | Milo | async-opcua | UA-.NETStandard | node-opcua | asyncua | o6-python | Meaning |
+|----------------|----|:---------:|:----:|:-----------:|:---------------:|:----------:|:-------:|:-------:|---------|
+| `channel-lifetime` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `--channel-lifetime-ms` |
+| `deadband` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `subscribe --deadband-absolute/--deadband-percent/--trigger` |
+| `reverse-listen` | client | ✓ | — | ✓ | — | ✓ | — | ✓ | `--reverse-listen` |
+| `ecc-security` | client, server | ✓ | — | — | — | — | — | — | ECC SecurityPolicies (`securityProfiles` lists them) |
+| `x509-user-token` | client, server | — | — | — | — | — | — | ✓ | an X.509 user token, `--user-certificate` / `--user-private-key`. Declared by the own stack (`own/go-opcua/README.md`) and, since adapter 0.24.0, by o6-python (the server checks the user certificate against its trust list), so the own stack is exercised against o6-python in both directions |
+| `ecc-user-token` | client, server | ✓ | — | — | — | — | — | — | UserName token over an ECC endpoint (EccEncryptedSecret) |
+| `application-uri` | client | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ | `--application-uri`, ApplicationUri from the certificate |
+| `register-server2` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `register-server` can call RegisterServer2 |
+| `codec-json`, `codec-xml` | client | ✓ | ✓ | — | ✓ | — | — | — | `codec` formats |
+| `codec-json-verbose` | client | — | ✓ | — | ✓ | — | — | — | `codec --json-mode verbose` |
+| `codec-pubsub` | client | ✓ | — | — | ✓ | — | — | — | `codec pubsub-{uadp,json}-{encode,decode}` (§14.9) |
+| `deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | DataChangeFilter absolute deadband / trigger honoured |
+| `percent-deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | percent deadband on AnalogItems with EURange (`Analog.*`) |
+| `reverse-connect` | server | ✓ | — | ✓ | — | ✓ | — | ✓ | `--reverse-connect` |
+| `lds` | server | ✓ | — | — | — | — | — | — | `--lds` |
+| `mdns` | server | ✓ | — | — | — | — | — | — | `--mdns-name`, FindServersOnNetwork |
+| `register-with` | server | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `--register-with` |
+| `node-management` | server | ✓ | — | ✓ | ✓ | — | — | ✓ | AddNodes / DeleteNodes served |
+| `pubsub` | server | ✓ | — | — | ✓ | — | — | — | `--pubsub-config` (§14); open62541 also the PubSub information model and SKS, UA-.NETStandard static keys only and the `Status` / `State` of its components (`pubsub.componentStatus`, §14.13) |
+| `transport-wss` | client, server | — | — | — | ✓ | — | — | — | `--endpoint opc.wss://…` (§9); server `--wss-port` (§11) |
+| `transport-https` | client, server | — | — | — | ✓ | — | — | — | `--endpoint opc.https://…` (§9); server `--https-port` (§11) |
+| `transport-wss-json` | client | — | — | — | ✓ | — | — | — | `--endpoint opc.wss://… --transport-encoding json`: the wss-uajson endpoint (§9) |
+| `transport-https-json` | client | — | — | — | ✓ | — | — | — | `--endpoint opc.https://… --transport-encoding json`: the https-uajson endpoint (§9) |
+| `push-management` | server | ✓ | — | — | ✓ | ✓ | — | ✓ | ServerConfiguration push certificate management (Part 12 §7, §15) with `--certificate` / `--private-key` / `--pki-dir`; fixture users get the well-known roles of their `roles` (SecurityAdmin) |
+| `gds-pull` | server | — | — | — | — | — | — | — | `dotnet-gds` only (§16): the server is a Global Discovery Server (Directory, DefaultApplicationGroup, pull certificate management) |
+| `push-groups` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | `push --group`, `--certificate-type-id` (adapter 0.15.0, §1 "push flags") |
+| `push-certificates` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | `push --get-certificates`, `--create-self-signed`, `--delete-certificate`, `--update-certificate` (PEM / PFX key), `--reset-to-defaults`, `--cancel` (adapter 0.15.0) |
+| `push-transaction-diagnostics` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | `push --transaction-diagnostics` (adapter 0.15.0) |
+| `structured-values` | client | ✓ | ✓ | — | ✓ | ✓ | ✓ | — | `structure` of an ExtensionObject, the fields the stack decoded (contract §7.1, adapter 0.21.0). async-opcua: the stack's decoded objects cannot be enumerated |
+| `alarms-branches` | server | — | — | — | — | ✓ | — | — | the alarm fixture's `s=Alarms.Clear`: condition branches (docs/FIXTURES.md "Alarms", adapter 0.15.0) |
+| `alarms-audible` | server | — | — | — | — | ✓ | — | — | InteropAlarm has AudibleEnabled / AudibleSound (AudioVariableType with ListId; adapter 0.15.0) |
+| `alarms` | server | ✓ (experimental) | — | — | ✓ | ✓ | — | — | the Alarms & Conditions fixture (`s=Alarms.*`, docs/FIXTURES.md "Alarms"); Acknowledge / Confirm / AddComment / Enable / Disable / ConditionRefresh by the stack's own handlers (ConditionRefresh2 too, not exercised by `alarms`) |
+| `alarms-105` | server | — | — | — | ✓ | — | — | — | adapter 0.15.0: the Part 9 1.05 extension of the Alarms fixture (`s=Alarms.ExtAlarm`, `s=Alarms.Dialog`, `s=Alarms.Group`, docs/FIXTURES.md "Alarms (1.05)"): Suppress / Silence / OutOfService / Latched / Shelving state methods, a dialog, condition branches, an alarm group and AudibleSound |
+| `auditing` | server | — | — | — | ✓ | — | — | — | adapter 0.15.0: `--auditing` (§11) turns the server's auditing on: audit events (AuditCondition*EventType of the alarm methods among them) reach event monitored items of SignAndEncrypt sessions |
+| `pubsub-multicast-loopback` | server | — | — | — | ✓ | — | — | — | adapter 0.15.0: the PubSub runtime (§14) loops its own UDP multicast back to the host (IP_MULTICAST_LOOP), so a subscriber on the same host (e.g. `--network host`) receives the publisher's multicast |
+| `history-events` | server | — | — | — | ✓ | — | ✓ | — | adapter 0.17.0: the event history fixture `s=History.Events` (§17, docs/FIXTURES.md "History (events)"): HistoryRead with ReadEventDetails of the five seeded events, SelectClauses, WhereClause and continuation points |
+| `history-events-update` | server | — | — | — | ✓ | — | — | — | adapter 0.17.0: HistoryUpdate of `s=History.Events` with UpdateEventDetails (insert / replace / update) and DeleteEventDetails, and the method `s=History.ResetEvents` (§17) |
 
 The image of OT Fabric's own stack is no column here. It declares `pubsub`, `push-management`,
 `gds-pull`, `codec-pubsub` and the `push-*` features among others, each exercised against
@@ -106,21 +107,21 @@ dials and serves: `["opc.tcp"]`, UA-.NETStandard (adapter 0.11.0)
 `["opc.tcp", "opc.https", "opc.wss"]`. open62541 1.5.10 has no WebSocket or
 HTTPS transport (the libwebsockets provider `UA_ENABLE_LWS` is on master
 only), Milo 1.1.8 has incubating, unpublished client transports only, and
-async-opcua, node-opcua and asyncua implement `opc.tcp` only.
+async-opcua, node-opcua, asyncua and o6-python implement `opc.tcp` only.
 
 The `alarms` client operation (§1 `alarms` flags) is in `clientOperations` of
-all six adapters since adapter 0.12.0; `push`, `query`, `gds-pull`,
+the first six adapters since adapter 0.12.0 (not o6-python); `push`, `query`, `gds-pull`,
 `history-read-events` and `history-update-events` are in those of the
 adapters below:
 
-| Client operation | open62541 | Milo | async-opcua | UA-.NETStandard | node-opcua | asyncua |
-|------------------|:---------:|:----:|:-----------:|:---------------:|:----------:|:-------:|
-| `alarms` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `push` (adapter 0.13.0, §15; the others since 0.15.0) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `query` (adapter 0.15.0) | — | — | ✓ | — | ✓ | — |
-| `gds-pull` (§16; `dotnet-gds` since adapter 0.14.0, the others since 0.15.0) | ✓ | ✓ | ✓ | ✓ (`dotnet-gds` ✓) | — | ✓ |
-| `history-read-events` (adapter 0.17.0, §17) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `history-update-events` (adapter 0.17.0, §17) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Client operation | open62541 | Milo | async-opcua | UA-.NETStandard | node-opcua | asyncua | o6-python |
+|------------------|:---------:|:----:|:-----------:|:---------------:|:----------:|:-------:|:---------:|
+| `alarms` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `push` (adapter 0.13.0, §15; the others since 0.15.0) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `query` (adapter 0.15.0) | — | — | ✓ | — | ✓ | — | — |
+| `gds-pull` (§16; `dotnet-gds` since adapter 0.14.0, the others since 0.15.0) | ✓ | ✓ | ✓ | ✓ (`dotnet-gds` ✓) | — | ✓ | — |
+| `history-read-events` (adapter 0.17.0, §17) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
+| `history-update-events` (adapter 0.17.0, §17) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 
 **Alarm servers** (all three give `success: true` for
 `alarms --node i=2253 --condition-name InteropAlarm --acknowledge --confirm --add-comment`
@@ -230,6 +231,28 @@ chain, CRLs of `trusted/crl` and `issuers/crl` are honoured; the client checks
 the server certificate against `--trust-list` with the stack's
 `CertificateValidator`. See `adapters/asyncua/README.md` for the stack deviations the
 go-opcua suite found.
+
+o6-python (o6 3.1.1, AGPL edition, adapter name `o6-python`, added in adapter
+0.24.0) declares `channel-lifetime`, `deadband`, `reverse-listen`,
+`application-uri`, `register-server2` and `x509-user-token` on the client side
+and `deadband`, `reverse-connect`, `register-with`, `node-management`,
+`push-management` and `x509-user-token` on the server side. Its user token types
+are Anonymous, UserName and X509. o6 runs open62541 underneath, so what the
+server does on the wire is mostly open62541's (a development commit of its
+master); the adapter builds the address space, users, roles and methods with
+o6's Python API. The server does not declare `percent-deadband`: o6 builds
+open62541 without `UA_ENABLE_DA`, which answers a percent deadband with
+`BadMonitoredItemFilterUnsupported`. Refused (exit 2): `--lds`, `--mdns-name`,
+`--mdns-capability`, `--pubsub-config`, `--https-port`, `--wss-port`,
+`--auditing`; the client operations `codec`, `republish`,
+`transfer-subscriptions`, `history-read-events`, `history-update-events`,
+`alarms`, `push`, `gds-pull` and `query` (o6 3.1.1 has no client for push or
+GDS, no Republish / TransferSubscriptions call, and the rest is not wired).
+`--ecc-dir` is ignored with a warning: the adapter configures RSA policies only.
+Push management (Part 12 §7.10, §15) is open62541's ServerConfiguration
+(`Server.enablePushManagement`), with SecurityAdmin given to the fixture's
+`gds-admin` on SignAndEncrypt sessions. See
+[`adapters/o6-python/README.md`](../adapters/o6-python/README.md).
 
 ## Commands by adapter
 

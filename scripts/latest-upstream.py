@@ -22,6 +22,9 @@ Pin locations and lookups:
                                                              Gds.Server and Gds.Client
     node-opcua   adapters/node-opcua/package.json (exact)             npm dist-tag latest
     asyncua      adapters/asyncua/requirements.in (asyncua==X.Y.Z)    PyPI (latest non-pre-release)
+    o6-python    adapters/o6-python/Dockerfile ARG O6_VERSION         latest GitHub release of the AGPL
+                                                             source (o6-automation/o6-python-agpl),
+                                                             never PyPI (the commercial build)
 
 Nothing is modified. GITHUB_TOKEN, when set, authenticates the GitHub API calls.
 """
@@ -112,6 +115,12 @@ def asyncua():
     return pin, fetch("https://pypi.org/pypi/asyncua/json")["info"]["version"], "PyPI"
 
 
+def o6_python():
+    pin = pinned("adapters/o6-python/Dockerfile", r"^ARG O6_VERSION=(.+)$")
+    latest = github_latest("o6-automation/o6-python-agpl").removeprefix("v")
+    return pin, latest, "GitHub release of o6-automation/o6-python-agpl"
+
+
 RESOLVERS = {
     "open62541": open62541,
     "milo": milo,
@@ -120,6 +129,7 @@ RESOLVERS = {
     "dotnet-gds": dotnet_gds,
     "node-opcua": node_opcua,
     "asyncua": asyncua,
+    "o6-python": o6_python,
 }
 
 

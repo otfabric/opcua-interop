@@ -672,7 +672,7 @@ when not applicable). `error` is always either `null` or an error object.
 
 ### `adapter`
 
-One of: `"open62541"`, `"milo"`, `"async-opcua"`, `"dotnet"`, `"node-opcua"`, `"asyncua"`, and `"otfabric"` for the image of OT Fabric's own stack (`own/go-opcua/README.md`). Never abbreviated or versioned in this field.
+One of: `"open62541"`, `"milo"`, `"async-opcua"`, `"dotnet"`, `"node-opcua"`, `"asyncua"`, `"o6-python"` (adapter 0.24.0), and `"otfabric"` for the image of OT Fabric's own stack (`own/go-opcua/README.md`). Never abbreviated or versioned in this field.
 
 ### `serviceResult`
 
@@ -1743,7 +1743,7 @@ supplied. The server must exit with code 6.
 | `--lds-cleanup-timeout <s>` | Seconds after which a registration that was not renewed is dropped (> 10) | 3600 |
 | `--mdns-name <name>` | open62541: announce the server via mDNS under `<name>` (also the `MdnsServerName` sent in RegisterServer2). Milo: refused (exit 2) | off (`--lds`: `opcua-interop-lds`) |
 | `--mdns-capability <cap>` | mDNS / RegisterServer2 server capability (repeatable) | `NA` (`--lds`: `LDS`) |
-| `--register-with <lds-url>` | Register with an LDS: RegisterServer2, falling back to RegisterServer; repeated periodically; unregistered (`IsOnline=false`) on SIGTERM. open62541, Milo and asyncua (0.20.0): with `--certificate` / `--private-key` over Basic256Sha256 / SignAndEncrypt with the server's application certificate (the LDS certificate checked against the `--pki-dir` trust list), without them None/None; the LDS needs that endpoint. async-opcua, UA-.NETStandard, node-opcua: None/None | — |
+| `--register-with <lds-url>` | Register with an LDS: RegisterServer2, falling back to RegisterServer; repeated periodically; unregistered (`IsOnline=false`) on SIGTERM. open62541, Milo, asyncua (0.20.0) and o6-python (0.24.0): with `--certificate` / `--private-key` over Basic256Sha256 / SignAndEncrypt with the server's application certificate (the LDS certificate checked against the `--pki-dir` trust list), without them None/None; the LDS needs that endpoint. async-opcua, UA-.NETStandard, node-opcua: None/None | — |
 | `--register-interval-ms <n>` | Re-registration period | 30000 |
 | `--https-port <n>` | UA-.NETStandard: also listen for `opc.https://<advertised-host>:<n><endpoint-path>` (Part 6 §7.4, https-uabinary, Kestrel). Needs `--certificate` / `--private-key`: the application certificate serves TLS. Without mutual TLS the stack offers SecurityPolicy None only and requires a UserName token (Anonymous is filtered out of HTTPS endpoints) | 0 (off) |
 | `--wss-port <n>` | UA-.NETStandard: also listen for `opc.wss://<advertised-host>:<n><endpoint-path>` (Part 6 §7.5, wss-uasc-uabinary, sub-protocol `opcua+uacp`). Needs `--certificate` / `--private-key`; SecurityPolicy None only (TLS protects the channel), Anonymous and UserName | 0 (off) |
