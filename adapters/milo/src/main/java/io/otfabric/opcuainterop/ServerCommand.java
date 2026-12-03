@@ -309,7 +309,7 @@ public class ServerCommand {
                 fixture.server.productUri,
                 "OTFabric",
                 "opcua-interop-milo",
-                "0.24.0",
+                "0.24.1",
                 "1.1.8",
                 DateTime.now());
 

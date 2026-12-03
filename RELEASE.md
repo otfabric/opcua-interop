@@ -85,6 +85,28 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.24.1
+
+**Date:** 2026-12-03
+**Previous release:** v0.24.0
+
+### Fixed
+
+- Test PKI (`certs/generate.sh`): the untrusted certificates are well-formed application instance certificates (OPC 10000-6 §6.2.2 Table 50) that no trust list holds, so the rejection cases test trust and not a malformed certificate. Until now `untrusted/cert.crt` and `untrusted/ecc-nistp256/cert.crt` were self-signed CAs (critical `CA:TRUE`) without KeyUsage or Extended Key Usage. Now they are `CA:FALSE` with a critical KeyUsage (RSA: `digitalSignature, nonRepudiation, keyEncipherment, dataEncipherment, keyCertSign`; ECC: `digitalSignature, keyCertSign`; Table 50 asks for `keyCertSign` on a self-signed certificate, and it does not make one a CA), Extended Key Usage `serverAuth, clientAuth` and the SAN `URI:urn:otfabric:opcua-interop:client:untrusted, DNS:localhost, IP:127.0.0.1`. Subject, ApplicationUri and file paths are unchanged.
+- Test PKI: the Ed25519 and Ed448 application certificates (`ecc-curve25519/`, `ecc-curve448/`) no longer have `keyAgreement`, which RFC 8410 §5 does not allow for those keys; they keep `digitalSignature, nonRepudiation`. The other ECC certificates are unchanged.
+- `certs/generate.sh --add-untrusted` (new) regenerates only `untrusted/`. On a `certs/test-pki` generated before this release, `scripts/lib.sh` runs it and `--add-ecc` once; the CA and the RSA identities stay as they are.
+- Adapter unit-test certificates (public certificates only, no keys): `self-signed.crt` of asyncua and o6-python has `keyCertSign`; the async-opcua `leaf.crt` / `leaf.der` has the Table 50 KeyUsage and Extended Key Usage (with a new test CA, `ca.crt`, since the old CA's key was not kept); `other.crt` of async-opcua and node-opcua, a self-signed CA, has KeyUsage `keyCertSign, cRLSign` (Table 52, RFC 5280 §4.2.1.3). Each keeps its role in its tests.
+
+### Known deviations
+
+- Removed: `o6-python-addcertificate-keyusage` and `o6-python-removecertificate-not-added`. They were caused by the fixture, not by o6: the open62541 core of o6 refused the old untrusted certificate in push AddCertificate with BadCertificateUseNotAllowed because it had no KeyUsage, and RemoveCertificate then did not find it. The conforming certificate is added and removed on the o6 server (`push.add-certificate`, `push.remove-certificate`, own client against o6-python). docs/COMPATIBILITY.md and the o6-python README say so.
+
+The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged.
+
+Every adapter reports version 0.24.1 (`make check-release VERSION=v0.24.1`).
+
+---
+
 ## v0.24.0
 
 **Date:** 2026-12-03

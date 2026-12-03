@@ -55,9 +55,6 @@ except the one marked as depending on timing.
 | `asyncua-history-no-continuation` | asyncua 2.1.0 server | NumValuesPerNode cuts the result without a continuation point: the rest of the samples cannot be read. The history storage only returns a point for its own response limit. [Evidence](https://github.com/FreeOpcUa/opcua-asyncio/blob/a5a3ce0f6c012e8b09d3e9a948e25a64b2e29b37/asyncua/server/history.py#L174-L180) |
 | `open62541-event-fields` | open62541 1.5.10 client | The event-subscribe of the adapter prints strings and numbers only: EventId, EventType, Message and Time come out as null with every server (docs/CONTAINER_CONTRACT.md asks for them). An adapter defect. [Evidence](https://github.com/otfabric/opcua-interop/blob/a40bdc22fd45412ef9ddf1eeb435c5dbb4e80ce8/adapters/open62541/src/client.c#L3029-L3075) |
 
-| `o6-python-addcertificate-keyusage` | o6-python 3.1.1 server (open62541 core) | Push AddCertificate refuses the harness's untrusted test certificate (self-signed, CA:TRUE, no KeyUsage) with BadCertificateUseNotAllowed: the bundled open62541 checks the KeyUsage of an application certificate. A CA-issued certificate with that KeyUsage is added and removed. [Evidence](https://github.com/open62541/open62541/blob/c100bd57e35fb262d0cdbc661bf9a40cb2606c9b/drivers/gds_receiver/gds_receiver.c#L669-L680) | OPC 10000-6 (v1.05) 6.2.2; OPC 10000-12 7.8.2.6 |
-| `o6-python-removecertificate-not-added` | o6-python 3.1.1 server (open62541 core) | Follows from the line above: RemoveCertificate of the certificate that was not added answers BadInvalidArgument. [Evidence](https://github.com/open62541/open62541/blob/c100bd57e35fb262d0cdbc661bf9a40cb2606c9b/drivers/gds_receiver/gds_receiver.c#L942-L948) | OPC 10000-12 7.8.2.7 |
-
 Each adapter README lists the deviations of its stack found by its consumers.
 
 The Milo client spells status names with an underscore (`Bad_UserAccessDenied`), as

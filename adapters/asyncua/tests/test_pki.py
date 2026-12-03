@@ -7,7 +7,8 @@ leaf2.crt (issued by the CA, serial 0x1002), other.crt (a self-signed CA with
 the same subject as ca.crt but another key), ca-revokes-leaf.crl (CRL of the CA
 revoking 0x1001), intermediate.crt (a CA issued by ca.crt) and
 leaf-via-intermediate.crt (issued by it, SAN URI
-urn:otfabric:opcua-interop:test:leaf-via-intermediate), self-signed.crt (a self-signed end-entity certificate, SAN URI
+urn:otfabric:opcua-interop:test:leaf-via-intermediate), self-signed.crt (a self-signed end-entity certificate, CA:FALSE with
+keyCertSign as Part 6 Table 50 asks of a self-signed one, SAN URI
 urn:otfabric:opcua-interop:test:self-signed)."""
 
 import asyncio

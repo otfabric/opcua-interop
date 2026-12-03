@@ -480,7 +480,7 @@ certs/test-pki/
 ├── o6-python-client/      # o6-python client identity (v0.24.0)
 ├── consumer/              # Consumer client identity (used by go-opcua test client)
 ├── go-server/             # go-opcua server identity (DNS:host.docker.internal SAN)
-└── untrusted/             # Self-signed cert for trust-rejection tests
+└── untrusted/             # Self-signed cert for trust-rejection tests (in no trust list)
 ```
 
 Each identity directory contains:
@@ -494,6 +494,12 @@ Each identity directory contains:
   same subject / SAN URI, issued by the same test CA. `untrusted/ecc-nistp256/` is the
   self-signed ECC counterpart. `certs/generate.sh --add-ecc` adds them to an existing PKI
   without touching the CA or the RSA files.
+
+Every application certificate follows OPC 10000-6 §6.2.2 Table 50 (`CA:FALSE`, critical
+KeyUsage, Extended Key Usage `serverAuth, clientAuth`, the ApplicationUri in the SAN);
+the CA follows Table 52 and RFC 5280. The `untrusted/` certificates are well formed as
+well: self-signed, they add `keyCertSign` (not `CA:TRUE`), and no trust list holds them,
+so the rejection cases test trust only (`certs/README.md`).
 
 The `dotnet-server` / `dotnet-client` identities (v0.9.0, RSA only) are trusted by the
 other server identities (async-opcua's by exact certificate) and trust the other client
