@@ -194,5 +194,6 @@ Limits of the public API of go-opcua, or of this adapter:
   (`pubsub/subscriber.go:1169`), and open62541 generates its own: its publisher runs
   with a subscriber that configures none (`any_version` in `scripts/pubsub-smoke.sh`).
 
-All versions refer to go-opcua v1.50.0. The other deviations of the versions under test are in
+The deviations above were recorded with go-opcua v1.50.0; the adapter builds against
+go-opcua v1.53.0 since 2026-12-04 and they are rechecked with the next run of the own image. The other deviations of the versions under test are in
 [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).
