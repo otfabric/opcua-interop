@@ -1679,6 +1679,11 @@ OpenAPI profiles are never selected. The flag is about the Session:
   `opcua+uajson` and sends the Compact JSON encoding; over HTTPS its Content-Type is
   `application/opcua+uajson`. Both compare the host name of the server's TLS
   certificate with `--endpoint`: use a DNS name of the certificate.
+- Since UA-.NETStandard 2.0.3 its server gives every WebSocket its own SecureChannel, while its client
+  still opens a WebSocket per request: CreateSession and the first ActivateSession arrive on different
+  channels, and the server refuses the ActivateSession with `BadSecureChannelIdInvalid` (Part 4
+  §5.7.3.2), so the dotnet client and server cannot open a wss-json session with each other (known
+  deviation `dotnet-wss-json-socket-per-request`). https-json is not affected.
 - Over HTTPS UA-.NETStandard 2.0.2 can leave the JSON mapping after CreateSession: it takes over
   the description of the first endpoint in the server's ServerEndpoints with the same scheme, port,
   policy and mode, without comparing its TransportProfileUri

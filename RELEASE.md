@@ -106,7 +106,8 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ### Known deviations
 
-- Removed: `node-opcua-renewal-old-token` and `node-opcua-renewal-old-token-o6-python`. node-opcua 2.190.0 answers with the security token whose keys secure the response after a SecureChannel renewal, so the open62541 and o6-python clients keep their subscription.
+- `node-opcua-renewal-old-token`, `node-opcua-renewal-old-token-o6-python` (may pass) apply to node-opcua 2.192.0. Since 2.190.0 a secured channel answers with the newest token the client has used, but on a None channel a response still names the token of its request, so after a renewal the open62541 and o6-python clients can still drop a late Publish response and stall (Part 6 6.7.4). Evidence at the 2.192.0 tag.
+- New: `dotnet-wss-json-socket-per-request`. The UA-.NETStandard 2.0.3 client sends each wss-json request on a new WebSocket, and the 2.0.3 server now gives every WebSocket its own SecureChannel. CreateSession and the first ActivateSession arrive on different channels, and the server refuses the ActivateSession with `BadSecureChannelIdInvalid`, as Part 4 5.7.3.2 requires. The dotnet client and server can't open a wss-json session with each other (`transport.wss-json-read`, `-write`, `-subscribe`); https-json is not affected. docs/CONTAINER_CONTRACT.md §9 says so.
 - Removed: `asyncua-write-status`. asyncua 2.2.0 answers `BadNotWritable` to a Write the AccessLevel does not allow ([39e89a5252](https://github.com/FreeOpcUa/opcua-asyncio/commit/39e89a5252)).
 - `asyncua-percent-deadband`, `asyncua-no-history-update`, `asyncua-history-no-continuation` apply to asyncua 2.2.0, with evidence at its tag.
 - The asyncua README marks the go-opcua-found deviations whose code 2.2.0 changed (Read timestamps, IndexRange, refused writes, Browse paging, Sampling mode, ModifySubscription, Republish); the go-opcua suite rechecks them.
