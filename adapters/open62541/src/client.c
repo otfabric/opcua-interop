@@ -540,10 +540,8 @@ static const char *type_name(const UA_DataType *dt) {
  * Returns 0 on error or not found; fills *out_sc with the GetEndpoints result.
  */
 static int endpoint_check_security(const char *url, UA_StatusCode *out_sc) {
-    UA_Client *c = UA_Client_new();
+    UA_Client *c = cli_new_discovery_client(url);
     if (!c) { *out_sc = UA_STATUSCODE_BADOUTOFMEMORY; return 0; }
-    UA_ClientConfig_setDefault(UA_Client_getConfig(c));
-    client_silence_logger(UA_Client_getConfig(c));
 
     UA_EndpointDescription *eps = NULL;
     size_t epCount = 0;
@@ -554,11 +552,8 @@ static int endpoint_check_security(const char *url, UA_StatusCode *out_sc) {
      * BadSecureChannelClosed. Retry once (as the endpoints command does). */
     if (sc == UA_STATUSCODE_BADSECURECHANNELCLOSED ||
         sc == UA_STATUSCODE_BADSECURECHANNELIDINVALID) {
-        c = UA_Client_new();
+        c = cli_new_discovery_client(url);
         if (!c) { *out_sc = UA_STATUSCODE_BADOUTOFMEMORY; return 0; }
-        client_silence_logger(UA_Client_getConfig(c));
-        UA_ClientConfig_setDefault(UA_Client_getConfig(c));
-        client_silence_logger(UA_Client_getConfig(c));
         sc = UA_Client_getEndpoints(c, url, &epCount, &eps);
         UA_Client_delete(c);
     }
@@ -1049,6 +1044,29 @@ UA_Client *cli_new_plain_client(int request_ms) {
 }
 
 /*
+ * A session-less client for GetEndpoints and FindServers at url, on a
+ * SecureChannel without message security. A server answers these services
+ * there whatever Endpoints it offers (Part 4 5.5.1, 5.5.4). Without a
+ * configured Endpoint, the stack's connect first selects one of the server's
+ * Endpoints for the client's own SecurityPolicies (None only here) and, when
+ * the server offers no None Endpoint, stops with BadIdentityTokenRejected
+ * before the GetEndpoints result reaches the caller. The None Endpoint
+ * configured here skips that selection.
+ */
+UA_Client *cli_new_discovery_client(const char *url) {
+    UA_Client *client = cli_new_plain_client(0);
+    if (!client) return NULL;
+    UA_EndpointDescription *ep = &UA_Client_getConfig(client)->endpoint;
+    UA_EndpointDescription_clear(ep);
+    ep->endpointUrl = UA_STRING_ALLOC(url);
+    ep->securityMode = UA_MESSAGESECURITYMODE_NONE;
+    ep->securityPolicyUri = UA_STRING_ALLOC(security_policy_uri("None"));
+    ep->transportProfileUri =
+        UA_STRING_ALLOC("http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary");
+    return client;
+}
+
+/*
  * Run one session-less service on a reverse connection. The stack may close
  * the first channel after its own GetEndpoints handshake (see
  * reverse_connect); the call is then repeated on the server's next attempt.
@@ -1103,7 +1121,8 @@ static int cmd_endpoints(int argc, char **argv) {
         return 2;
     }
 
-    UA_Client *client = cli_new_plain_client(0);
+    UA_Client *client = g_sec.reverseListenPort > 0 ? cli_new_plain_client(0)
+                                                  : cli_new_discovery_client(endpoint);
     if (!client) {
         output_begin("open62541", "endpoints");
         output_success(0);
@@ -1143,7 +1162,7 @@ static int cmd_endpoints(int argc, char **argv) {
         (sc == UA_STATUSCODE_BADSECURECHANNELCLOSED ||
          sc == UA_STATUSCODE_BADSECURECHANNELIDINVALID)) {
         UA_Client_delete(client);
-        client = cli_new_plain_client(0);
+        client = cli_new_discovery_client(endpoint);
         if (!client) {
             output_begin("open62541", "endpoints");
             output_success(0);
@@ -1223,7 +1242,8 @@ static int cmd_find_servers(int argc, char **argv) {
         return 2;
     }
 
-    UA_Client *client = cli_new_plain_client(0);
+    UA_Client *client = g_sec.reverseListenPort > 0 ? cli_new_plain_client(0)
+                                                  : cli_new_discovery_client(endpoint);
     if (!client) {
         output_begin("open62541", "find-servers");
         output_success(0);
@@ -1263,7 +1283,7 @@ static int cmd_find_servers(int argc, char **argv) {
         (sc == UA_STATUSCODE_BADSECURECHANNELCLOSED ||
          sc == UA_STATUSCODE_BADSECURECHANNELIDINVALID)) {
         UA_Client_delete(client);
-        client = cli_new_plain_client(0);
+        client = cli_new_discovery_client(endpoint);
         if (!client) {
             output_begin("open62541", "find-servers");
             output_success(0);
