@@ -2,7 +2,7 @@
 # Build from the repository root:
 #   docker build -f adapters/asyncua/Dockerfile -t opcua-interop-asyncua:local .
 #
-# The stack is asyncua from PyPI, pinned exactly (asyncua==2.1.0) in
+# The stack is asyncua from PyPI, pinned exactly (asyncua==2.2.0) in
 # requirements.in and, with every transitive dependency, by hash in
 # requirements.txt. Every dependency is a pure-Python or manylinux / abi3
 # wheel (--only-binary=:all:), so the same Dockerfile builds natively for

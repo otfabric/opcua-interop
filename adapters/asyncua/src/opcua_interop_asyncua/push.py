@@ -1,7 +1,7 @@
 """`client push` (docs/CONTAINER_CONTRACT.md §1 "push flags", §4 `push`, §15) and
 `client gds-pull` (§16.2) on the asyncua client.
 
-opcua-asyncio 2.1.0 has neither a push certificate management client nor a
+opcua-asyncio 2.2.0 has neither a push certificate management client nor a
 GDS pull client, so both commands are built from its generic services: Call
 requests on the standard NodeIds of ServerConfiguration (Part 12 §7.10) and
 of the GDS Directory (Part 12 §6.6, namespace http://opcfoundation.org/UA/GDS/),

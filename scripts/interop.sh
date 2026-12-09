@@ -115,6 +115,11 @@ if [[ -z "${FOCUS}" ]]; then
     if named dotnet && named open62541; then run_chain dotnet open62541; fi
     if named asyncua && named open62541; then run_register_with asyncua open62541; fi
     if named o6-python && named open62541; then run_register_with o6-python open62541; fi
+    # asyncua's server reverse connect (asyncua 2.2.0) between independent stacks:
+    # the open62541 client listens, the asyncua server dials it.
+    if named open62541 && named asyncua && has_cap open62541 client reverse-listen && has_cap asyncua server reverse-connect; then
+        run_reverse open62541 asyncua
+    fi
 fi
 
 finish

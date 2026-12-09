@@ -5,7 +5,7 @@
 # No source archive hash is recorded: package registries and the open62541
 # tag are the pins; the open62541 build checks that the tag is tag_commit.
 
-interop_version: "0.24.1"
+interop_version: "0.25.0"
 contract_version: "1.2"        # docs/CONTAINER_CONTRACT.md, schemaVersion of every document
 fixture_schema: "1.0"          # fixtures/schema/opcua-fixture.schema.json
 
@@ -56,7 +56,7 @@ implementations:
     status: published
     upstream: "OPC Foundation UA-.NETStandard"
     repository: "https://github.com/OPCFoundation/UA-.NETStandard"
-    version: "2.0.2"
+    version: "2.0.3"
     license: "LicenseRef-OPC-Foundation-MIT-1.00"
     language: "C#"
     independent_engine: true
@@ -68,7 +68,7 @@ implementations:
     status: published
     upstream: "OPC Foundation UA-.NETStandard GDS"
     repository: "https://github.com/OPCFoundation/UA-.NETStandard"
-    version: "2.0.2"
+    version: "2.0.3"
     license: "LicenseRef-OPC-Foundation-MIT-1.00"
     language: "C#"
     independent_engine: true
@@ -80,7 +80,7 @@ implementations:
     status: published
     upstream: "node-opcua"
     repository: "https://github.com/node-opcua/node-opcua"
-    version: "2.189.0"
+    version: "2.192.0"
     license: "MIT"
     language: "TypeScript"
     independent_engine: true
@@ -92,7 +92,7 @@ implementations:
     status: published
     upstream: "opcua-asyncio (PyPI asyncua)"
     repository: "https://github.com/FreeOpcUa/opcua-asyncio"
-    version: "2.1.0"
+    version: "2.2.0"
     license: "LGPL-3.0-or-later"
     language: "Python"
     independent_engine: true

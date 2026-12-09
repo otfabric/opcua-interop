@@ -52,15 +52,17 @@ def capabilities() -> dict:
             "push-transaction-diagnostics",
             "structured-values",
         ],
-        # register-with: Server.register_to_discovery (RegisterServer). Not listed:
-        # deadband / percent-deadband (asyncua compares the absolute deadband with the
-        # previous *sample* instead of the last reported value and ignores percent
-        # deadbands), node-management (AddNodes/DeleteNodes need asyncua's Admin role,
-        # which also bypasses AccessLevel checks), lds / mdns, reverse-connect, ECC, pubsub.
+        # register-with: Server.register_to_discovery (RegisterServer).
+        # deadband: the absolute deadband, compared with the last reported value
+        # since asyncua 2.2.0 (2.1.0 compared it with the previous sample).
+        # reverse-connect: --reverse-connect, asyncua's ReverseConnectManager (2.2.0).
+        # Not listed: percent-deadband (asyncua accepts and ignores percent
+        # deadbands), node-management (AddNodes/DeleteNodes need asyncua's Admin
+        # role, which also bypasses AccessLevel checks), lds / mdns, ECC, pubsub.
         # history-events: History.Events with its five seed events (fixture.History:
         # asyncua's HistoryDict with the WhereClause and NumValuesPerNode paging
         # added). Not history-events-update: asyncua has no HistoryUpdate.
-        "serverFeatures": ["register-with", "history-events"],
+        "serverFeatures": ["register-with", "history-events", "deadband", "reverse-connect"],
         "pubsub": {
             "supported": False,
             "reason": "asyncua's PubSub (UADP over UDP, experimental) is not wired to the adapter: "

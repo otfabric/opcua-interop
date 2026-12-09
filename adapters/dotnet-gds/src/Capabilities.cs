@@ -7,10 +7,10 @@ namespace OpcUaInterop
     /// <summary>print-capabilities (docs/CAPABILITIES.md, §16; schemas/capabilities.schema.json).</summary>
     internal static class Capabilities
     {
-        public const string AdapterVersion = "0.24.1";
+        public const string AdapterVersion = "0.25.0";
 
         /// <summary>The UA-.NETStandard release the csproj pins.</summary>
-        public const string PinnedStackVersion = "2.0.2";
+        public const string PinnedStackVersion = "2.0.3";
 
         /// <summary>The UA-.NETStandard package version the adapter runs on.</summary>
         public static string StackVersion
