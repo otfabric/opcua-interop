@@ -1,7 +1,7 @@
 # asyncua adapter (opcua-asyncio, Python)
 
 [opcua-asyncio](https://github.com/FreeOpcUa/opcua-asyncio) (PyPI `asyncua`)
-**2.1.0** on CPython **3.14.9** (`python:3.14.9-slim-trixie`, pinned by
+**2.2.0** on CPython **3.15.0** (`python:3.15.0-slim-trixie`, pinned by
 digest), adapter version **0.9.0**, image `ghcr.io/otfabric/opcua-interop-asyncua`.
 It implements the CLI contract of `docs/CONTAINER_CONTRACT.md` (`server`,
 `client <subcmd>`, `print-capabilities`, `validate-fixture`, `test`); result
@@ -10,7 +10,7 @@ envelopes carry `"adapter": "asyncua"`.
 ```
 asyncua/
 ├── Dockerfile            # venv with the locked wheels → slim runtime, non-root (uid 10001); runs the unit tests
-├── requirements.in       # direct dependency: asyncua==2.1.0
+├── requirements.in       # direct dependency: asyncua==2.2.0
 ├── requirements.txt      # lock with hashes (uv pip compile --universal --generate-hashes)
 ├── src/opcua_interop_asyncua/
 │   ├── __main__.py       # subcommand dispatch
@@ -54,12 +54,12 @@ docker run --rm ghcr.io/otfabric/opcua-interop-asyncua:dev \
 |---|---|
 | `clientOperations` | `endpoints`, `find-servers`, `read`, `write`, `browse`, `translate`, `call`, `subscribe`, `subscription-lifecycle`, `event-subscribe`, `alarms`, `history-read`, `history-read-events`, `history-update-events` (0.17.0), `republish`, `transfer-subscriptions`, `register-nodes`, `node-management`, `find-servers-on-network`, `register-server`, `push` and `gds-pull` (since 0.15.0; everything except `codec` and `query`) |
 | `clientFeatures` | `channel-lifetime`, `deadband` (the client sends DataChangeFilters), `application-uri`, `register-server2`; since 0.15.0 `push-groups`, `push-certificates`, `push-transaction-diagnostics`; since 0.21.0 `structured-values` (contract §7.1: the dataclass fields; `read` loads a server's own types with `load_data_type_definitions` when a value needs them) |
-| `serverFeatures` | `register-with` (RegisterServer / RegisterServer2 with an LDS); `history-events` (0.17.0, `History.Events`, see below; not `history-events-update`: asyncua has no HistoryUpdate); no `alarms`: asyncua 2.1.0 answers ConditionRefresh (`asyncua/server/subscription_service.py` replays the condition events it was given) but implements no condition state machine (no Acknowledge / Confirm / AddComment / Enable / Disable handlers), so the server has no `Alarms.*` fixture |
+| `serverFeatures` | `register-with` (RegisterServer / RegisterServer2 with an LDS); since 0.25.0 `deadband` (absolute, see deviation 6) and `reverse-connect` (see below); `history-events` (0.17.0, `History.Events`, see below; not `history-events-update`: asyncua has no HistoryUpdate); no `alarms`: asyncua 2.2.0 answers ConditionRefresh (`asyncua/server/subscription_service.py` replays the condition events it was given) but implements no condition state machine (no Acknowledge / Confirm / AddComment / Enable / Disable handlers), so the server has no `Alarms.*` fixture |
 | `securityProfiles` | None; Basic128Rsa15, Basic256, Basic256Sha256, Aes128_Sha256_RsaOaep, Aes256_Sha256_RsaPss, Sign and SignAndEncrypt |
 | `userTokenTypes` | Anonymous, UserName |
 | `pubsub` | `supported: false` |
 
-**`client push` and `client gds-pull` (0.15.0).** opcua-asyncio 2.1.0 has no
+**`client push` and `client gds-pull` (0.15.0).** opcua-asyncio 2.2.0 has no
 push certificate management client and no GDS client, so both commands are
 built on its generic services (`src/opcua_interop_asyncua/push.py`):
 
@@ -121,7 +121,7 @@ sends no NumValuesPerNode and follows continuation points by itself.
 through the session's generic `history_update`. Both verified against the
 go-opcua event history (insert / replace / update / delete).
 
-The server's event history, asyncua 2.1.0:
+The server's event history, asyncua 2.2.0 (unchanged since 2.1.0):
 
 | # | Behaviour | Where | In the fixture |
 |---|---|---|---|
@@ -134,18 +134,29 @@ The server's event history, asyncua 2.1.0:
 | 7 | No HistoryUpdate: the request is refused by asyncua's permission ruleset for the User role every session gets (`BadUserAccessDenied`); there is no handler behind it either (`BadServiceUnsupported` for Admin) | `SimpleRoleRuleset`, `UAProcessor` | pinned by smoke `check_asyncua_history_update_deviation` |
 | 8 | Events triggered through an event generator get random EventIds | `EventGenerator` | not used: the seed is written to the storage |
 
+## Server reverse connect (0.25.0)
+
+`server --reverse-connect opc.tcp://<client-host>:<port>` (repeatable) uses
+asyncua 2.2.0's `ReverseConnectManager` (Part 6 §7.1.3): the server dials each
+client, sends ReverseHello with its ApplicationUri and the advertised endpoint
+URL, and dials again after every disconnect. `--reverse-connect-interval-ms`
+(default 1000) is both asyncua's `connect_interval` and its `reject_timeout`,
+the wait after a refused connection (60 s in asyncua), because a refusal here
+only means the client is not listening yet. A URL that is not
+`opc.tcp://<host>[:<port>]` or an interval of 0 or less is exit 2.
+
 ## Not provided (declared, refused with exit 2)
 
 | What | Why |
 |---|---|
 | ECC security policies (`ECC_*`), `--ecc-dir` | `asyncua.crypto.security_policies` implements only the RSA policies. `--ecc-dir` is ignored with a warning (as Milo does), the fixture's ECC profiles are skipped, and an `ECC_*` client policy is an input error |
-| Reverse connect (`--reverse-connect`, `--reverse-listen`) | asyncua has no ReverseHello in its transports |
+| Client reverse connect (`--reverse-listen`) | asyncua 2.2.0 has a reverse connect client (`RCClient`), but it cannot read the endpoints on the reverse connection before it opens a secured channel: it needs the server certificate up front. Not wired yet |
 | `query` | asyncua's client has no QueryFirst / QueryNext service calls |
 | `codec` | asyncua has only the Binary encoding: there is no Part 6 JSON, and its NodeSet2 XML import / export is not the Part 6 XML DataEncoding |
 | `--lds`, `--mdns-name`, `--mdns-capability`; FindServersOnNetwork on the server | asyncua has no mDNS and does not dispatch FindServersOnNetwork. The server does accept RegisterServer / RegisterServer2 (see deviation 13) |
 | `--pubsub-config`, `codec pubsub-*` | `asyncua.pubsub` (UADP over UDP) is experimental and has no JSON encoding, MQTT, security / SKS or JSON configuration loader, so it is not wired to the adapter |
 | Server node management (AddNodes / DeleteNodes / AddReferences / DeleteReferences) | asyncua serves these only to its `Admin` role, which also skips the AccessLevel check on Write. The adapter gives every session the `User` role (AccessLevel enforced), so they are refused with `BadUserAccessDenied`. The client operation `node-management` is provided |
-| `deadband` / `percent-deadband` server features | see deviations 6 and 7 |
+| `percent-deadband` server feature | see deviation 7 |
 
 ## PKI and trust
 
@@ -176,14 +187,13 @@ list would stop. `pki.py` loads the files itself and hands them to asyncua's
   certificate (since 0.16.0; 0.15.0 failed with `ExtraData`,
   CONTAINER_CONTRACT.md §16.3).
 - **Browse view:** `client browse` sends the null ViewDescription (Part 4
-  §7.45: ViewId null, Timestamp null, ViewVersion 0), with Timestamp set to
-  `ua.get_win_epoch()` as asyncua's own `Node.get_references` does
-  (`common/node.py:475`). asyncua 2.1.0's `ua.ViewDescription()` fills
-  Timestamp with the current time (`ua/uaprotocol_auto.py`, also used as is by
-  `Client.browse_nodes`, `client/client.py:1503`); a Timestamp without a
-  ViewId names no view version, and UA-.NETStandard and async-opcua servers
-  answer `BadViewTimestampInvalid`. Adapter 0.15.0 and earlier sent it so
-  (open62541, Milo and asyncua servers ignore the Timestamp).
+  §7.45: ViewId null, Timestamp null, ViewVersion 0), asyncua's own
+  `ua.ViewDescription()` since 2.2.0. asyncua 2.1.0 filled its Timestamp with
+  the current time; a Timestamp without a ViewId names no view version, and
+  UA-.NETStandard and async-opcua servers answer `BadViewTimestampInvalid`.
+  Adapters 0.16.0 to 0.24.1 therefore set it to `ua.get_win_epoch()`, and
+  0.15.0 and earlier sent the current time (open62541, Milo and asyncua
+  servers ignore the Timestamp).
 
 ## Stack deviations found by the go-opcua interop suite
 
@@ -192,15 +202,15 @@ that skips with the reason (`asyncuaDeviation`), backed by an `unsupported` row
 in `interop/testdata/ledger-asyncua.json`, or a smoke check that pins it. None
 is hidden.
 
-| # | Deviation (asyncua 2.1.0) | Where | Pinned by |
+| # | Deviation (found in asyncua 2.1.0) | Where | Pinned by |
 |---|---|---|---|
 | 1 | TimestampsToReturn is ignored: Read and monitored items always return both timestamps | `asyncua/server` never reads it | `TestAsyncuaServer_TimestampsToReturn`, `TestAsyncuaServer_SubscribeTimestampsToReturn` |
 | 2 | ReadValueId.IndexRange is ignored: on a scalar the answer is `Good` (want `BadIndexRangeInvalid` / `BadIndexRangeNoData`), and a subset returns the whole array | `AttributeService.read` | `TestAsyncuaServer_IndexRange`, `TestAsyncuaServer_IndexRangeSubset` |
 | 3 | A Write that carries a SourceTimestamp is accepted (`Good`) instead of `BadWriteNotSupported`, as Milo, async-opcua and node-opcua do | server write | `TestAsyncuaServer_WriteEncodingMask` |
 | 4 | Write to an unknown node answers `BadUserAccessDenied`, and Browse of an unknown node `BadNodeIdInvalid` (want `BadNodeIdUnknown`) | `AttributeService.write` checks the AccessLevel of the missing node first | `TestAsyncuaServer_InvalidNodeId`, `TestAsyncuaServer_BatchWrite` |
 | 5 | Browse ignores RequestedMaxReferencesPerNode: there is never a ContinuationPoint, so BrowseNext and its release cannot be exercised | `ViewService.browse` | `TestAsyncuaServer_BrowseNext`, `TestAsyncuaServer_BrowseNextRelease` |
-| 6 | The absolute deadband is compared with the previous *sample*, not the last reported value, so a slow ramp is reported only at its reset | `MonitoredItemService._is_deadband_exceeded` | `TestAsyncuaServer_DataChangeFilter` (deadband case) |
-| 7 | A PercentDeadband is accepted on any node (also without EURange) and not applied | `MonitoredItemService` | smoke `check_asyncua_deadband_deviation` |
+| 6 | The absolute deadband is compared with the previous *sample*, not the last reported value, so a slow ramp is reported only at its reset. **Fixed in 2.2.0** ([b78b303fa6](https://github.com/FreeOpcUa/opcua-asyncio/commit/b78b303fa6)): the server declares `deadband` and runs `deadband.absolute` | `MonitoredItemService._is_deadband_exceeded` | `TestAsyncuaServer_DataChangeFilter` (deadband case) |
+| 7 | A PercentDeadband is accepted on any node (also without EURange) and not applied | `MonitoredItemService` | `tests/known-bugs.tsv` `asyncua-percent-deadband` (`deadband.percent-no-eurange`) |
 | 8 | No sampling: the RevisedSamplingInterval is the publishing interval and every write of the value is reported | `MonitoredItemService` | `TestAsyncuaServer_DataChangeFilter` (sampling-interval case) |
 | 9 | MonitoringMode Sampling still reports notifications, so SetTriggering cannot be asserted either | `MonitoredItemService.datachange_callback` checks only for Disabled | `TestAsyncuaServer_SetMonitoringMode`, `TestAsyncuaServer_SetTriggering` |
 | 10 | ModifySubscription ignores the requested values and returns the create-time ones; ModifyMonitoredItems does not apply a new ClientHandle | `SubscriptionService.modify_subscription`, `MonitoredItemService._modify_monitored_item` | `TestAsyncuaServer_ModifySubscription`, `TestAsyncuaServer_ModifyMonitoredItems` |
@@ -209,6 +219,14 @@ is hidden.
 | 13 | RegisterServer with IsOnline=false is stored like a registration, so the unregistered server stays in FindServers | `InternalServer.register_server` | `TestAsyncuaServer_DiscoveryServer` |
 | 14 | Republish of a sequence number the server does not hold answers `Good` with an empty NotificationMessage (want `BadMessageNotAvailable`) | `InternalSubscription.republish` | `TestAsyncuaServer_ClientRepublish` |
 | 15 | TransferSubscriptions checks no identity: a subscription of a user moves to an anonymous session (Part 4 §5.14.7 requires `BadUserAccessDenied`) | `SubscriptionService.transfer_subscriptions` | `TestAsyncuaServer_TransferSubscriptionsIdentity` |
+
+asyncua 2.2.0 changed the code behind further rows; the go-opcua suite checks
+them against adapter 0.25.0, and a row leaves this table when its test passes:
+1 (Read only: [8039dc9584](https://github.com/FreeOpcUa/opcua-asyncio/commit/8039dc9584); monitored items unchanged), 2 ([bc0e7f08ec](https://github.com/FreeOpcUa/opcua-asyncio/commit/bc0e7f08ec)),
+4 (Write: [39e89a5252](https://github.com/FreeOpcUa/opcua-asyncio/commit/39e89a5252), which also answers `BadNotWritable` to a Write the AccessLevel does not allow, so `access.write-read-only` passes and the `asyncua-write-status` waiver is gone), 5 ([471b24faa6](https://github.com/FreeOpcUa/opcua-asyncio/commit/471b24faa6)), 9 (Sampling no longer
+reports; SetTriggering is still `BadServiceUnsupported`), 10
+(ModifySubscription: [b3f4e28951](https://github.com/FreeOpcUa/opcua-asyncio/commit/b3f4e28951); ModifyMonitoredItems still keeps the
+ClientHandle) and 14 ([92446ac5a3](https://github.com/FreeOpcUa/opcua-asyncio/commit/92446ac5a3), [26a0722af4](https://github.com/FreeOpcUa/opcua-asyncio/commit/26a0722af4)).
 | 16 | No server diagnostics: `ServerDiagnostics.EnabledFlag` has a null value, and ReturnDiagnostics yields no DiagnosticInfos | server | `TestAsyncuaServer_Diagnostics` |
 | 17 | CreateSession revises MaxRequestMessageSize to 65536, so a request fits into one chunk and multi-chunk messages cannot be provoked | server | `TestAsyncuaServer_ChunkedSecureMessages` |
 | 18 | `subscription-lifecycle --scenario revise`: a PublishingInterval of 1 ms and a LifetimeCount of 5 (< 3 × MaxKeepAliveCount) are accepted unrevised | `SubscriptionService.create_subscription` | not asserted (`subscription.lifecycle.revise` against the asyncua server is not-applicable in the ledger) |

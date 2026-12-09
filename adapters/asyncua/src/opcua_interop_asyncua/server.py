@@ -9,10 +9,15 @@ import os
 import signal
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlparse
 
 from asyncua import Client, Server, ua
 from asyncua.crypto import security_policies, uacrypto
 from asyncua.crypto.permission_rules import User, UserRole
+from asyncua.server.reverse_connect import (
+    ReverseConnectClientEntry,
+    ReverseConnectConfig,
+)
 
 from . import fixture as fx
 from . import pki
@@ -20,8 +25,6 @@ from .common import ADAPTER, ADAPTER_VERSION, Args, file_format, log, stack_vers
 
 # Flags of §11 that asyncua cannot provide: refused (exit 2), never ignored.
 _REFUSED = {
-    "--reverse-connect": "reverse connect (ReverseHello) is not implemented by asyncua",
-    "--reverse-connect-interval-ms": "reverse connect (ReverseHello) is not implemented by asyncua",
     "--lds": "asyncua has no mDNS / FindServersOnNetwork (LDS-ME); see README",
     "--lds-cleanup-timeout": "asyncua has no Local Discovery Server mode; see README",
     "--mdns-name": "asyncua has no mDNS support",
@@ -62,6 +65,30 @@ class FixtureUserManager:
         return None
 
 
+def reverse_connect_config(args: Args) -> ReverseConnectConfig | None:
+    """--reverse-connect (repeatable) and --reverse-connect-interval-ms (§11):
+    the server dials each opc.tcp:// URL and sends ReverseHello (Part 6 §7.1.3),
+    again after every disconnect and, every interval, until the client is there.
+    asyncua waits reject_timeout after a refused connection, 60 s by default; the
+    interval is used for that too, since a refusal here means the client does not
+    listen yet. None without --reverse-connect."""
+    urls = args.all("--reverse-connect")
+    if not urls:
+        return None
+    for url in urls:
+        u = urlparse(url)
+        if u.scheme != "opc.tcp" or not u.hostname:
+            raise ValueError(f"--reverse-connect {url!r}: want opc.tcp://<client-host>:<port>")
+    interval = args.int("--reverse-connect-interval-ms", 1000)
+    if interval <= 0:
+        raise ValueError(f"--reverse-connect-interval-ms {interval}: want a positive number")
+    return ReverseConnectConfig(
+        clients=[ReverseConnectClientEntry(endpoint_url=url) for url in urls],
+        connect_interval=interval,
+        reject_timeout=interval,
+    )
+
+
 def _write_ready(path: str, fixture_id: str, endpoint: str) -> None:
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -79,6 +106,11 @@ async def run(argv: list[str]) -> int:
     args = Args(argv)
     if args.has("--ecc-dir"):
         log("warn: --ecc-dir ignored: asyncua has no ECC security policies")
+    try:
+        reverse = reverse_connect_config(args)
+    except ValueError as e:
+        log(f"error: {e}")
+        return 2
 
     fixture_path = args.get("--fixture") or os.environ.get("OPCUA_FIXTURE")
     if not fixture_path:
@@ -167,8 +199,12 @@ async def run(argv: list[str]) -> int:
     space = fx.AddressSpaceBuilder(server, fixture, history)
     await space.build()
 
+    # The ReverseHello names the advertised endpoint and the ApplicationUri.
+    server.reverse_connect = reverse
     await server.start()
     log(f"server started on {bind_address}:{bind_port}, advertised {advertised}")
+    if reverse is not None:
+        log(f"reverse connect to {', '.join(c.endpoint_url for c in reverse.clients)} every {reverse.connect_interval} ms")
     await space.start_behaviors()
 
     try:

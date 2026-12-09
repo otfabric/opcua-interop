@@ -28,7 +28,7 @@ namespace OpcUaInterop
 
         public InteropNodeManager Interop { get; private set; }
 
-        // UA-.NETStandard 2.0.2 hosts application node managers only through the
+        // UA-.NETStandard 2.0.3 hosts application node managers only through the
         // MasterNodeManager's InitialFactories; a preconstructed manager stops the
         // server from starting.
         protected override IMasterNodeManager CreateMasterNodeManager(IServerInternal server, ApplicationConfiguration configuration)

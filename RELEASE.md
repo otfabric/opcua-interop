@@ -85,6 +85,38 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.25.0
+
+**Date:** 2026-12-09
+**Previous release:** v0.24.1
+
+### Changed
+
+- Reference stacks moved to the latest upstream releases ([#91](https://github.com/otfabric/opcua-interop/issues/91)):
+  - **UA-.NETStandard 2.0.3** (`dotnet`, `dotnet-gds`; was 2.0.2). It contains [UA-.NETStandard#5220](https://github.com/OPCFoundation/UA-.NETStandard/pull/5220): over HTTPS the client keeps the JSON mapping after CreateSession (docs/CONTAINER_CONTRACT.md §9). The GDS adapter's `PinnedStackVersion` follows.
+  - **node-opcua 2.192.0** (was 2.189.0), with `node-opcua-types` and `node-opcua-factory` 2.190.0, `node-opcua-extension-object` 2.190.0 and `node-opcua-server-configuration` 2.192.0, the versions node-opcua 2.192.0 depends on or the newest release of the sub-package up to it (lerna publishes unchanged sub-packages without a new version).
+  - **opcua-asyncio 2.2.0** (`asyncua`; was 2.1.0), on CPython 3.15.
+- `asyncua` client: `browse` sends asyncua's own `ua.ViewDescription()`, which is the null view (Part 4 §7.45) since 2.2.0 ([FreeOpcUa/opcua-asyncio#2119](https://github.com/FreeOpcUa/opcua-asyncio/pull/2119)); the adapter's workaround that set the Timestamp to the null DateTime is gone, and a unit test checks the stack default encodes as the null view.
+- `scripts/candidate.sh` (node-opcua): a pinned sub-package that node-opcua does not depend on (`node-opcua-server-configuration`) takes its newest release up to the candidate version, instead of failing.
+
+### Added
+
+- `asyncua` server: **reverse connect** (`--reverse-connect`, repeatable, and `--reverse-connect-interval-ms`; `serverFeatures` `reverse-connect`), with asyncua 2.2.0's `ReverseConnectManager` (Part 6 §7.1.3). The interval is also asyncua's wait after a refused connection. A URL that is not `opc.tcp://<host>[:<port>]` or an interval of 0 or less is exit 2. `scripts/interop.sh` runs the reverse cases with the open62541 client listening and the asyncua server dialling, and with an own client against the asyncua server.
+- `asyncua` server: `serverFeatures` `deadband`. asyncua 2.2.0 compares the absolute deadband with the last reported value (Part 4 §7.22.2; [b78b303fa6](https://github.com/FreeOpcUa/opcua-asyncio/commit/b78b303fa6)), so `deadband.absolute` runs against it. `percent-deadband` stays undeclared.
+
+### Known deviations
+
+- `node-opcua-renewal-old-token`, `node-opcua-renewal-old-token-o6-python` (may pass) apply to node-opcua 2.192.0. Since 2.190.0 a secured channel answers with the newest token the client has used, but on a None channel a response still names the token of its request, so after a renewal the open62541 and o6-python clients can still drop a late Publish response and stall (Part 6 6.7.4). Evidence at the 2.192.0 tag.
+- New: `dotnet-wss-json-socket-per-request`. The UA-.NETStandard 2.0.3 client sends each wss-json request on a new WebSocket, and the 2.0.3 server now gives every WebSocket its own SecureChannel. CreateSession and the first ActivateSession arrive on different channels, and the server refuses the ActivateSession with `BadSecureChannelIdInvalid`, as Part 4 5.7.3.2 requires. The dotnet client and server can't open a wss-json session with each other (`transport.wss-json-read`, `-write`, `-subscribe`); https-json is not affected. docs/CONTAINER_CONTRACT.md §9 says so.
+- Removed: `asyncua-write-status`. asyncua 2.2.0 answers `BadNotWritable` to a Write the AccessLevel does not allow ([39e89a5252](https://github.com/FreeOpcUa/opcua-asyncio/commit/39e89a5252)).
+- `asyncua-percent-deadband`, `asyncua-no-history-update`, `asyncua-history-no-continuation` apply to asyncua 2.2.0, with evidence at its tag.
+- The asyncua README marks the go-opcua-found deviations whose code 2.2.0 changed (Read timestamps, IndexRange, refused writes, Browse paging, Sampling mode, ModifySubscription, Republish); the go-opcua suite rechecks them.
+
+The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged; the contract documents the asyncua `--reverse-connect`.
+
+Every adapter reports version 0.25.0 (`make check-release VERSION=v0.25.0`).
+
+---
 ## v0.24.1
 
 **Date:** 2026-12-03

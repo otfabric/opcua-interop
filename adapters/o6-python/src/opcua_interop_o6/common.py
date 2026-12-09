@@ -25,7 +25,7 @@ import o6
 from o6.ns import ns0
 
 ADAPTER = "o6-python"
-ADAPTER_VERSION = "0.24.1"
+ADAPTER_VERSION = "0.25.0"
 SCHEMA_VERSION = "1.2"
 
 _EPOCH_1601 = datetime(1601, 1, 1, tzinfo=timezone.utc)

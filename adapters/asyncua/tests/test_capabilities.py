@@ -9,6 +9,7 @@ import logging
 import unittest
 
 from opcua_interop_asyncua import capabilities, client, server
+from opcua_interop_asyncua.common import Args
 
 logging.disable(logging.WARNING)
 
@@ -32,7 +33,7 @@ class CapabilitiesTest(unittest.TestCase):
     def test_document(self):
         c = self.caps
         self.assertEqual(c["schemaVersion"], "1.2")
-        self.assertEqual(c["adapter"], {"name": "asyncua", "version": "0.24.1"})
+        self.assertEqual(c["adapter"], {"name": "asyncua", "version": "0.25.0"})
         self.assertEqual(c["stack"]["name"], "opcua-asyncio")
         self.assertRegex(c["stack"]["version"], r"^\d+\.\d+\.\d+$")
         self.assertEqual(c["roles"], ["client", "server"])
@@ -45,10 +46,11 @@ class CapabilitiesTest(unittest.TestCase):
     def test_no_unimplemented_features(self):
         for f in ("reverse-listen", "ecc-security", "ecc-user-token", "codec-json", "codec-xml", "codec-pubsub"):
             self.assertNotIn(f, self.caps["clientFeatures"])
-        # asyncua's deadband handling does not conform (README): not declared for the server.
-        for f in ("deadband", "percent-deadband", "reverse-connect", "lds", "mdns", "node-management", "pubsub",
-                  "ecc-security"):
+        # asyncua accepts and ignores percent deadbands (README): not declared for the server.
+        for f in ("percent-deadband", "lds", "mdns", "node-management", "pubsub", "ecc-security"):
             self.assertNotIn(f, self.caps["serverFeatures"])
+        for f in ("deadband", "reverse-connect"):
+            self.assertIn(f, self.caps["serverFeatures"])
         self.assertFalse(self.caps["pubsub"]["supported"])
 
     def test_security_profiles_are_offered_by_the_server(self):
@@ -101,13 +103,37 @@ class ClientRefusalTest(unittest.TestCase):
 
 class ServerRefusalTest(unittest.TestCase):
     def test_unsupported_flags(self):
-        for flag in ("--reverse-connect", "--lds", "--mdns-name", "--mdns-capability", "--pubsub-config"):
+        for flag in ("--lds", "--mdns-name", "--mdns-capability", "--pubsub-config"):
             with self.subTest(flag=flag):
                 self.assertEqual(run_server("--fixture", "/nonexistent.json", flag, "x"), 2)
+
+    def test_invalid_reverse_connect(self):
+        for argv in (("--reverse-connect", "http://client:4855"), ("--reverse-connect", "opc.tcp://"),
+                     ("--reverse-connect", "opc.tcp://client:4855", "--reverse-connect-interval-ms", "0")):
+            with self.subTest(argv=argv):
+                self.assertEqual(run_server("--fixture", "/nonexistent.json", *argv), 2)
 
     def test_missing_or_invalid_fixture(self):
         self.assertEqual(run_server(), 1)
         self.assertEqual(run_server("--fixture", "/nonexistent.json"), 5)
+
+
+class ReverseConnectConfigTest(unittest.TestCase):
+    def test_none_without_the_flag(self):
+        self.assertIsNone(server.reverse_connect_config(Args([])))
+
+    def test_every_url_with_the_interval(self):
+        cfg = server.reverse_connect_config(Args(["--reverse-connect", "opc.tcp://a:4855", "--reverse-connect",
+                                                  "opc.tcp://b:4856", "--reverse-connect-interval-ms", "500"]))
+        self.assertEqual([c.endpoint_url for c in cfg.clients], ["opc.tcp://a:4855", "opc.tcp://b:4856"])
+        self.assertTrue(all(c.enabled for c in cfg.clients))
+        self.assertEqual(cfg.connect_interval, 500)
+        # A refused connection (the client does not listen yet) is retried as soon.
+        self.assertEqual(cfg.reject_timeout, 500)
+
+    def test_default_interval(self):
+        cfg = server.reverse_connect_config(Args(["--reverse-connect", "opc.tcp://a:4855"]))
+        self.assertEqual((cfg.connect_interval, cfg.reject_timeout), (1000, 1000))
 
 
 if __name__ == "__main__":

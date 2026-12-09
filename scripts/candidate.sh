@@ -109,14 +109,22 @@ case "${ADAPTER}" in
     node-opcua)
         # The pin is exact and the build is `npm ci`: every node-opcua-* package
         # moves with node-opcua, to the version node-opcua depends on
-        # (node-opcua-types) or else to the same release
-        # (node-opcua-server-configuration). A package left behind puts a
-        # second node-opcua-server in the tree and the build fails.
+        # (node-opcua-types) or else to its newest release up to node-opcua's
+        # (node-opcua-server-configuration, node-opcua-extension-object). A
+        # package is only published again when it changed, so it can stay
+        # behind node-opcua's version (2.191.0 has no node-opcua-extension-object
+        # 2.191.0), and then that is the one its dependents require. A package
+        # left behind puts a second node-opcua-server in the tree and the build
+        # fails.
         edit adapters/node-opcua/package.json adapters/node-opcua/package-lock.json
         packages=("node-opcua@${UPSTREAM}")
         for pkg in $(jq -r '.dependencies | keys[] | select(startswith("node-opcua-"))' adapters/node-opcua/package.json); do
             version=$(npm view "node-opcua@${UPSTREAM}" "dependencies.${pkg}")
-            packages+=("${pkg}@${version:-${UPSTREAM}}")
+            if [ -z "${version}" ]; then
+                version=$(npm view "${pkg}@<=${UPSTREAM}" version --json | jq -r 'if type == "array" then .[] else . end' | sort -V | tail -1)
+            fi
+            [ -n "${version}" ] || { log "no release of ${pkg} up to ${UPSTREAM}"; exit 1; }
+            packages+=("${pkg}@${version}")
         done
         log "Pointing adapters/node-opcua/package.json at: ${packages[*]}"
         (cd adapters/node-opcua && npm install --package-lock-only --save-exact --no-audit --no-fund "${packages[@]}")

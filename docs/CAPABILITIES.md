@@ -18,18 +18,18 @@ Section numbers are those of [CONTAINER_CONTRACT.md](CONTAINER_CONTRACT.md).
 | open62541 | C | open62541 v1.5.10 (OpenSSL crypto backend, mDNS via mdnsd, PubSub with MQTT and SKS) | Native/embedded diversity, OPC UA Binary, certified example-server history |
 | Eclipse Milo | Java | Eclipse Milo v1.1.8 (+ `milo-encoding-json`, `milo-encoding-xml`) | JVM/enterprise diversity, independent serialization and security code paths |
 | async-opcua | Rust | async-opcua 0.19.0 (crates.io, RustCrypto) | Memory-safe Rust stack, independent encoder/decoder and crypto (no OpenSSL); see [`adapters/async-opcua/README.md`](../adapters/async-opcua/README.md) |
-| UA-.NETStandard (`dotnet`) | C# | OPC Foundation UA-.NETStandard 2.0.1 (NuGet `OPCFoundation.NetStandard.Opc.Ua.*`) on .NET 10 | The OPC Foundation reference implementation, the stack most commercial servers and clients build on |
-| node-opcua | TypeScript | node-opcua 2.187.12 (npm, Node.js 24 / OpenSSL) | JavaScript ecosystem stack, independent encoder/decoder and session/subscription engine; see [`adapters/node-opcua/README.md`](../adapters/node-opcua/README.md) |
-| opcua-asyncio (`asyncua`) | Python | opcua-asyncio 2.1.0 (PyPI `asyncua`, `cryptography`) on CPython 3.14 | The most used Python stack, independent encoder/decoder and security code; see [`adapters/asyncua/README.md`](../adapters/asyncua/README.md) |
+| UA-.NETStandard (`dotnet`) | C# | OPC Foundation UA-.NETStandard 2.0.3 (NuGet `OPCFoundation.NetStandard.Opc.Ua.*`) on .NET 10 | The OPC Foundation reference implementation, the stack most commercial servers and clients build on |
+| node-opcua | TypeScript | node-opcua 2.192.0 (npm, Node.js 24 / OpenSSL) | JavaScript ecosystem stack, independent encoder/decoder and session/subscription engine; see [`adapters/node-opcua/README.md`](../adapters/node-opcua/README.md) |
+| opcua-asyncio (`asyncua`) | Python | opcua-asyncio 2.2.0 (PyPI `asyncua`, `cryptography`) on CPython 3.15 | The most used Python stack, independent encoder/decoder and security code; see [`adapters/asyncua/README.md`](../adapters/asyncua/README.md) |
 | o6-python (`o6-python`) | Python | o6-python 3.1.1 (o6 Automation GmbH), AGPL edition built from [source](https://github.com/o6-automation/o6-python-agpl), on CPython 3.15; its protocol core is a bundled open62541 (master `c100bd57`, after v1.5.10) with OpenSSL | A Python API with its own address-space, access-control and subscription layer over open62541; the only reference that serves push certificate management, reverse connect and X.509 user tokens from Python. Not an independent engine from open62541; AGPL-3.0-or-later image. See [`adapters/o6-python/README.md`](../adapters/o6-python/README.md) |
-| UA-.NETStandard GDS (`dotnet-gds`) | C# | OPC Foundation UA-.NETStandard 2.0.1 with `Opc.Ua.Gds.Server` / `Opc.Ua.Gds.Client` on .NET 10 | The reference Global Discovery Server and GDS client (Part 12 pull model, §16); a separate image (the GDS packages had no 2.0.x release until v0.14.0) |
+| UA-.NETStandard GDS (`dotnet-gds`) | C# | OPC Foundation UA-.NETStandard 2.0.3 with `Opc.Ua.Gds.Server` / `Opc.Ua.Gds.Client` on .NET 10 | The reference Global Discovery Server and GDS client (Part 12 pull model, §16); a separate image (the GDS packages had no 2.0.x release until v0.14.0) |
 
 Feature support differs per stack and is declared by `print-capabilities`:
 
 | Feature | open62541 | Eclipse Milo | async-opcua | UA-.NETStandard | node-opcua | opcua-asyncio | o6-python |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| DataChangeFilter (absolute / percent deadband, trigger) — client and server | ✓ | ✓ | ✓ | ✓ | ✓ | client ✓; server — (absolute deadband against the previous sample, percent deadband accepted but not applied) | client ✓; server absolute deadband / trigger ✓, percent — (o6 builds open62541 without `UA_ENABLE_DA`: `BadMonitoredItemFilterUnsupported`) |
-| Reverse connect (server `--reverse-connect`, client `--reverse-listen`) | ✓ | — (no ReverseHello in Milo 1.1.8) | ✓ | — (not wired in the adapter) | ✓ | — (no ReverseHello in the adapter) | ✓ |
+| DataChangeFilter (absolute / percent deadband, trigger) — client and server | ✓ | ✓ | ✓ | ✓ | ✓ | client ✓; server absolute deadband / trigger ✓ (since asyncua 2.2.0), percent — (accepted but not applied) | client ✓; server absolute deadband / trigger ✓, percent — (o6 builds open62541 without `UA_ENABLE_DA`: `BadMonitoredItemFilterUnsupported`) |
+| Reverse connect (server `--reverse-connect`, client `--reverse-listen`) | ✓ | — (no ReverseHello in Milo 1.1.8) | ✓ | — (not wired in the adapter) | ✓ | server ✓ (asyncua 2.2.0); client — (not wired in the adapter) | ✓ |
 | ECC security policies | ✓ | — (no ECC `SecurityPolicy` in Milo 1.1.8) | — (none in async-opcua 0.19) | — (2.0.1 refuses the test PKI's ECC certificates issued by the RSA CA) | — (none in node-opcua 2.187) | — (RSA policies only) | — (not configured by the adapter) |
 | LDS server (`--lds`), mDNS | ✓ | — (Milo answers `Bad_ServiceUnsupported`) | — (stubs answer `BadServiceUnsupported`) | — (not an LDS) | — (the stack's LDS is a separate server, not run) | — (not an LDS) | — (not wired into the adapter) |
 | `--register-with`, `register-server`, `find-servers-on-network` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
@@ -67,9 +67,9 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 | `codec-json`, `codec-xml` | client | ✓ | ✓ | — | ✓ | — | — | — | `codec` formats |
 | `codec-json-verbose` | client | — | ✓ | — | ✓ | — | — | — | `codec --json-mode verbose` |
 | `codec-pubsub` | client | ✓ | — | — | ✓ | — | — | — | `codec pubsub-{uadp,json}-{encode,decode}` (§14.9) |
-| `deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | DataChangeFilter absolute deadband / trigger honoured |
+| `deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | DataChangeFilter absolute deadband / trigger honoured |
 | `percent-deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | percent deadband on AnalogItems with EURange (`Analog.*`) |
-| `reverse-connect` | server | ✓ | — | ✓ | — | ✓ | — | ✓ | `--reverse-connect` |
+| `reverse-connect` | server | ✓ | — | ✓ | — | ✓ | ✓ | ✓ | `--reverse-connect` |
 | `lds` | server | ✓ | — | — | — | — | — | — | `--lds` |
 | `mdns` | server | ✓ | — | — | — | — | — | — | `--mdns-name`, FindServersOnNetwork |
 | `register-with` | server | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `--register-with` |
@@ -146,7 +146,7 @@ machine (the Acknowledge / Confirm / AddComment / Enable / Disable methods of
 `opc-ua-sdk/sdk-server/.../model/objects/AcknowledgeableConditionType` /
 `ConditionType` are abstract generated stubs, and
 `OpcUaNamespace$ConditionRefreshMethodImpl` only posts RefreshStart /
-RefreshEnd); asyncua 2.1.0 replays registered conditions on ConditionRefresh
+RefreshEnd); asyncua 2.2.0 replays registered conditions on ConditionRefresh
 (`asyncua/server/subscription_service.py`) but has no Acknowledge / Confirm /
 AddComment / Enable / Disable handlers; an async-opcua server fixture was not
 attempted. Those three servers do not declare `alarms`. On all three alarm
@@ -213,19 +213,21 @@ encoding of Variants, and the JSON half is not wired into the adapter. Trust is 
 CA of `<pki-dir>/trusted/certs` with its CRL, as for open62541 and Milo. See
 `adapters/node-opcua/README.md` for the stack deviations the go-opcua suite found.
 
-opcua-asyncio (PyPI `asyncua` 2.1.0, adapter name `asyncua`, added in adapter
+opcua-asyncio (PyPI `asyncua` 2.2.0, adapter name `asyncua`, added in adapter
 0.9.0) declares `channel-lifetime`, `deadband`, `application-uri`,
 `register-server2` and (since adapter 0.15.0) `push-groups`,
-`push-certificates` and `push-transaction-diagnostics` on the client side and only `register-with` on the
-server side. It has no ECC `SecurityPolicy`, no ReverseHello, no LDS / mDNS
-server and no PubSub: the client refuses `ECC_*` policies and
-`--reverse-listen` (exit 2), the server refuses `--reverse-connect`, `--lds`,
-`--mdns-name`, `--mdns-capability` and `--pubsub-config` (exit 2), and AddNodes
-/ DeleteNodes are not served (`BadUserAccessDenied`). The adapter has no
-`codec` operation (exit 2, not listed in `clientOperations`). The server does
-not declare `deadband` / `percent-deadband`: asyncua 2.1.0 compares an absolute
-deadband with the previous sample instead of the last reported value, and
-accepts a percent deadband (also without EURange) without applying it. Trust:
+`push-certificates` and `push-transaction-diagnostics` on the client side, and
+`register-with`, `history-events` and (since adapter 0.25.0) `deadband` and
+`reverse-connect` on the server side. It has no ECC `SecurityPolicy`, no LDS /
+mDNS server and no PubSub, and its reverse connect client is not wired: the
+client refuses `ECC_*` policies and `--reverse-listen` (exit 2), the server
+refuses `--lds`, `--mdns-name`, `--mdns-capability` and `--pubsub-config`
+(exit 2), and AddNodes / DeleteNodes are not served (`BadUserAccessDenied`).
+The adapter has no `codec` operation (exit 2, not listed in
+`clientOperations`). The server does not declare `percent-deadband`: asyncua
+accepts a percent deadband (also without EURange) without applying it; asyncua
+2.1.0 also compared an absolute deadband with the previous sample instead of
+the last reported value, which 2.2.0 fixed. Trust:
 `<pki-dir>/trusted/certs` are the anchors, `issuers/certs` only completes a
 chain, CRLs of `trusted/crl` and `issuers/crl` are honoured; the client checks
 the server certificate against `--trust-list` with the stack's

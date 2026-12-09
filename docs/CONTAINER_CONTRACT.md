@@ -1679,12 +1679,20 @@ OpenAPI profiles are never selected. The flag is about the Session:
   `opcua+uajson` and sends the Compact JSON encoding; over HTTPS its Content-Type is
   `application/opcua+uajson`. Both compare the host name of the server's TLS
   certificate with `--endpoint`: use a DNS name of the certificate.
+- Since UA-.NETStandard 2.0.3 its server gives every WebSocket its own SecureChannel, while its client
+  still opens a WebSocket per request: CreateSession and the first ActivateSession arrive on different
+  channels, and the server refuses the ActivateSession with `BadSecureChannelIdInvalid` (Part 4
+  §5.7.3.2), so the dotnet client and server cannot open a wss-json session with each other (known
+  deviation `dotnet-wss-json-socket-per-request`). https-json is not affected.
 - Over HTTPS UA-.NETStandard 2.0.2 can leave the JSON mapping after CreateSession: it takes over
   the description of the first endpoint in the server's ServerEndpoints with the same scheme, port,
   policy and mode, without comparing its TransportProfileUri
   ([UA-.NETStandard#5219](https://github.com/OPCFoundation/UA-.NETStandard/issues/5219)). With a
   server that lists `https-uabinary` before `https-uajson` for the URL, CreateSession alone is JSON
   and the rest of the Session is binary. The WebSocket mapping is not affected in the runs so far.
+  UA-.NETStandard 2.0.3, which adapter 0.25.0 pins, contains the fix
+  ([UA-.NETStandard#5220](https://github.com/OPCFoundation/UA-.NETStandard/pull/5220): the client
+  keeps the transport profile of the channel after CreateSession).
 
 Over TLS the client validates the server's TLS certificate
 against `--trust-list` (without `--trust-list` every certificate is accepted,
@@ -1737,7 +1745,7 @@ supplied. The server must exit with code 6.
 | `--certificate <path>` | Server application certificate (PEM or DER file) | — |
 | `--private-key <path>` | Server private key (PEM or DER file) | — |
 | `--ecc-dir <dir>` | open62541: directory with ECC application certificates `ecc-<curve>/cert.crt` + `cert.key` (an identity directory of the test PKI). Each ECC `securityProfile` of the fixture whose certificate exists gets an endpoint. Milo: accepted and ignored with a warning | — (no ECC endpoints) |
-| `--reverse-connect <url>` | open62541: dial `opc.tcp://<client-host>:<port>` and send ReverseHello; repeatable. Retried until the client is there and again after every disconnect. Milo: refused (exit 2) | — |
+| `--reverse-connect <url>` | open62541: dial `opc.tcp://<client-host>:<port>` and send ReverseHello; repeatable. Retried until the client is there and again after every disconnect. asyncua (adapter 0.25.0): the same, with asyncua's ReverseConnectManager; a URL that is not `opc.tcp://<host>[:<port>]` is exit 2. Milo: refused (exit 2) | — |
 | `--reverse-connect-interval-ms <n>` | Retry interval of `--reverse-connect` | 1000 |
 | `--lds` | open62541: act as Local Discovery Server — ApplicationType `DiscoveryServer`, RegisterServer / RegisterServer2 accepted, FindServers lists registered servers, mDNS on, FindServersOnNetwork served. Milo: refused (exit 2) | off |
 | `--lds-cleanup-timeout <s>` | Seconds after which a registration that was not renewed is dropped (> 10) | 3600 |
