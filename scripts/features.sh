@@ -315,6 +315,40 @@ run_json_transports() {
     stop_server "${name}"
 }
 
+# run_verify_endpoints <client> <server>: --verify-server-endpoints (docs/CONTAINER_CONTRACT.md
+# 9): the client compares the GetEndpoints list it selected its endpoint from with the
+# serverEndpoints of CreateSession (OPC 10000-4 5.7.2.2), over opc.tcp and, where both
+# sides have them, opc.https and opc.wss. A difference fails the connection
+# (Bad_SecurityChecksFailed), so a read proves the lists agree.
+run_verify_endpoints() {
+    local c="$1" s="$2" name="vep-${RUN_ID}" out cert host scheme url rc
+    local node="${MODEL}Scalar.Int32" verify=(--verify-server-endpoints) ports=()
+    prepare_pki
+    cert=$(identity_of "${s}" server); host=$(server_host "${s}" "${name}")
+    if has_cap "${c}" client transport-https && has_cap "${s}" server transport-https; then ports+=(--https-port 4843); fi
+    if has_cap "${c}" client transport-wss && has_cap "${s}" server transport-wss; then ports+=(--wss-port 4844); fi
+    log "features: ${c} client, ${s} server, CreateSession endpoints checked against GetEndpoints"
+    server_up "${name}" "${s}" --host "${host}" --certificate "/pki/${cert}/cert.crt" --private-key "/pki/${cert}/cert.key" \
+        --pki-dir "/pki/${cert}/pki" ${ports[@]+"${ports[@]}"} || return 0
+    url=$(url_of "${host}")
+    out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" "${verify[@]}")
+    check_known verify-endpoints.tcp-none-read "${c}" "${s}" "${READ_OK}" "${out}"
+    out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" "${verify[@]}" \
+        --security-policy Basic256Sha256 --security-mode SignAndEncrypt \
+        --certificate "/pki/$(identity_of "${c}" client)/cert.crt" --private-key "/pki/$(identity_of "${c}" client)/cert.key" --trust-list /pki/ca/ca.crt)
+    check_known verify-endpoints.tcp-basic256sha256-signandencrypt-read "${c}" "${s}" "${READ_OK}" "${out}"
+    for scheme in https:4843 wss:4844; do
+        [[ " ${ports[*]-} " == *" ${scheme#*:} "* ]] || continue
+        url="opc.${scheme%:*}://${host}:${scheme#*:}${ENDPOINT_PATH}"
+        out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" "${verify[@]}" --trust-list /pki/ca/ca.crt --username test-user --password test-password)
+        check_known "verify-endpoints.${scheme%:*}-read-username" "${c}" "${s}" "${READ_OK}" "${out}"
+    done
+    # endpoints opens no Session: there is nothing to compare, and the flag is an input error
+    out=$(run_client "${c}" endpoints --endpoint "$(url_of "${host}")" "${verify[@]}"); rc=$?
+    check_exit verify-endpoints.endpoints-is-refused "${c}" "${s}" 2 '.success == false and .error.category == "input"' "${out}" "${rc}"
+    stop_server "${name}"
+}
+
 # run_codec_literals <adapter>: codec documents the shared table does not reach: the
 # verbose JSON form, DataValues, matrices and a document that does not decode.
 run_codec_literals() {
