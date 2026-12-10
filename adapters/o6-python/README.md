@@ -2,7 +2,7 @@
 
 [o6-python](https://github.com/o6-automation/o6-python-agpl) by o6 Automation
 GmbH, **3.1.1**, AGPL edition, built from source, on CPython **3.15.0**
-(`python:3.15.0-slim-trixie`, pinned by digest). Adapter version **0.26.0**,
+(`python:3.15.0-slim-trixie`, pinned by digest). Adapter version **0.26.1**,
 image `ghcr.io/otfabric/opcua-interop-o6-python`. It implements the CLI
 contract of `docs/CONTAINER_CONTRACT.md` (`server`, `client <subcmd>`,
 `print-capabilities`, `validate-fixture`, `test`); result envelopes carry
