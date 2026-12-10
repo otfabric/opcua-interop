@@ -43,6 +43,12 @@ UA_Client *cli_make_channel_client(const char *url, int request_ms, const char *
  */
 UA_Client *cli_new_plain_client(int request_ms);
 
+/*
+ * The same client with the server's None Endpoint at url configured, so that
+ * GetEndpoints and FindServers reach a server that offers no None Endpoint.
+ */
+UA_Client *cli_new_discovery_client(const char *url);
+
 /* malloc'd first URI subjectAltName of a PEM/DER certificate file, or NULL. */
 char *cli_certificate_san_uri(const char *path);
 
