@@ -20,10 +20,12 @@ namespace OpcUaInterop
     internal sealed class InteropServer : StandardServer
     {
         private readonly Fixture m_fixture;
+        private readonly bool m_x509UserTokens;
 
-        public InteropServer(ITelemetryContext telemetry, Fixture fixture) : base(telemetry)
+        public InteropServer(ITelemetryContext telemetry, Fixture fixture, bool x509UserTokens = false) : base(telemetry)
         {
             m_fixture = fixture;
+            m_x509UserTokens = x509UserTokens;
         }
 
         public InteropNodeManager Interop { get; private set; }
@@ -60,6 +62,23 @@ namespace OpcUaInterop
         {
             base.OnServerStarted(server);
             server.IdentityRegistry.Register(new FixtureUserAuthenticator(m_fixture, server.NamespaceUris));
+            if (m_x509UserTokens)
+            {
+                // X509IdentityToken (Part 4 §7.40.5): the stack's X509Authenticator validates the
+                // user certificate against the Users trust list (TrustedUserCertificates /
+                // UserIssuerCertificates), never auto-accepted, and checks the token signature;
+                // a rejected certificate is Bad_IdentityTokenRejected (2.0.3). The identity has no
+                // roles beyond those the stack grants every authenticated user.
+                ICertificateValidatorEx users = CertificateManager;
+                if (users != null)
+                {
+                    server.IdentityRegistry.Register(new X509Authenticator(users));
+                }
+                else
+                {
+                    Console.Error.WriteLine("[dotnet] warn: no certificate manager: X.509 user tokens are refused");
+                }
+            }
         }
 
         protected override ServerProperties LoadServerProperties()
@@ -308,6 +327,13 @@ namespace OpcUaInterop
                 Pki.CopyCrls(Path.Combine(pkiDir, "trusted", "crl"), Path.Combine(storeRoot, "trusted"));
                 Pki.CopyCertificates(Path.Combine(pkiDir, "issuers", "certs"), Path.Combine(storeRoot, "issuer"));
                 Pki.CopyCrls(Path.Combine(pkiDir, "issuers", "crl"), Path.Combine(storeRoot, "issuer"));
+                // the Users trust list of X.509 user tokens: the same trust as for applications
+                // (the test CA and its CRL), in the stores AddSecurityConfiguration names
+                // trustedUser / issuerUser
+                Pki.CopyCertificates(Path.Combine(pkiDir, "trusted", "certs"), Path.Combine(storeRoot, "trustedUser"));
+                Pki.CopyCrls(Path.Combine(pkiDir, "trusted", "crl"), Path.Combine(storeRoot, "trustedUser"));
+                Pki.CopyCertificates(Path.Combine(pkiDir, "issuers", "certs"), Path.Combine(storeRoot, "issuerUser"));
+                Pki.CopyCrls(Path.Combine(pkiDir, "issuers", "crl"), Path.Combine(storeRoot, "issuerUser"));
                 Console.Error.WriteLine("[dotnet] info: server certificate " + rsa.Subject + " (" + applicationUri + "), " + trusted.ToString(Inv.C) + " trusted certificate(s)" + (sendChain ? "" : ", sent without its issuer chain"));
             }
 
@@ -352,6 +378,11 @@ namespace OpcUaInterop
                 if (fixture.Users.Count > 0)
                 {
                     sb = sb.AddUserTokenPolicy(UserTokenType.UserName);
+                }
+                if (secure)
+                {
+                    // with an application certificate the token can be encrypted / signed for it
+                    sb = sb.AddUserTokenPolicy(UserTokenType.Certificate);
                 }
                 sb.SetMinPublishingInterval(10)
                   .SetMinSubscriptionLifetime(1000)
@@ -421,7 +452,7 @@ namespace OpcUaInterop
                         });
                 }
 
-                var server = new InteropServer(telemetry, fixture);
+                var server = new InteropServer(telemetry, fixture, secure);
                 if (httpsPort != 0 || wssPort != 0)
                 {
                     // non-DI host: register the Kestrel listeners of Opc.Ua.Bindings.Https

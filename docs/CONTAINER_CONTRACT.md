@@ -68,6 +68,8 @@ refused with exit 2 / `error.category = "input"` — never silently ignored.
 | `--trust-list <path>` | Trusted certificate (PEM or DER file); may be repeated. A CA certificate trusts the server certificates it issued, the server certificate itself trusts exactly that certificate (a self-signed one needs no CA). CRLs are not needed. A server whose certificate is not covered is refused with exit 3 in the modes Sign and SignAndEncrypt; without the flag every server certificate is accepted | — |
 | `--username <name>` | Username for UserName identity token | — |
 | `--password <secret>` | Password for UserName identity token | — |
+| `--user-certificate <path>` / `--user-private-key <path>` | X509IdentityToken (Part 4 §7.40.5): the user certificate and its key (PEM or DER), both or neither, not with `--username` (exit 2). Adapters that declare the client feature `x509-user-token` (the own stack, o6-python, dotnet since adapter 0.26.0); every other adapter does not know the flags | — |
+| `--verify-server-endpoints` | A presence flag (dotnet, adapter 0.26.0, client feature `verify-server-endpoints`): the client compares the GetEndpoints list it selected its endpoint from with the serverEndpoints of CreateSession (§9) | off |
 | `--channel-lifetime-ms <n>` | Requested SecureChannel lifetime in ms; small values force SecurityToken renewals during the command | stack default |
 | `--application-uri <uri>` | Client ApplicationUri sent in CreateSession (open62541, async-opcua, dotnet, node-opcua, asyncua) | URI SAN of `--certificate`, else stack default |
 | `--transport-encoding binary\|json` | The encoding of the Session on an `opc.wss://` or `opc.https://` endpoint (§9; `json`: dotnet, adapters that declare `transport-wss-json` / `transport-https-json`). Every other adapter takes `binary` only and refuses `json` (exit 2) | `binary` |
@@ -1700,6 +1702,19 @@ as for the application certificate).
 
 With `--reverse-listen` the endpoint list is read on the reverse connection
 itself; the same matching rules apply.
+
+**`--verify-server-endpoints`** (client feature `verify-server-endpoints`; dotnet since
+adapter 0.26.0). A Client that took its security options from the GetEndpoints list of a
+DiscoveryEndpoint verifies that list against the serverEndpoints of CreateSession; a Client with
+configured security options may ignore it (Part 4 §5.7.2.2). Without the flag the adapters
+select the endpoint by `--security-policy` / `--security-mode` and leave the comparison to their
+stack. With it the dotnet adapter gives the Session the GetEndpoints list of this selection, and
+UA-.NETStandard 2.0.3 compares the endpoints of the channel's transport profile: SecurityMode,
+SecurityPolicyUri, TransportProfileUri, SecurityLevel and the UserIdentityTokens (PolicyId and
+token security), not the URLs. A difference ends the command with exit 3,
+`BadSecurityChecksFailed`. The operations without a Session of §9 and `gds-pull` (its Session is
+the stack's GDS client) refuse the flag (exit 2). Scenarios: `verify-endpoints.*` of
+`scripts/features.sh`.
 
 ---
 

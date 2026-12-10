@@ -7,7 +7,7 @@ namespace OpcUaInterop
     /// <summary>print-capabilities (docs/CAPABILITIES.md, schemas/capabilities.schema.json).</summary>
     internal static class Capabilities
     {
-        public const string AdapterVersion = "0.25.0";
+        public const string AdapterVersion = "0.26.0";
 
         /// <summary>The UA-.NETStandard package version the adapter runs on.</summary>
         public static string StackVersion
@@ -63,14 +63,21 @@ namespace OpcUaInterop
                     // client push: --group, the Part 12 1.05 methods, TransactionDiagnostics (§15)
                     "push-groups", "push-certificates", "push-transaction-diagnostics",
                     // "structure" of an ExtensionObject (§7.1), from the object the stack decoded
-                    "structured-values"]),
+                    "structured-values",
+                    // --user-certificate / --user-private-key: an X509IdentityToken (§1)
+                    "x509-user-token",
+                    // --verify-server-endpoints: the stack compares the GetEndpoints list with the
+                    // serverEndpoints of CreateSession (Part 4 §5.7.2.2, §9)
+                    "verify-server-endpoints"]),
                 // Not listed: reverse-connect, lds, mdns, ecc-security (see above).
                 // transport-https / transport-wss: --https-port / --wss-port (needs --certificate)
                 ["serverFeatures"] = Json.Strings(["deadband", "percent-deadband", "register-with", "node-management", "pubsub",
                     "transport-https", "transport-wss", "alarms", "push-management",
                     "alarms-105", "auditing", "pubsub-multicast-loopback",
                     // s=History.Events: HistoryRead / HistoryUpdate of events (stack historian, in memory)
-                    "history-events", "history-events-update"]),
+                    "history-events", "history-events-update",
+                    // with --certificate / --private-key: X.509 user tokens against the Users trust list
+                    "x509-user-token"]),
                 ["codec"] = new JsonObject
                 {
                     ["formats"] = Json.Strings(["json", "xml"]),
@@ -87,7 +94,7 @@ namespace OpcUaInterop
                     "TransferSubscriptions", "DeleteSubscriptions", "CreateMonitoredItems", "ModifyMonitoredItems",
                     "SetMonitoringMode", "SetTriggering", "DeleteMonitoredItems", "HistoryRead", "HistoryUpdate"]),
                 ["securityProfiles"] = profiles,
-                ["userTokenTypes"] = Json.Strings(["Anonymous", "UserName"])
+                ["userTokenTypes"] = Json.Strings(["Anonymous", "UserName", "X509"])
             };
             return Json.Serialize(o);
         }

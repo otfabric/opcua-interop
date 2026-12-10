@@ -39,7 +39,20 @@ namespace OpcUaInterop
 
         /// <summary>--transport-encoding json: the Session uses the JSON mapping of the transport (§9).</summary>
         public bool JsonEncoding { get; private set; }
+
+        /// <summary>
+        /// --verify-server-endpoints: the Session gets the GetEndpoints list the endpoint was selected
+        /// from, and the stack compares it with the serverEndpoints of CreateSession (§9).
+        /// </summary>
+        public bool VerifyServerEndpoints { get; private set; }
+
+        /// <summary>The GetEndpoints list of the last <see cref="SelectEndpointAsync"/>.</summary>
+        public ArrayOf<EndpointDescription> SelectionEndpoints { get; private set; }
+
         public ISession Session { get; private set; }
+
+        /// <summary>The X.509 user identity of --user-certificate / --user-private-key, or null.</summary>
+        private IUserIdentity m_userCertificateIdentity;
 
         public static readonly HashSet<string> SupportedPolicies =
         [
@@ -79,6 +92,8 @@ namespace OpcUaInterop
             {
                 throw new InputException("--security-policy " + c.PolicyName + " does not match --security-mode " + modeName);
             }
+            (string userCertFile, string userKeyFile) = UserCertificateFlags(a);
+            c.VerifyServerEndpoints = ClientCommand.PresenceFlag(a, "--verify-server-endpoints");
             c.ConnectTimeoutMs = a.GetInt("--connect-timeout", 5) * 1000;
             c.RequestTimeoutMs = a.GetInt("--request-timeout", 5) * 1000;
             c.DisconnectTimeoutMs = a.GetInt("--disconnect-timeout", 2) * 1000;
@@ -180,7 +195,62 @@ namespace OpcUaInterop
                 bool acceptAll = trust.Count == 0;
                 cm.AcceptError = (cert, error) => acceptAll || error.StatusCode == StatusCodes.BadCertificateHostNameInvalid;
             }
+            if (c.VerifyServerEndpoints && c.Config.ClientConfiguration != null)
+            {
+                // the stack's default; the comparison is what the flag asks for
+                c.Config.ClientConfiguration.VerifyServerEndpointsWithDiscovery = true;
+            }
+            if (userCertFile != null)
+            {
+                c.m_userCertificateIdentity = await UserCertificateIdentityAsync(c.Config, Path.Combine(root, "user"), userCertFile, userKeyFile).ConfigureAwait(false);
+            }
             return c;
+        }
+
+        /// <summary>
+        /// --user-certificate / --user-private-key (an X509IdentityToken, Part 4 §7.40.5): both or
+        /// neither, and not with --username. Input errors are exit 2.
+        /// </summary>
+        internal static (string Certificate, string Key) UserCertificateFlags(Args a)
+        {
+            string cert = a.Get("--user-certificate");
+            string key = a.Get("--user-private-key");
+            if ((cert == null) != (key == null))
+            {
+                throw new InputException("--user-certificate and --user-private-key go together");
+            }
+            if (cert != null && a.Has("--username"))
+            {
+                throw new InputException("--user-certificate and --username exclude each other");
+            }
+            return (cert, key);
+        }
+
+        /// <summary>
+        /// The X.509 user identity: the certificate and its key go into a directory store of their own,
+        /// from which the stack's X509IdentityTokenHandler loads the key when it signs the token
+        /// (UserIdentity.CreateAsync of UA-.NETStandard 2.0.3). A certificate or key the adapter or the
+        /// stack cannot use is exit 6.
+        /// </summary>
+        private static async Task<IUserIdentity> UserCertificateIdentityAsync(ApplicationConfiguration config, string store, string certFile, string keyFile)
+        {
+            try
+            {
+                X509Certificate2 cert = Pki.LoadWithKey(certFile, keyFile);
+                Pki.WriteOwn(store, "user", cert);
+                var id = new CertificateIdentifier
+                {
+                    StoreType = CertificateStoreType.Directory,
+                    StorePath = store,
+                    SubjectName = cert.Subject,
+                    Thumbprint = cert.Thumbprint
+                };
+                return await UserIdentity.CreateAsync(id, new CertificatePasswordProvider(), config.CertificateManager.CertificateProvider).ConfigureAwait(false);
+            }
+            catch (Exception e) when (e is not InputException)
+            {
+                throw new InternalFailure("cannot use the user certificate / key: " + e.Message);
+            }
         }
 
         /// <summary>DiscoveryClient on --endpoint (None channel).</summary>
@@ -247,14 +317,23 @@ namespace OpcUaInterop
                 throw new TransportException("no endpoint with SecurityPolicy=" + PolicyName + " and MessageSecurityMode=" + Mode +
                     (JsonEncoding ? " and TransportProfileUri=" + profile : string.Empty) + " at " + EndpointUrl);
             }
-            // dial the URL we were given (the advertised host may not resolve here)
+            // dial the URL we were given (the advertised host may not resolve here); the URL is not
+            // part of the comparison of --verify-server-endpoints
             chosen.EndpointUrl = EndpointUrl;
+            SelectionEndpoints = eps;
             return chosen;
         }
 
-        /// <summary>The user identity of --username / --password (Anonymous without --username).</summary>
+        /// <summary>
+        /// The user identity: --user-certificate / --user-private-key, else --username / --password,
+        /// else Anonymous.
+        /// </summary>
         public IUserIdentity Identity()
         {
+            if (m_userCertificateIdentity != null)
+            {
+                return m_userCertificateIdentity;
+            }
             string user = Args.Get("--username");
             return user == null
                 ? new UserIdentity()
@@ -274,8 +353,35 @@ namespace OpcUaInterop
             using var cts = new CancellationTokenSource(Math.Max(ConnectTimeoutMs, 1000) + 5000);
             try
             {
-                Session = await factory.CreateAsync(
-                    Config, configured, false, false, "opcua-interop-dotnet", 60000, identity, default, cts.Token).ConfigureAwait(false);
+                if (VerifyServerEndpoints)
+                {
+                    // OPC 10000-4 §5.7.2.2: a Client that selected its security options from the
+                    // GetEndpoints list of a DiscoveryEndpoint verifies that list against the
+                    // serverEndpoints of CreateSession. The Session is given the list the endpoint was
+                    // selected from (the availableEndpoints of the Session constructor), and the stack
+                    // compares the endpoints of the channel's transport profile: SecurityMode,
+                    // SecurityPolicyUri, TransportProfileUri, SecurityLevel and UserIdentityTokens, not
+                    // the URL (Session.ValidateServerEndpoints, 2.0.3). A difference is
+                    // BadSecurityChecksFailed. Without the flag the adapter configures its security
+                    // options itself and the list is ignored, as §5.7.2.2 allows.
+                    ITransportChannel channel = await factory.CreateChannelAsync(Config, null, configured, false, false, cts.Token).ConfigureAwait(false);
+                    ISession session = factory.Create(channel, Config, configured, null, null, SelectionEndpoints);
+                    try
+                    {
+                        await session.OpenAsync("opcua-interop-dotnet", 60000, identity, default, false, true, cts.Token).ConfigureAwait(false);
+                    }
+                    catch (Exception)
+                    {
+                        session.Dispose();
+                        throw;
+                    }
+                    Session = session;
+                }
+                else
+                {
+                    Session = await factory.CreateAsync(
+                        Config, configured, false, false, "opcua-interop-dotnet", 60000, identity, default, cts.Token).ConfigureAwait(false);
+                }
             }
             catch (OperationCanceledException)
             {

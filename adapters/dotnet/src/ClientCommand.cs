@@ -51,6 +51,12 @@ namespace OpcUaInterop
                     // the stack's discovery client always uses the binary mapping (§9)
                     throw new InputException("--transport-encoding json: client " + op + " opens no Session");
                 }
+                if ((s_withoutSession.Contains(op) || op == "gds-pull") && ClientCommand.PresenceFlag(a, "--verify-server-endpoints"))
+                {
+                    // §9: the comparison is made when a Session is created; gds-pull opens its Session
+                    // through the stack's GlobalDiscoveryServerClient, which the flag does not reach
+                    throw new InputException("--verify-server-endpoints: client " + op + " opens no Session of its own");
+                }
                 if (op == "codec")
                 {
                     return await CodecCommand.RunAsync(a).ConfigureAwait(false);
