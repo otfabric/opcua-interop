@@ -37,6 +37,7 @@ namespace OpcUaInterop
             Section("alarms", CheckAlarms);
             Section("push / gds-pull flags", CheckPushFlags);
             Section("history events", CheckHistoryEvents);
+            Section("user certificate / endpoint check flags", CheckIdentityFlags);
             if (File.Exists(fixturePath))
             {
                 Section("fixture " + fixturePath, () => CheckFixture(fixturePath));
@@ -226,6 +227,47 @@ namespace OpcUaInterop
             string[] features = doc.RootElement.GetProperty("clientFeatures").EnumerateArray().Select(e => e.GetString()).ToArray();
             Check(features.Contains("transport-wss-json") && features.Contains("transport-https-json"),
                 "capabilities clientFeatures has transport-wss-json and transport-https-json");
+        }
+
+        // ── --user-certificate / --verify-server-endpoints (§1, §9) ──────────
+
+        private static void CheckIdentityFlags()
+        {
+            (string cert, string key) = ClientContext.UserCertificateFlags(new Args([]));
+            Check(cert == null && key == null, "no --user-certificate: no X.509 user identity");
+            (cert, key) = ClientContext.UserCertificateFlags(new Args(["--user-certificate", "/pki/consumer/cert.crt", "--user-private-key", "/pki/consumer/cert.key"]));
+            Check(cert == "/pki/consumer/cert.crt" && key == "/pki/consumer/cert.key", "--user-certificate with --user-private-key");
+            foreach (string[] args in new[]
+            {
+                new[] { "--user-certificate", "c.crt" },
+                new[] { "--user-private-key", "c.key" },
+                new[] { "--user-certificate", "c.crt", "--user-private-key", "c.key", "--username", "test-user" }
+            })
+            {
+                bool refused = false;
+                try
+                {
+                    ClientContext.UserCertificateFlags(new Args(args));
+                }
+                catch (InputException)
+                {
+                    refused = true;
+                }
+                Check(refused, "refused: " + string.Join(' ', args));
+            }
+            Check(ClientCommand.PresenceFlag(new Args(["--verify-server-endpoints"]), "--verify-server-endpoints") &&
+                !ClientCommand.PresenceFlag(new Args(["--verify-server-endpoints", "false"]), "--verify-server-endpoints") &&
+                !ClientCommand.PresenceFlag(new Args([]), "--verify-server-endpoints"),
+                "--verify-server-endpoints is a presence flag");
+            using JsonDocument doc = JsonDocument.Parse(Capabilities.Document());
+            JsonElement root = doc.RootElement;
+            string[] client = root.GetProperty("clientFeatures").EnumerateArray().Select(e => e.GetString()).ToArray();
+            string[] server = root.GetProperty("serverFeatures").EnumerateArray().Select(e => e.GetString()).ToArray();
+            string[] tokens = root.GetProperty("userTokenTypes").EnumerateArray().Select(e => e.GetString()).ToArray();
+            Check(client.Contains("x509-user-token") && client.Contains("verify-server-endpoints"),
+                "capabilities clientFeatures has x509-user-token and verify-server-endpoints");
+            Check(server.Contains("x509-user-token") && tokens.Contains("X509"),
+                "capabilities serverFeatures has x509-user-token, userTokenTypes has X509");
         }
 
         // ── history events ──────────────────────────────────────────────────

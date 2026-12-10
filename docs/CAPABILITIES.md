@@ -60,7 +60,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 | `deadband` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `subscribe --deadband-absolute/--deadband-percent/--trigger` |
 | `reverse-listen` | client | ✓ | — | ✓ | — | ✓ | — | ✓ | `--reverse-listen` |
 | `ecc-security` | client, server | ✓ | — | — | — | — | — | — | ECC SecurityPolicies (`securityProfiles` lists them) |
-| `x509-user-token` | client, server | — | — | — | — | — | — | ✓ | an X.509 user token, `--user-certificate` / `--user-private-key`. Declared by the own stack (`own/go-opcua/README.md`) and, since adapter 0.24.0, by o6-python (the server checks the user certificate against its trust list), so the own stack is exercised against o6-python in both directions |
+| `x509-user-token` | client, server | — | — | — | ✓ | — | — | ✓ | an X.509 user token, `--user-certificate` / `--user-private-key`. Declared by the own stack (`own/go-opcua/README.md`), since adapter 0.24.0 by o6-python (the server checks the user certificate against its trust list) and since adapter 0.26.0 by UA-.NETStandard (the server, with `--certificate` / `--private-key`, offers an X.509 user token policy and checks the user certificate against a Users trust list filled from `--pki-dir`, never auto-accepted; the client signs the token with the key of `--user-private-key`), so the own stack is exercised against both in both directions |
 | `ecc-user-token` | client, server | ✓ | — | — | — | — | — | — | UserName token over an ECC endpoint (EccEncryptedSecret) |
 | `application-uri` | client | ✓ | — | ✓ | ✓ | ✓ | ✓ | ✓ | `--application-uri`, ApplicationUri from the certificate |
 | `register-server2` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `register-server` can call RegisterServer2 |
@@ -79,6 +79,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 | `transport-https` | client, server | — | — | — | ✓ | — | — | — | `--endpoint opc.https://…` (§9); server `--https-port` (§11) |
 | `transport-wss-json` | client | — | — | — | ✓ | — | — | — | `--endpoint opc.wss://… --transport-encoding json`: the wss-uajson endpoint (§9) |
 | `transport-https-json` | client | — | — | — | ✓ | — | — | — | `--endpoint opc.https://… --transport-encoding json`: the https-uajson endpoint (§9) |
+| `verify-server-endpoints` | client | — | — | — | ✓ | — | — | — | `--verify-server-endpoints` (adapter 0.26.0): the stack compares the GetEndpoints list with the serverEndpoints of CreateSession (Part 4 §5.7.2.2, contract §9); scenarios `verify-endpoints.*` |
 | `push-management` | server | ✓ | — | — | ✓ | ✓ | — | ✓ | ServerConfiguration push certificate management (Part 12 §7, §15) with `--certificate` / `--private-key` / `--pki-dir`; fixture users get the well-known roles of their `roles` (SecurityAdmin) |
 | `gds-pull` | server | — | — | — | — | — | — | — | `dotnet-gds` only (§16): the server is a Global Discovery Server (Directory, DefaultApplicationGroup, pull certificate management) |
 | `push-groups` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | `push --group`, `--certificate-type-id` (adapter 0.15.0, §1 "push flags") |
@@ -194,7 +195,12 @@ warning. Its server runs no LDS or mDNS (`--lds`, `--mdns-name` and
 `--mdns-capability` exit 2); since adapter 0.10.0 it runs PubSub on the stack's
 Opc.Ua.PubSub runtime (§14.13). The test PKI is copied into
 the stack's directory stores (own / trusted / issuer / rejected, DER);
-SHA-1-signed certificates are rejected. See "Reference stacks" in the README for
+SHA-1-signed certificates are rejected. Since adapter 0.26.0 (UA-.NETStandard 2.0.3) its
+user token types are Anonymous, UserName and X509: a server with `--certificate` /
+`--private-key` adds an X.509 user token policy and registers the stack's
+`X509Authenticator` on the Users trust list (`trustedUser` / `issuerUser`, filled from
+`<pki-dir>/trusted` and `<pki-dir>/issuers`); an X.509 user is authenticated with no fixture
+roles. See "Reference stacks" in the README for
 the stack deviations the go-opcua suite found.
 
 node-opcua 2.187.12 (added in adapter 0.9.0) implements no ECC
@@ -403,7 +409,9 @@ against `--trust-list` (`print-capabilities` → `clientFeatures`: `transport-ws
 `transport-https`). With `--transport-encoding json` its Session uses the JSON mapping of
 these transports (wss-uajson, https-uajson; `transport-wss-json`, `transport-https-json`). Over
 HTTPS UA-.NETStandard 2.0.2 can leave it after CreateSession
-([CONTAINER_CONTRACT.md §9](CONTAINER_CONTRACT.md)).
+([CONTAINER_CONTRACT.md §9](CONTAINER_CONTRACT.md)). Since v0.26.0 it takes an X.509 user
+token (`--user-certificate` / `--user-private-key`) and, with `--verify-server-endpoints`, lets
+the stack compare the GetEndpoints list with the serverEndpoints of CreateSession (§9).
 
 The asyncua (opcua-asyncio) client speaks the RSA policies only and has no `codec`
 (no `--reverse-listen`, no ECC; see [`adapters/asyncua/README.md`](../adapters/asyncua/README.md)). Since v0.15.0

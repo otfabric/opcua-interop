@@ -85,6 +85,54 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.26.1
+
+**Date:** 2026-12-10
+**Previous release:** v0.26.0
+
+### Fixed
+
+- Cause of the dotnet client's failed Basic256Sha256 SignAndEncrypt channels to async-opcua and asyncua in v0.26.0 (`verify-endpoints.tcp-basic256sha256-signandencrypt-read`): the UA-.NETStandard 2.0.3 client sends its certificate followed by its issuer, the test CA, in the OpenSecureChannel SenderCertificate and in the CreateSession clientCertificate (`SecurityConfiguration.SendCertificateChain` is true by default; the adapter keeps the default). OPC 10000-6 (v1.05) 6.2.6 lets an application send a chain wherever it passes a Certificate and requires the receiver to accept one in any field with a DER encoded Certificate; 6.7.2.3 lets the SenderCertificate carry the chain. The async-opcua 0.19.0 server parses the SenderCertificate as exactly one certificate and closes the connection with `BadCertificateInvalid` ("Transport error"); the asyncua 2.2.0 server takes the chain on the channel but parses the CreateSession clientCertificate as one certificate, and the exception becomes a `BadInternalError` ServiceFault. Neither is the endpoint check, the host name or the test PKI: the same client identity establishes the channel with open62541, milo, node-opcua and o6-python. Both are known deviations now (below).
+- `scripts/features.sh` `run_verify_endpoints`: the SignAndEncrypt read runs against every server again, not only against an own server and the client's own stack.
+- `scripts/lib.sh`: a failed case of `run_secure_cases` or `run_verify_endpoints` prints the last 25 lines of the server container's log, so the server's side of a refused connection is in the CI log.
+
+### Tests
+
+- `tests/secure-cases.tsv`: `secure.basic256sha256-signandencrypt-read` with the dotnet client against open62541, node-opcua, async-opcua, asyncua and o6-python (until now milo only).
+
+### Known deviations
+
+- Added: `async-opcua-sender-certificate-chain` (async-opcua 0.19.0 server: an OpenSecureChannel request whose SenderCertificate is a chain is refused with `BadCertificateInvalid`) and `asyncua-create-session-certificate-chain` (asyncua 2.2.0 server: a CreateSession whose clientCertificate is a chain fails with `BadInternalError`), each for the dotnet client. docs/COMPATIBILITY.md.
+
+The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged. No adapter behaviour changed.
+
+Every adapter reports version 0.26.1 (`make check-release VERSION=v0.26.1`).
+
+---
+
+## v0.26.0
+
+**Date:** 2026-12-10
+**Previous release:** v0.25.0
+
+### Added
+
+- `dotnet` client: `--verify-server-endpoints` (`clientFeatures` `verify-server-endpoints`, a presence flag). The adapter gives the Session the GetEndpoints list it selected its endpoint from, and UA-.NETStandard 2.0.3 compares it with the serverEndpoints of CreateSession (OPC 10000-4 5.7.2.2; [UA-.NETStandard#5061](https://github.com/OPCFoundation/UA-.NETStandard/pull/5061), [#5093](https://github.com/OPCFoundation/UA-.NETStandard/pull/5093)): the endpoints of the channel's transport profile, by SecurityMode, SecurityPolicyUri, TransportProfileUri, SecurityLevel and UserIdentityTokens. A difference is exit 3, `BadSecurityChecksFailed`. Without the flag nothing changes: the adapter selects by `--security-policy` / `--security-mode`, and the list is not compared. The operations without a Session and `gds-pull` refuse the flag (exit 2). docs/CONTAINER_CONTRACT.md §9.
+- `scripts/features.sh` `run_verify_endpoints`: scenarios `verify-endpoints.tcp-none-read`, `verify-endpoints.tcp-basic256sha256-signandencrypt-read`, `verify-endpoints.https-read-username`, `verify-endpoints.wss-read-username` (where both sides have the transport) and `verify-endpoints.endpoints-is-refused`. `scripts/interop.sh` runs them for every client that declares the feature: against an own server in a run with an own stack, else against every reference server of the run; `scripts/smoke.sh` runs the dotnet client against its own server. A reference server is reached by its adapter name, which its certificate carries, as the client compares the host name of a TLS certificate. The SignAndEncrypt read runs against an own server and the client's own stack only: in the CI of this change the dotnet client's Basic256Sha256 SignAndEncrypt channel to async-opcua (`BadCertificateInvalid` from the server) and asyncua (`BadInternalError`) failed independently of the endpoint check, and the cause is not analysed; it is verified against milo only (`tests/secure-cases.tsv`).
+- `dotnet` server and client: **X.509 user tokens** (`clientFeatures` and `serverFeatures` `x509-user-token`, `userTokenTypes` `X509`). A server with `--certificate` / `--private-key` offers an X.509 user token policy and registers the stack's `X509Authenticator` on the Users trust list (`trustedUser` / `issuerUser`, filled from `<pki-dir>/trusted` and `<pki-dir>/issuers`). 2.0.3 validates the user certificate against that list without auto-accepting it and checks the token signature ([UA-.NETStandard#5055](https://github.com/OPCFoundation/UA-.NETStandard/pull/5055)); an X.509 user is authenticated without fixture roles. The client takes `--user-certificate` / `--user-private-key` (both or neither, not with `--username`: exit 2; a certificate or key it cannot use: exit 6) and signs the token with that key.
+- `tests/secure-cases.tsv`: `secure.x509-user-token-basic256sha256`, `-aes256_sha256_rsapss` and `-untrusted-is-rejected` with the dotnet server (own and dotnet clients) and the dotnet client (own server). No ECC rows: the adapter has no ECC policy.
+- The `dotnet` self-test checks the new flags and capabilities. `schemas/capabilities.schema.json` accepts the client feature `verify-server-endpoints`.
+
+### Not added
+
+- An IssuedToken (JWT) policy on the dotnet server ([UA-.NETStandard#5115](https://github.com/OPCFoundation/UA-.NETStandard/pull/5115)). It needs more than adapter wiring: a JWT issuer and signing key in the test PKI, an audience, tokens with an expiry, and a client flag for issued tokens that neither the contract nor any adapter has.
+
+The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged; the contract documents `--user-certificate` / `--user-private-key` and `--verify-server-endpoints`.
+
+Every adapter reports version 0.26.0 (`make check-release VERSION=v0.26.0`).
+
+---
+
 ## v0.25.0
 
 **Date:** 2026-12-09
