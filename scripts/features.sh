@@ -322,11 +322,12 @@ run_json_transports() {
 # sides have them, opc.https and opc.wss. A difference fails the connection
 # (Bad_SecurityChecksFailed), so a read proves the lists agree. A reference server is
 # reached by its adapter name, which its certificate carries (the client may compare the
-# host name of a TLS certificate). The read with SignAndEncrypt runs against an own server
-# and the client's own stack only: the lists are compared on every channel, and the
-# secure channel of a client to the other reference servers is not established here.
+# host name of a TLS certificate). The read with Basic256Sha256 SignAndEncrypt runs against
+# every server; a server that refuses the client's certificate chain (OPC 10000-6 6.2.6) is a
+# line of tests/known-bugs.tsv.
 run_verify_endpoints() {
     local c="$1" s="$2" name="vep-${RUN_ID}" out cert host scheme url rc
+    local JUDGE_SERVER="${name}"
     local node="${MODEL}Scalar.Int32" verify=(--verify-server-endpoints) ports=()
     prepare_pki
     cert=$(identity_of "${s}" server)
@@ -339,12 +340,10 @@ run_verify_endpoints() {
     url=$(url_of "${host}")
     out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" "${verify[@]}")
     check_known verify-endpoints.tcp-none-read "${c}" "${s}" "${READ_OK}" "${out}"
-    if is_own "${s}" || [[ "${s}" == "${c}" ]]; then
-        out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" "${verify[@]}" \
-            --security-policy Basic256Sha256 --security-mode SignAndEncrypt \
-            --certificate "/pki/$(identity_of "${c}" client)/cert.crt" --private-key "/pki/$(identity_of "${c}" client)/cert.key" --trust-list /pki/ca/ca.crt)
-        check_known verify-endpoints.tcp-basic256sha256-signandencrypt-read "${c}" "${s}" "${READ_OK}" "${out}"
-    fi
+    out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" "${verify[@]}" \
+        --security-policy Basic256Sha256 --security-mode SignAndEncrypt \
+        --certificate "/pki/$(identity_of "${c}" client)/cert.crt" --private-key "/pki/$(identity_of "${c}" client)/cert.key" --trust-list /pki/ca/ca.crt)
+    check_known verify-endpoints.tcp-basic256sha256-signandencrypt-read "${c}" "${s}" "${READ_OK}" "${out}"
     for scheme in https:4843 wss:4844; do
         [[ " ${ports[*]-} " == *" ${scheme#*:} "* ]] || continue
         url="opc.${scheme%:*}://${host}:${scheme#*:}${ENDPOINT_PATH}"

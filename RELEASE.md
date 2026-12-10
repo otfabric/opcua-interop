@@ -85,6 +85,31 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.26.1
+
+**Date:** 2026-12-10
+**Previous release:** v0.26.0
+
+### Fixed
+
+- Cause of the dotnet client's failed Basic256Sha256 SignAndEncrypt channels to async-opcua and asyncua in v0.26.0 (`verify-endpoints.tcp-basic256sha256-signandencrypt-read`): the UA-.NETStandard 2.0.3 client sends its certificate followed by its issuer, the test CA, in the OpenSecureChannel SenderCertificate and in the CreateSession clientCertificate (`SecurityConfiguration.SendCertificateChain` is true by default; the adapter keeps the default). OPC 10000-6 (v1.05) 6.2.6 lets an application send a chain wherever it passes a Certificate and requires the receiver to accept one in any field with a DER encoded Certificate; 6.7.2.3 lets the SenderCertificate carry the chain. The async-opcua 0.19.0 server parses the SenderCertificate as exactly one certificate and closes the connection with `BadCertificateInvalid` ("Transport error"); the asyncua 2.2.0 server takes the chain on the channel but parses the CreateSession clientCertificate as one certificate, and the exception becomes a `BadInternalError` ServiceFault. Neither is the endpoint check, the host name or the test PKI: the same client identity establishes the channel with open62541, milo, node-opcua and o6-python. Both are known deviations now (below).
+- `scripts/features.sh` `run_verify_endpoints`: the SignAndEncrypt read runs against every server again, not only against an own server and the client's own stack.
+- `scripts/lib.sh`: a failed case of `run_secure_cases` or `run_verify_endpoints` prints the last 25 lines of the server container's log, so the server's side of a refused connection is in the CI log.
+
+### Tests
+
+- `tests/secure-cases.tsv`: `secure.basic256sha256-signandencrypt-read` with the dotnet client against open62541, node-opcua, async-opcua, asyncua and o6-python (until now milo only).
+
+### Known deviations
+
+- Added: `async-opcua-sender-certificate-chain` (async-opcua 0.19.0 server: an OpenSecureChannel request whose SenderCertificate is a chain is refused with `BadCertificateInvalid`) and `asyncua-create-session-certificate-chain` (asyncua 2.2.0 server: a CreateSession whose clientCertificate is a chain fails with `BadInternalError`), each for the dotnet client. docs/COMPATIBILITY.md.
+
+The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged. No adapter behaviour changed.
+
+Every adapter reports version 0.26.1 (`make check-release VERSION=v0.26.1`).
+
+---
+
 ## v0.26.0
 
 **Date:** 2026-12-10

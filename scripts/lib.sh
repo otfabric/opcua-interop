@@ -286,6 +286,16 @@ judge() {
         return 0
     fi
     fail "${client}->${server}: ${id}: want exit ${want} and ${expect:0:200}; got exit ${rc}: ${doc:0:400}"
+    server_log_tail
+}
+
+# server_log_tail: after a failure, the end of the log of the server container a runner
+# names in JUDGE_SERVER (a local of run_secure_cases and run_verify_endpoints), so that
+# the server's side of a refused connection is in the CI log.
+server_log_tail() {
+    [[ -n "${JUDGE_SERVER:-}" ]] || return 0
+    log "last lines of the server log (${JUDGE_SERVER}):"
+    docker logs --tail 25 "${JUDGE_SERVER}" 2>&1 | sed 's/^/    /' >&2 || true
 }
 
 # finish_known_bugs: a deviation a run covered and did not see is stale.
@@ -410,8 +420,9 @@ secure_names() {
 # the adapters; each server named there runs once, with its identity.
 run_secure_cases() {
     local scope="$1" server client name host url id clients servers want expect op doc rc cert started me o args; shift
+    local JUDGE_SERVER=""
     for server in "$@"; do
-        started=""
+        started=""; JUDGE_SERVER=""
         while IFS=$'\t' read -r id clients servers want expect op; do
             [[ -z "${id}" || "${id}" == \#* ]] && continue
             secure_names "${servers}" "${server}" || continue
@@ -438,6 +449,7 @@ run_secure_cases() {
                         --pki-dir "/pki/${cert}/pki" ${ecc[@]+"${ecc[@]}"} || break 2
                     url=$(url_of "${host}")
                     started=1
+                    JUDGE_SERVER="${name}"
                 fi
                 at "${id}" "${client}" "${server}"
                 me=$(identity_of "${client}" client)
