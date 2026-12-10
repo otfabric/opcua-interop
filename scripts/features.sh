@@ -269,7 +269,8 @@ run_transports() {
     local c="$1" s="$2" name="tls-${RUN_ID}" out cert host scheme url
     local node="${MODEL}Scalar.Int32" user=(--username test-user --password test-password)
     prepare_pki
-    cert=$(identity_of "${s}" server); host=$(server_host "${s}" "${name}")
+    cert=$(identity_of "${s}" server)
+    if is_own "${s}"; then host=host.docker.internal; else host="${s}"; fi
     log "features: ${c} client, ${s} server over opc.https and opc.wss"
     server_up "${name}" "${s}" --host "${host}" --certificate "/pki/${cert}/cert.crt" --private-key "/pki/${cert}/cert.key" \
         --pki-dir "/pki/${cert}/pki" --https-port 4843 --wss-port 4844 || return 0
@@ -319,12 +320,17 @@ run_json_transports() {
 # 9): the client compares the GetEndpoints list it selected its endpoint from with the
 # serverEndpoints of CreateSession (OPC 10000-4 5.7.2.2), over opc.tcp and, where both
 # sides have them, opc.https and opc.wss. A difference fails the connection
-# (Bad_SecurityChecksFailed), so a read proves the lists agree.
+# (Bad_SecurityChecksFailed), so a read proves the lists agree. A reference server is
+# reached by its adapter name, which its certificate carries (the client may compare the
+# host name of a TLS certificate). The read with SignAndEncrypt runs against an own server
+# and the client's own stack only: the lists are compared on every channel, and the
+# secure channel of a client to the other reference servers is not established here.
 run_verify_endpoints() {
     local c="$1" s="$2" name="vep-${RUN_ID}" out cert host scheme url rc
     local node="${MODEL}Scalar.Int32" verify=(--verify-server-endpoints) ports=()
     prepare_pki
-    cert=$(identity_of "${s}" server); host=$(server_host "${s}" "${name}")
+    cert=$(identity_of "${s}" server)
+    if is_own "${s}"; then host=host.docker.internal; else host="${s}"; fi
     if has_cap "${c}" client transport-https && has_cap "${s}" server transport-https; then ports+=(--https-port 4843); fi
     if has_cap "${c}" client transport-wss && has_cap "${s}" server transport-wss; then ports+=(--wss-port 4844); fi
     log "features: ${c} client, ${s} server, CreateSession endpoints checked against GetEndpoints"
@@ -333,10 +339,12 @@ run_verify_endpoints() {
     url=$(url_of "${host}")
     out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" "${verify[@]}")
     check_known verify-endpoints.tcp-none-read "${c}" "${s}" "${READ_OK}" "${out}"
-    out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" "${verify[@]}" \
-        --security-policy Basic256Sha256 --security-mode SignAndEncrypt \
-        --certificate "/pki/$(identity_of "${c}" client)/cert.crt" --private-key "/pki/$(identity_of "${c}" client)/cert.key" --trust-list /pki/ca/ca.crt)
-    check_known verify-endpoints.tcp-basic256sha256-signandencrypt-read "${c}" "${s}" "${READ_OK}" "${out}"
+    if is_own "${s}" || [[ "${s}" == "${c}" ]]; then
+        out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" "${verify[@]}" \
+            --security-policy Basic256Sha256 --security-mode SignAndEncrypt \
+            --certificate "/pki/$(identity_of "${c}" client)/cert.crt" --private-key "/pki/$(identity_of "${c}" client)/cert.key" --trust-list /pki/ca/ca.crt)
+        check_known verify-endpoints.tcp-basic256sha256-signandencrypt-read "${c}" "${s}" "${READ_OK}" "${out}"
+    fi
     for scheme in https:4843 wss:4844; do
         [[ " ${ports[*]-} " == *" ${scheme#*:} "* ]] || continue
         url="opc.${scheme%:*}://${host}:${scheme#*:}${ENDPOINT_PATH}"
