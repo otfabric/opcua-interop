@@ -16,7 +16,8 @@ in its own tests. The contract has the operations: [docs/CONTAINER_CONTRACT.md](
 | Query | `query` where the stack serves it | no |
 | Historical events | `history-read-events`, `history-update-events` (forward, reverse, paging, filters, insert, replace, update, delete) | yes, for the pairs that declare them |
 | Alarms and conditions | `alarms` on `s=Alarms.InteropAlarm` | no |
-| Security | RSA policies, Sign and SignAndEncrypt, UserName tokens, X.509 user tokens (o6-python), untrusted certificates | yes, per [tests/secure-cases.tsv](tests/secure-cases.tsv) |
+| Security | RSA policies, Sign and SignAndEncrypt, UserName tokens, X.509 user tokens (o6-python, UA-.NETStandard), untrusted certificates | yes, per [tests/secure-cases.tsv](tests/secure-cases.tsv); X.509 user tokens UA-.NETStandard against itself |
+| CreateSession endpoint check (Part 4 §5.7.2.2) | `--verify-server-endpoints` on the UA-.NETStandard client | UA-.NETStandard client against every reference server over opc.tcp, against itself also over opc.https and opc.wss (`verify-endpoints.*`) |
 | ECC policies | open62541, both roles | open62541 against itself |
 | Certificate chains | `--no-certificate-chain`, chain validation | UA-.NETStandard against open62541 |
 | Certificate management (Part 12 push) | `push` | no |
@@ -40,6 +41,7 @@ these with scripted peers of its own.
 | The core services above | yes | yes | yes | yes | yes | yes | yes | endpoints, GDS only |
 | Deadband, served | yes | yes | yes | yes | yes | no | absolute only | no |
 | Reverse connect | yes | no | yes | no | yes | no | yes | no |
+| X.509 user tokens | no | no | no | yes | no | no | yes | no |
 | ECC policies | yes | no | no | no | no | no | no | no |
 | LDS and mDNS, served | yes | no | no | no | no | no | no | no |
 | Node management, served | yes | no | yes | yes | no | no | yes | no |
