@@ -85,6 +85,29 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.26.0
+
+**Date:** 2026-12-10
+**Previous release:** v0.25.0
+
+### Added
+
+- `dotnet` client: `--verify-server-endpoints` (`clientFeatures` `verify-server-endpoints`, a presence flag). The adapter gives the Session the GetEndpoints list it selected its endpoint from, and UA-.NETStandard 2.0.3 compares it with the serverEndpoints of CreateSession (OPC 10000-4 5.7.2.2; [UA-.NETStandard#5061](https://github.com/OPCFoundation/UA-.NETStandard/pull/5061), [#5093](https://github.com/OPCFoundation/UA-.NETStandard/pull/5093)): the endpoints of the channel's transport profile, by SecurityMode, SecurityPolicyUri, TransportProfileUri, SecurityLevel and UserIdentityTokens. A difference is exit 3, `BadSecurityChecksFailed`. Without the flag nothing changes: the adapter selects by `--security-policy` / `--security-mode`, and the list is not compared. The operations without a Session and `gds-pull` refuse the flag (exit 2). docs/CONTAINER_CONTRACT.md §9.
+- `scripts/features.sh` `run_verify_endpoints`: scenarios `verify-endpoints.tcp-none-read`, `verify-endpoints.tcp-basic256sha256-signandencrypt-read`, `verify-endpoints.https-read-username`, `verify-endpoints.wss-read-username` (where both sides have the transport) and `verify-endpoints.endpoints-is-refused`. `scripts/interop.sh` runs them for every client that declares the feature: against an own server in a run with an own stack, else against every reference server of the run; `scripts/smoke.sh` runs the dotnet client against its own server.
+- `dotnet` server and client: **X.509 user tokens** (`clientFeatures` and `serverFeatures` `x509-user-token`, `userTokenTypes` `X509`). A server with `--certificate` / `--private-key` offers an X.509 user token policy and registers the stack's `X509Authenticator` on the Users trust list (`trustedUser` / `issuerUser`, filled from `<pki-dir>/trusted` and `<pki-dir>/issuers`). 2.0.3 validates the user certificate against that list without auto-accepting it and checks the token signature ([UA-.NETStandard#5055](https://github.com/OPCFoundation/UA-.NETStandard/pull/5055)); an X.509 user is authenticated without fixture roles. The client takes `--user-certificate` / `--user-private-key` (both or neither, not with `--username`: exit 2; a certificate or key it cannot use: exit 6) and signs the token with that key.
+- `tests/secure-cases.tsv`: `secure.x509-user-token-basic256sha256`, `-aes256_sha256_rsapss` and `-untrusted-is-rejected` with the dotnet server (own and dotnet clients) and the dotnet client (own server). No ECC rows: the adapter has no ECC policy.
+- The `dotnet` self-test checks the new flags and capabilities. `schemas/capabilities.schema.json` accepts the client feature `verify-server-endpoints`.
+
+### Not added
+
+- An IssuedToken (JWT) policy on the dotnet server ([UA-.NETStandard#5115](https://github.com/OPCFoundation/UA-.NETStandard/pull/5115)). It needs more than adapter wiring: a JWT issuer and signing key in the test PKI, an audience, tokens with an expiry, and a client flag for issued tokens that neither the contract nor any adapter has.
+
+The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged; the contract documents `--user-certificate` / `--user-private-key` and `--verify-server-endpoints`.
+
+Every adapter reports version 0.26.0 (`make check-release VERSION=v0.26.0`).
+
+---
+
 ## v0.25.0
 
 **Date:** 2026-12-09
