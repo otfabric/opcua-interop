@@ -85,6 +85,23 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.26.2
+
+**Date:** 2026-12-17
+**Previous release:** v0.26.1
+
+### Changed
+
+- The own go-opcua image (`own/go-opcua`) builds with go-opcua v1.96.0 (was v1.53.0). Across these releases the go-opcua server runs the application's callbacks off its own locks with deadlines, and keeps admission capacity for audit events. The image's command line, capabilities and results format are unchanged.
+- Adapter dependency updates: async-opcua adapter chrono 0.4.46, env_logger 0.11.13, serde 1.0.230, serde_json 1.0.157 and rand 0.10.5; node-opcua adapter @types/node 24.19.5.
+- The repository follows otfabric/engineering policy 1.11 (was 1.9). TESTING.md describes the test tiers, the own image, coverage and CI.
+
+The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged. No adapter behaviour changed.
+
+Every adapter reports version 0.26.2 (`make check-release VERSION=v0.26.2`).
+
+---
+
 ## v0.26.1
 
 **Date:** 2026-12-10
