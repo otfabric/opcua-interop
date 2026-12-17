@@ -199,6 +199,6 @@ Limits of the public API of go-opcua, or of this adapter:
   with a subscriber that configures none (`any_version` in `scripts/pubsub-smoke.sh`).
 
 The deviations above were recorded with go-opcua v1.50.0 and their file:line citations
-checked against go-opcua v1.96.0, which the adapter builds against since 2026-12-17; the
+checked against go-opcua v1.96.3, which the adapter builds against since 2026-12-17; the
 deviations are rechecked with the next run of the own image. The other deviations of the versions under test are in
 [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).

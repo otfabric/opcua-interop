@@ -45,7 +45,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 
 | Field | Meaning |
 |-------|---------|
-| `adapter.version` | the release, e.g. `0.27.0` (the same for every adapter) |
+| `adapter.version` | the release, e.g. `0.27.1` (the same for every adapter) |
 | `clientOperations` | the `client` subcommands the image has |
 | `clientFeatures` | optional client-side features (strings below) |
 | `serverFeatures` | optional server-side features (strings below) |

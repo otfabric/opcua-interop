@@ -4,7 +4,7 @@ Version: **1.2**
 
 | Version | Change |
 |---------|--------|
-| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) `--verify-server-endpoints` (0.26.0) and the server flag `--no-none-endpoint` (0.27.0). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
+| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) `--verify-server-endpoints` (0.26.0) and the server flag `--no-none-endpoint` (0.27.1). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
 | 1.1 | Additive, `schemaVersion` `"1.1"` in every document: an ExtensionObject that the stack decoded has the member `structure` (§7.1, clientFeatures `structured-values`), its `dataTypeName` comes from every adapter that decoded it, `typeId`, `encoding` and `body` are left out when they cannot be established, and `endpoints` reports `serverCertificate` (§4). The schemas accept `"1.0"` and `"1.1"`; a consumer that reads 1.0 documents reads 1.1 documents unchanged unless it compares `schemaVersion` or rejects unknown members. |
 | 1.0 | Only moved since it was published as `docs/CLIENT_CONTRACT.md`: section 13 is now [CAPABILITIES.md](CAPABILITIES.md), the other sections keep their numbers and text. No command, flag or JSON document changed, so the version stays 1.0.`schemas/client-result.schema.json` now accepts what the released images already send (`serverTimestamp` of a read, `securityLevel` and `userIdentityTokens` of an endpoint, the adapter `otfabric`, a subscribe result that fits two result shapes). |
 
@@ -2706,7 +2706,7 @@ address space, and it has its own capability document. Its
 
 | Field | Value |
 |-------|-------|
-| `adapter` | `{"name": "dotnet-gds", "version": "0.27.0"}` (also the server's BuildInfo SoftwareVersion) |
+| `adapter` | `{"name": "dotnet-gds", "version": "0.27.1"}` (also the server's BuildInfo SoftwareVersion) |
 | `stack` | `{"name": "opcfoundation-uanetstandard", "version": "2.0.3"}` |
 | `clientOperations` | `["endpoints", "gds-pull"]` |
 | `clientFeatures` | `["application-uri"]` |

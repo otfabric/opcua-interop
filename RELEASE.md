@@ -85,6 +85,17 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.27.1
+
+**Date:** 2026-12-17
+**Previous release:** v0.27.0
+
+### Changed
+
+- own/go-opcua: builds against go-opcua v1.96.3 (was v1.96.0). v1.96.3 starts a client's reads of the server state only once Connect has read the namespace table; v1.96.1 and v1.96.2 change documentation and tests only. The go-opcua file:line citations in `own/go-opcua/README.md` are in files these releases do not change.
+
+---
+
 ## v0.27.0
 
 **Date:** 2026-12-17
