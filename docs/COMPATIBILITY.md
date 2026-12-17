@@ -37,7 +37,7 @@ issue. It never changes a pin.
 the pair, the pinned version, the signature it must show and pinned evidence. A
 case it explains is reported as `known-difference`, never as a pass. A signature
 that does not match is a failure, and so is an entry that no longer reproduces,
-except the one marked as depending on timing.
+except the entries marked `may-pass`, which depend on timing.
 
 | Waiver | Stack | What happens | Specification |
 |--------|-------|--------------|---------------|
@@ -105,28 +105,21 @@ Test directions:
 | node-opcua client → Go server | go-opcua |
 | Go client → opcua-asyncio server | go-opcua |
 | opcua-asyncio client → Go server | go-opcua |
+| Go client → o6-python server | go-opcua |
+| o6-python client → Go server | go-opcua |
+| Go GDS pull client → UA-.NETStandard GDS (`dotnet-gds`) | go-opcua |
 
 ## Versioning
 
 | Version type | Location |
 |---|---|
-| Repository release | Git tag and image tag — **`v0.9.0`** |
-| Adapter capabilities version | `print-capabilities` → `adapter.version` — **`0.9.0`**, the same for every adapter (must match the tag) |
+| Repository release | Git tag and image tag, e.g. **`v0.26.3`** |
+| Adapter capabilities version | `print-capabilities` → `adapter.version`, the same for every adapter (must match the tag) |
 | Upstream stack version | Image label and `print-capabilities` → `stack.version` |
 | Fixture schema version | `schemaVersion` field in every fixture |
 
-Released tags: `v0.1.0` … `v0.7.0`, `v0.8.0`, `v0.8.1`, `v0.8.2`, `v0.9.0`
-([releases](https://github.com/otfabric/opcua-interop/releases)).
-`v0.6.0` moved the reference stacks to open62541 v1.5.9 / Eclipse Milo 1.1.8 and added
-`register-nodes`, `node-management` and `--channel-lifetime-ms`. `v0.7.0` adds
-DataChangeFilter deadbands, reverse connect, the ECC security policies, LDS / mDNS
-discovery and the JSON / XML `codec` command, and declares optional features in
-`print-capabilities` (`clientFeatures`, `serverFeatures`, `codec`). `v0.8.0` adds
-OPC UA PubSub (Part 14) to the open62541 adapter (`--pubsub-config`, UDP / MQTT,
-UADP / JSON, message security, SKS, `codec pubsub-*`, `print-capabilities` →
-`pubsub`), the baseline fixture's `PubSub` folder and an MQTT broker. `v0.9.0` adds four
-reference stacks: async-opcua (Rust), the OPC Foundation UA-.NETStandard (C#), node-opcua
-(TypeScript) and opcua-asyncio (Python) (`opcua-interop-{async-opcua,dotnet,node-opcua,asyncua}`). Every change to the
+The released tags are on the [releases](https://github.com/otfabric/opcua-interop/releases)
+page; what each one changed is in [`RELEASE.md`](../RELEASE.md). Every change to the
 adapter surface gets a new tag; published tags are not moved. Release notes and the release procedure: [`RELEASE.md`](../RELEASE.md).
 
 ## Security verification
@@ -148,7 +141,7 @@ consumer owns the compatibility claims of a library (REQUIREMENTS.md R1).
 - Secure endpoint advertisement driven by fixture `securityProfiles`
 - Trust list validation via open62541 `UA_ServerConfig_setDefaultWithSecurityPolicies`
 - Trust list validation via Milo `FileBasedTrustListManager` + `DefaultServerCertificateValidator`
-- node-opcua (v0.9.0): trust by the CA in `<pki-dir>/trusted/certs` with its CRL; RSA profiles and UserName tokens, no ECC in node-opcua 2.187
+- node-opcua (v0.9.0): trust by the CA in `<pki-dir>/trusted/certs` with its CRL; RSA profiles and UserName tokens, no ECC in node-opcua 2.192.0
 - async-opcua (v0.9.0): the stack trusts exact certificates only, so the server trusts the certificates listed in `<pki-dir>/trusted/certs` and the client checks the server certificate against `--trust-list` itself (exact match or issued by a listed CA); RSA profiles and UserName tokens verified in both directions against go-opcua, ECC not available in async-opcua 0.19
 - UA-.NETStandard (v0.9.0): trust list validation via the stack's directory certificate stores (`--pki-dir`
   `trusted/` / `issuers/`, rejected certificates under `rejected/`)

@@ -20,7 +20,7 @@ framework.
 
 - R1.1 This repository does not import, build, link against or depend on any
   library under test, and contains no test logic or expectation specific to
-  one. The one exception is `own/` with its workflow: images of OT Fabric's own stacks, published for others to test against (`own/go-opcua/README.md`). The rest of the repository does not know them, and they are not part of a release.
+  one. The one exception is `own/` with its workflow: images of OT Fabric's own stacks, published for others to test against (`own/go-opcua/README.md`). The rest of the repository knows them only as adapters (the `own` and `own-server` needs of `tests/cases.tsv`, the server `otfabric` of `tests/known-bugs.tsv`), and they are not part of a release.
 - R1.2 A consumer depends on published images, the documented contract and the
   test PKI script `certs/generate.sh`.
 - R1.3 No third-party code from here is copied into a consumer, and the
@@ -48,7 +48,8 @@ framework.
   | P1 | async-opcua | Rust | yes |
   | P1 | node-opcua | TypeScript | yes |
   | P1 | opcua-asyncio | Python | yes |
-  | P1 | UA-.NETStandard GDS | C# | no: the engine of UA-.NETStandard, a separate image for the Part 12 pull model |
+  | P1 | UA-.NETStandard GDS | C# | yes, of OT Fabric's stack; the engine of UA-.NETStandard, a separate image for the Part 12 pull model |
+  | P1 | o6-python | Python | yes, of OT Fabric's stack; its core is open62541, so not independent of the `open62541` adapter |
 
 - R2.2 Each is its own image. No image contains two implementations.
 - R2.3 An adapter on another adapter's protocol engine says so and does not count

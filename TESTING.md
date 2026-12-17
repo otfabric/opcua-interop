@@ -9,7 +9,7 @@ in [docs/CONTAINER_CONTRACT.md](docs/CONTAINER_CONTRACT.md).
 | Tool | Used by | When it is missing |
 |------|---------|--------------------|
 | Docker | `make images`, `smoke`, `interop`, `pubsub`, `documents` | `scripts/lib.sh` stops with "missing required tool" (exit 2) |
-| `jq`, `python3` | the self-test scripts | same |
+| `jq`, `python3`, `openssl` | the self-test scripts (`openssl` for the test PKI of `certs/generate.sh` and the certificate cases of `scripts/features.sh`) | same |
 | `jsonschema` (Python) | `make validate`, `make documents` | the validator runs in a `python:3.12-slim` container instead |
 | `shellcheck` | `make lint` | runs in the `koalaman/shellcheck` container instead |
 
@@ -23,7 +23,7 @@ declare is reported as unsupported, not as a pass.
 |---------|--------------|
 | `make validate` | `scripts/check-versions.sh`, the RELEASE.md notes of the newest version, the Python unit tests (`scripts/test_*.py`), and every fixture against its schema and the cross-field rules |
 | `make lint` | shellcheck over `scripts/*.sh` and `certs/generate.sh` |
-| `make images` | builds every adapter image for the host architecture; each Dockerfile runs that image's own tests |
+| `make images` | builds every adapter image for the host architecture; the Dockerfiles of milo, async-opcua, asyncua, node-opcua, o6-python and the own image run their unit tests in the build (open62541, dotnet and dotnet-gds have none of their own); every image's `test` command runs in `make smoke` |
 | `make smoke` | the container-contract smoke test of each adapter against itself (`scripts/smoke.sh`) |
 | `make interop` | every client against every server (`scripts/interop.sh`; `INTEROP_ADAPTERS` leaves out `dotnet-gds`) |
 | `make pubsub` | the PubSub self-tests of the open62541 set and the UA-.NETStandard set, with a Mosquitto broker |
@@ -58,8 +58,10 @@ longer reproduces, or when nothing passed.
 `own/go-opcua` is not part of a harness release ([own/go-opcua/README.md](own/go-opcua/README.md)).
 Its Go tests run with `go test ./...` in that directory. The image and its
 self-tests against the reference images of the latest harness release:
-`make -f own/go-opcua/Makefile image check`. The Own go-opcua workflow does
-the same with the latest go-opcua release.
+`make -f own/go-opcua/Makefile image check`. The Own go-opcua workflow
+(`own-go-opcua.yml`, dispatched by hand) builds the image with the latest
+go-opcua release and runs the self-tests of the latest harness tag, not those
+of `main`.
 
 ## Coverage and fuzzing
 

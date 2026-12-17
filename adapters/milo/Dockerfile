@@ -17,16 +17,23 @@ COPY adapters/milo/pom.xml .
 RUN mvn -B dependency:go-offline -q ${MILO_VERSION:+-Dmilo.version=${MILO_VERSION}}
 
 COPY adapters/milo/src/ src/
-RUN mvn -B package -DskipTests ${MILO_VERSION:+-Dmilo.version=${MILO_VERSION}} && \
+# FixtureLoaderTest reads the baseline fixture at ../fixtures from /build.
+COPY fixtures/baseline/fixture.json /fixtures/baseline/fixture.json
+# The JUnit tests of the adapter run here, as the other images run theirs.
+RUN mvn -B package ${MILO_VERSION:+-Dmilo.version=${MILO_VERSION}} && \
     cp target/opcua-interop-milo-*.jar target/opcua-interop-milo.jar
 
 # Stage 2: runtime
 FROM ${BASE_REGISTRY}/eclipse-temurin:25-jre-jammy@${TEMURIN_JRE_DIGEST} AS runtime
 
-RUN mkdir -p /app /run/opcua-interop
+RUN useradd --system --uid 10001 --create-home --home-dir /home/opcua \
+         --shell /usr/sbin/nologin opcua \
+    && mkdir -p /app /run/opcua-interop \
+    && chown opcua:opcua /run/opcua-interop
 
 COPY --from=builder /build/target/opcua-interop-milo.jar /app/opcua-interop-milo.jar
 
+USER opcua
 EXPOSE 4840
 
 ENTRYPOINT ["java", "-jar", "/app/opcua-interop-milo.jar"]

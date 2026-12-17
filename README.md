@@ -56,7 +56,7 @@ implementation behave that way; the consumer decides what to assert.
 
 ## Quick start
 
-Needs Docker, `jq`, and `openssl` >= 1.1 for the test PKI.
+Needs Docker, `jq`, `python3`, and `openssl` >= 1.1 for the test PKI.
 
 ```sh
 make images      # build the adapter images for this machine
@@ -153,7 +153,7 @@ opcua-interop/
 ├── certs/               test PKI: generate.sh, generated test-pki/ (git-ignored)
 ├── fixtures/
 │   ├── schema/          JSON Schema of the fixture format
-│   ├── baseline/ gds/ subscriptions/ methods/ security/ edge-cases/
+│   ├── baseline/ gds/
 │   └── pubsub/          PubSub configurations and the MQTT broker configuration
 ├── own/go-opcua/        the one image of OT Fabric's own stack, not in a release
 ├── schemas/             JSON Schemas of the capability and client result documents, interop-result-v1

@@ -28,7 +28,7 @@ done
 # ---- every version of an implementation occurs in its pinned_in files ----
 while IFS=$'\t' read -r name value files; do
     # shellcheck disable=SC2086
-    if cat ${files} | grep -qF -- "${value}"; then echo "ok   ${name} version: ${value}"
+    if grep -qF -- "${value}" < <(cat ${files}); then echo "ok   ${name} version: ${value}"
     else bad "${name}: version ${value} is not in ${files}"; fi
 done < <(awk '
     /^implementations:/ { on = 1; next }

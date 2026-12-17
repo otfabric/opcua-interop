@@ -13,10 +13,6 @@ from the same file; this document says what "equivalent" is.
 |---------|------------|
 | `baseline` | Scalars, access, browse, methods, subscriptions, events, history, alarms: the fixture of the self-tests |
 | `gds` | The baseline plus the GDS administrator `gds-admin` (`dotnet-gds`) |
-| `subscriptions` | Dynamic values and subscriptions |
-| `methods` | Methods |
-| `security` | Security policies |
-| `edge-cases` | Edge cases and stress |
 
 `fixtures/pubsub/` is not an address space: it holds the [PubSub configurations](#pubsub-opc-ua-part-14)
 and the MQTT broker configuration, mounted at run time.
@@ -30,7 +26,7 @@ and the MQTT broker configuration, mounted at run time.
 
 ## Baseline fixture
 
-The baseline fixture defines the primary interoperability address space. Both adapters (open62541 and Milo) must construct an equivalent namespace from this single file.
+The baseline fixture defines the primary interoperability address space. Every adapter must construct an equivalent namespace from this single file.
 
 ## Address space layout
 
@@ -380,17 +376,17 @@ JSON, SignAndEncrypt with a static key, SKS pull):
 docker network create pubsub
 docker run -d --name pubsub-subscriber --network pubsub \
   -v "$PWD/fixtures:/fixtures:ro" -v "$PWD/fixtures/pubsub:/pubsub:ro" \
-  ghcr.io/otfabric/opcua-interop-open62541:v0.8.0 server \
+  ghcr.io/otfabric/opcua-interop-open62541:v0.26.3 server \
   --fixture /fixtures/baseline/fixture.json --pubsub-config /pubsub/udp-unicast-subscriber.json
 docker run -d --name pubsub-publisher --network pubsub \
   -v "$PWD/fixtures:/fixtures:ro" -v "$PWD/fixtures/pubsub:/pubsub:ro" \
-  ghcr.io/otfabric/opcua-interop-open62541:v0.8.0 server \
+  ghcr.io/otfabric/opcua-interop-open62541:v0.26.3 server \
   --fixture /fixtures/baseline/fixture.json --pubsub-config /pubsub/udp-unicast-publisher.json
 # write on the publisher, read the subscriber's TargetVariable
-docker run --rm --network pubsub ghcr.io/otfabric/opcua-interop-open62541:v0.8.0 client write \
+docker run --rm --network pubsub ghcr.io/otfabric/opcua-interop-open62541:v0.26.3 client write \
   --endpoint opc.tcp://pubsub-publisher:4840/opcua-interop \
   --node 'nsu=urn:otfabric:opcua-interop:model;s=PubSub.Int32' --type Int32 --value 42
-docker run --rm --network pubsub ghcr.io/otfabric/opcua-interop-open62541:v0.8.0 client read \
+docker run --rm --network pubsub ghcr.io/otfabric/opcua-interop-open62541:v0.26.3 client read \
   --endpoint opc.tcp://pubsub-subscriber:4840/opcua-interop \
   --node 'nsu=urn:otfabric:opcua-interop:model;s=PubSub.Int32'
 ```

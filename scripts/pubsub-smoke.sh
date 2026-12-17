@@ -116,7 +116,7 @@ docker network create "${NET}" >/dev/null
 client() {
     local raw rc=0
     raw=$(docker run --rm --network "${NET}" ${TMP:+-v "${TMP}/pki:/pki"} "${CLIENT_IMG}" client "$@" 2>/dev/null) || rc=$?
-    printf '%s\n' "${raw}" | grep -m1 '^{' || printf '%s\n' "${raw}"
+    grep -m1 '^{' <<<"${raw}" || printf '%s\n' "${raw}"
     return ${rc}
 }
 
@@ -200,7 +200,7 @@ stop_servers() {
 
 ensure_mosquitto() {
     local name="pubsub-smoke-mosquitto-$$"
-    if docker ps --format '{{.Names}}' | grep -qx "${name}"; then return; fi
+    if grep -qx "${name}" < <(docker ps --format '{{.Names}}'); then return; fi
     CONTAINERS+=("${name}")
     docker run -d --name "${name}" --network "${NET}" --network-alias mosquitto \
         -v "${EXAMPLES}/mosquitto.conf:/mosquitto-interop.conf:ro" \
@@ -792,10 +792,10 @@ scenario_codec_cross() {
         args=(); [[ "${names[i]}" == uadp-rawdata ]] && args=(--metadata "${md}")
         for from in "${here_img}|${ADAPTER}|${peer_img}|${peer}" "${peer_img}|${peer}|${here_img}|${ADAPTER}"; do
             IFS='|' read -r enc_img enc_name dec_img dec_name <<<"${from}"
-            enc=$(docker run --rm "${enc_img}" client codec "pubsub-${kind}-encode" --document "${docs[i]}" 2>/dev/null | grep -m1 '^{' | jq -r '.results[0].encoded // empty') || true
+            enc=$(grep -m1 '^{' < <(docker run --rm "${enc_img}" client codec "pubsub-${kind}-encode" --document "${docs[i]}" 2>/dev/null) | jq -r '.results[0].encoded // empty') || true
             at "codec-cross.${names[i]}.${enc_name}-to-${dec_name}"
             if [[ -z "${enc}" ]]; then fail "codec-cross ${names[i]}: ${enc_name} did not encode"; continue; fi
-            out=$(docker run --rm "${dec_img}" client codec "pubsub-${kind}-decode" --document "${enc}" ${args[@]+"${args[@]}"} 2>/dev/null | grep -m1 '^{') || true
+            out=$(grep -m1 '^{' < <(docker run --rm "${dec_img}" client codec "pubsub-${kind}-decode" --document "${enc}" ${args[@]+"${args[@]}"} 2>/dev/null)) || true
             # The decoder sees what was written: every field value and the writer id.
             filter=$(jq -cn --argjson d "${docs[i]}" '$d.messages[0] | [.dataSetWriterId, (.fields | map(.value))]')
             expect "codec-cross ${names[i]}: ${enc_name} encodes, ${dec_name} decodes" \

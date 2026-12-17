@@ -2,7 +2,7 @@
 
 [opcua-asyncio](https://github.com/FreeOpcUa/opcua-asyncio) (PyPI `asyncua`)
 **2.2.0** on CPython **3.15.0** (`python:3.15.0-slim-trixie`, pinned by
-digest), adapter version **0.9.0**, image `ghcr.io/otfabric/opcua-interop-asyncua`.
+digest), adapter version **0.26.3** (the release), image `ghcr.io/otfabric/opcua-interop-asyncua`.
 It implements the CLI contract of `docs/CONTAINER_CONTRACT.md` (`server`,
 `client <subcmd>`, `print-capabilities`, `validate-fixture`, `test`); result
 envelopes carry `"adapter": "asyncua"`.
@@ -29,18 +29,18 @@ asyncua/
 
 Every dependency is a pure-Python or manylinux / abi3 wheel
 (`--only-binary=:all:`), so the image builds for linux/amd64 and linux/arm64
-without a compiler. Refreshing the lock (same Python as the image):
+without a compiler. Refreshing the lock (same Python as the image; the lock in the repository was last compiled for 3.14 and installs unchanged on 3.15):
 
 ```sh
-docker run --rm -v "$PWD:/w" -w /w python:3.14.9-slim-trixie sh -c \
-  'pip install -q uv==0.9.5 && uv pip compile requirements.in --universal --python-version 3.14 --generate-hashes -o requirements.txt'
+docker run --rm -v "$PWD:/w" -w /w python:3.15.0-slim-trixie sh -c \
+  'pip install -q uv==0.9.5 && uv pip compile requirements.in --universal --python-version 3.15 --generate-hashes -o requirements.txt'
 ```
 
 ## Build and run
 
 ```sh
 make image-asyncua                     # ghcr.io/otfabric/opcua-interop-asyncua:dev
-make run-asyncua                       # server with the baseline fixture on port 4845
+make run-asyncua                       # server with the baseline fixture on 127.0.0.1:4840 (PORT=…)
 docker run --rm ghcr.io/otfabric/opcua-interop-asyncua:dev print-capabilities
 docker run --rm ghcr.io/otfabric/opcua-interop-asyncua:dev \
     client read --endpoint opc.tcp://host.docker.internal:4840 --node 'ns=0;i=2259'

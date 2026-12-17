@@ -42,9 +42,12 @@ and `docker run --rm <image> version` prints the versions.
 
 ## Why it is apart from the other adapters
 
-Nothing under `adapters/`, `scripts/`, `tests/` or the top-level `Makefile` knows
-the library under test: the scripts take the image from `ADAPTER_IMAGE_otfabric`
-and recognise it by its capabilities. This directory and
+Nothing under `adapters/`, `scripts/` or the top-level `Makefile` knows the
+library under test: the scripts take the image from `ADAPTER_IMAGE_otfabric`
+and recognise it by its capabilities. `tests/` names it only as an adapter:
+the cases that need an own stack on one side (`own`, `own-server` in
+`tests/cases.tsv`) and the deviations of a reference against the server
+`otfabric` (`tests/known-bugs.tsv`). This directory and
 `.github/workflows/own-go-opcua.yml` are the one exception.
 
 No release loop can form (`otfabric/engineering` ADR-0012). This image is built
@@ -90,8 +93,8 @@ never as a pass.
 | Events (`event-subscribe`, `--of-type`, `--min-severity`) | yes | yes | every reference |
 | Alarms (`alarms`, the fixture of docs/FIXTURES.md) | yes | yes | open62541, dotnet, node-opcua servers; every client with `alarms` |
 | ECC policies (nistP256, nistP384, brainpool, curve25519, curve448, AEAD), UserName over ECC | yes | yes | open62541 |
-| X.509 user tokens | yes | yes | itself only: no reference declares them |
-| Reverse connect | yes | yes | open62541, async-opcua, node-opcua |
+| X.509 user tokens | yes | yes | dotnet, o6-python |
+| Reverse connect | yes | yes | open62541, async-opcua, node-opcua, asyncua (server), o6-python |
 | opc.https, opc.wss | yes | yes | dotnet |
 | `codec` JSON, verbose JSON, XML | yes | - | open62541, milo, dotnet documents |
 | Push: trust lists, CSR, UpdateCertificate, ApplyChanges, rejected list, 1.05 methods, transaction diagnostics, `--group` (Application, Https, UserToken) | yes | yes | client: open62541, dotnet, node-opcua servers. Server: every client with `push`. Self-signed, delete, update, reset: itself only |
@@ -112,9 +115,10 @@ never as a pass.
 An image of a go-opcua version lacks what that version's adapter did not have when
 it was built: read `print-capabilities`.
 
-Flags only this image has: `--user-certificate`, `--user-private-key` (client, an
-X.509 user token), `--ecc-dir` (server, one certificate per curve under
-`<dir>/ecc-<curve>/`). Flags of the features left out are refused with exit code 2.
+Flags of this image that only some others have: `--user-certificate`,
+`--user-private-key` (client, an X.509 user token; also dotnet and o6-python),
+`--ecc-dir` (server, one certificate per curve under `<dir>/ecc-<curve>/`;
+also open62541). Flags of the features left out are refused with exit code 2.
 
 A fixture user with the role `DiscoveryAdmin` or `CertificateAuthorityAdmin`
 (`fixtures/gds/fixture.json`) makes the server a GDS, on top of its fixture: no flag
@@ -179,7 +183,7 @@ Limits of the public API of go-opcua, or of this adapter:
   `Client.HistoryReadRawModified` always asks for both.
 - The `--trust-list` of opc.https and opc.wss checks the chain, not the host name,
   as the contract asks (the test certificates name other hosts).
-- No GDS that pushes by itself: `gds.Client` (`gds/gds.go:91`) is what `client push` uses,
+- No GDS that pushes by itself: `gds.Client` (`gds/gds.go:93`) is what `client push` uses,
   and nothing in `gds/gdsserver` calls it. The contract has no such operation either.
 - The trust list served by push is one list for the three certificate groups, the one
   of `<pki-dir>`.
@@ -191,9 +195,10 @@ Limits of the public API of go-opcua, or of this adapter:
   (`pubsub/uadp/decode.go:342`), so `reencoded` has none either.
 - MQTT 3.1 is refused: go-opcua has 3.1.1 and 5.0 (`pubsub/builders.go:103`).
 - A reader with a configured MajorVersion drops other versions
-  (`pubsub/subscriber.go:1169`), and open62541 generates its own: its publisher runs
+  (`pubsub/subscriber.go:1185`), and open62541 generates its own: its publisher runs
   with a subscriber that configures none (`any_version` in `scripts/pubsub-smoke.sh`).
 
-The deviations above were recorded with go-opcua v1.50.0; the adapter builds against
-go-opcua v1.53.0 since 2026-12-04 and they are rechecked with the next run of the own image. The other deviations of the versions under test are in
+The deviations above were recorded with go-opcua v1.50.0 and their file:line citations
+checked against go-opcua v1.96.0, which the adapter builds against since 2026-12-17; the
+deviations are rechecked with the next run of the own image. The other deviations of the versions under test are in
 [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).

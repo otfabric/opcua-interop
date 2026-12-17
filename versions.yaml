@@ -5,7 +5,7 @@
 # No source archive hash is recorded: package registries and the open62541
 # tag are the pins; the open62541 build checks that the tag is tag_commit.
 
-interop_version: "0.26.2"
+interop_version: "0.26.3"
 contract_version: "1.2"        # docs/CONTAINER_CONTRACT.md, schemaVersion of every document
 fixture_schema: "1.0"          # fixtures/schema/opcua-fixture.schema.json
 
@@ -71,7 +71,9 @@ implementations:
     version: "2.0.3"
     license: "LicenseRef-OPC-Foundation-MIT-1.00"
     language: "C#"
+    # Independent of OT Fabric's stack; the engine of the dotnet adapter.
     independent_engine: true
+    engine: "UA-.NETStandard"
     roles: [gds-server, gds-client]
     pinned_in:
       - adapters/dotnet-gds/Dockerfile

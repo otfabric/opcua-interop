@@ -4,7 +4,7 @@ Version: **1.2**
 
 | Version | Change |
 |---------|--------|
-| 1.2 | Current. Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
+| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) and `--verify-server-endpoints` (0.26.0). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
 | 1.1 | Additive, `schemaVersion` `"1.1"` in every document: an ExtensionObject that the stack decoded has the member `structure` (§7.1, clientFeatures `structured-values`), its `dataTypeName` comes from every adapter that decoded it, `typeId`, `encoding` and `body` are left out when they cannot be established, and `endpoints` reports `serverCertificate` (§4). The schemas accept `"1.0"` and `"1.1"`; a consumer that reads 1.0 documents reads 1.1 documents unchanged unless it compares `schemaVersion` or rejects unknown members. |
 | 1.0 | Only moved since it was published as `docs/CLIENT_CONTRACT.md`: section 13 is now [CAPABILITIES.md](CAPABILITIES.md), the other sections keep their numbers and text. No command, flag or JSON document changed, so the version stays 1.0.`schemas/client-result.schema.json` now accepts what the released images already send (`serverTimestamp` of a read, `securityLevel` and `userIdentityTokens` of an endpoint, the adapter `otfabric`, a subscribe result that fits two result shapes). |
 
@@ -47,6 +47,7 @@ this contract. Changes that break it require a major schema version bump.
 | `alarms` | Alarms & Conditions (Part 9): ConditionRefresh on an event monitored item, then optionally Acknowledge / Confirm / AddComment on the refreshed condition |
 | `push` | Push certificate management (Part 12 §7, §15): read a certificate group's TrustList, AddCertificate / RemoveCertificate, GetCertificates, CreateSelfSignedCertificate, DeleteCertificate, UpdateCertificate, CreateSigningRequest, GetRejectedList, ResetToServerDefaults, ApplyChanges / CancelChanges, TransactionDiagnostics |
 | `query` | Query service set (Part 4 §5.9): QueryFirst for one NodeTypeDescription, then QueryNext with the continuation point until none is left |
+| `pubsub-discover` | PubSub discovery probe over UADP: DataSetMetaData or DataSetWriterConfiguration, dotnet (§14.13) |
 | `gds-pull` | GDS pull model (Part 12 §6, §7.9, §16), `dotnet-gds` (adapter 0.14.0) and asyncua, async-opcua, Milo, open62541 and dotnet (adapter 0.15.0): FindApplications / RegisterApplication, StartSigningRequest or StartNewKeyPairRequest, FinishRequest, GetCertificateGroups, GetTrustList + TrustList read, GetCertificateStatus, RevokeCertificate / CheckRevocationStatus, UnregisterApplication |
 
 Which of these (and which optional features) an image provides is declared by
@@ -71,9 +72,9 @@ refused with exit 2 / `error.category = "input"` — never silently ignored.
 | `--user-certificate <path>` / `--user-private-key <path>` | X509IdentityToken (Part 4 §7.40.5): the user certificate and its key (PEM or DER), both or neither, not with `--username` (exit 2). Adapters that declare the client feature `x509-user-token` (the own stack, o6-python, dotnet since adapter 0.26.0); every other adapter does not know the flags | — |
 | `--verify-server-endpoints` | A presence flag (dotnet, adapter 0.26.0, client feature `verify-server-endpoints`): the client compares the GetEndpoints list it selected its endpoint from with the serverEndpoints of CreateSession (§9) | off |
 | `--channel-lifetime-ms <n>` | Requested SecureChannel lifetime in ms; small values force SecurityToken renewals during the command | stack default |
-| `--application-uri <uri>` | Client ApplicationUri sent in CreateSession (open62541, async-opcua, dotnet, node-opcua, asyncua) | URI SAN of `--certificate`, else stack default |
+| `--application-uri <uri>` | Client ApplicationUri sent in CreateSession (open62541, async-opcua, dotnet, node-opcua, asyncua, o6-python) | URI SAN of `--certificate`, else stack default |
 | `--transport-encoding binary\|json` | The encoding of the Session on an `opc.wss://` or `opc.https://` endpoint (§9; `json`: dotnet, adapters that declare `transport-wss-json` / `transport-https-json`). Every other adapter takes `binary` only and refuses `json` (exit 2) | `binary` |
-| `--reverse-listen <port>` | Do not dial: listen on `<port>` and wait for the server's ReverseHello (open62541, async-opcua, node-opcua; see below) | — |
+| `--reverse-listen <port>` | Do not dial: listen on `<port>` and wait for the server's ReverseHello (open62541, async-opcua, node-opcua, o6-python; see below) | — |
 | `--reverse-timeout-ms <n>` | How long to wait for the reverse connection | 30000 |
 | `--reverse-server-uri <uri>` | Fail (exit 3, `BadServerUriInvalid`) unless the reverse-connected server's `ServerArray[0]` equals `<uri>` | — |
 
@@ -1760,7 +1761,7 @@ supplied. The server must exit with code 6.
 | `--certificate <path>` | Server application certificate (PEM or DER file) | — |
 | `--private-key <path>` | Server private key (PEM or DER file) | — |
 | `--ecc-dir <dir>` | open62541: directory with ECC application certificates `ecc-<curve>/cert.crt` + `cert.key` (an identity directory of the test PKI). Each ECC `securityProfile` of the fixture whose certificate exists gets an endpoint. Milo: accepted and ignored with a warning | — (no ECC endpoints) |
-| `--reverse-connect <url>` | open62541: dial `opc.tcp://<client-host>:<port>` and send ReverseHello; repeatable. Retried until the client is there and again after every disconnect. asyncua (adapter 0.25.0): the same, with asyncua's ReverseConnectManager; a URL that is not `opc.tcp://<host>[:<port>]` is exit 2. Milo: refused (exit 2) | — |
+| `--reverse-connect <url>` | open62541: dial `opc.tcp://<client-host>:<port>` and send ReverseHello; repeatable. Retried until the client is there and again after every disconnect. asyncua (adapter 0.25.0): the same, with asyncua's ReverseConnectManager; a URL that is not `opc.tcp://<host>[:<port>]` is exit 2. async-opcua, node-opcua and o6-python (`serverFeatures` `reverse-connect`): the same with their stack's reverse connect. Milo: refused (exit 2) | — |
 | `--reverse-connect-interval-ms <n>` | Retry interval of `--reverse-connect` | 1000 |
 | `--lds` | open62541: act as Local Discovery Server — ApplicationType `DiscoveryServer`, RegisterServer / RegisterServer2 accepted, FindServers lists registered servers, mDNS on, FindServersOnNetwork served. Milo: refused (exit 2) | off |
 | `--lds-cleanup-timeout <s>` | Seconds after which a registration that was not renewed is dropped (> 10) | 3600 |
@@ -1770,7 +1771,7 @@ supplied. The server must exit with code 6.
 | `--register-interval-ms <n>` | Re-registration period | 30000 |
 | `--https-port <n>` | UA-.NETStandard: also listen for `opc.https://<advertised-host>:<n><endpoint-path>` (Part 6 §7.4, https-uabinary, Kestrel). Needs `--certificate` / `--private-key`: the application certificate serves TLS. Without mutual TLS the stack offers SecurityPolicy None only and requires a UserName token (Anonymous is filtered out of HTTPS endpoints) | 0 (off) |
 | `--wss-port <n>` | UA-.NETStandard: also listen for `opc.wss://<advertised-host>:<n><endpoint-path>` (Part 6 §7.5, wss-uasc-uabinary, sub-protocol `opcua+uacp`). Needs `--certificate` / `--private-key`; SecurityPolicy None only (TLS protects the channel), Anonymous and UserName | 0 (off) |
-| `--pubsub-config <file>` | open62541: OPC UA PubSub (Part 14) configuration — a JSON file with a `PubSubConfigurationDataType`, security groups and SKS settings (§14). Applied after startup; the ready file is only written once it is applied; an invalid configuration exits 1. UA-.NETStandard: the same file on Opc.Ua.PubSub, without SKS and information model (§14.13). Milo, async-opcua, node-opcua, asyncua: refused (exit 2) | — |
+| `--pubsub-config <file>` | open62541: OPC UA PubSub (Part 14) configuration — a JSON file with a `PubSubConfigurationDataType`, security groups and SKS settings (§14). Applied after startup; the ready file is only written once it is applied; an invalid configuration exits 1. UA-.NETStandard: the same file on Opc.Ua.PubSub, without SKS and information model (§14.13). Milo, async-opcua, node-opcua, asyncua, o6-python: refused (exit 2) | — |
 | `--auditing` | UA-.NETStandard (adapter 0.15.0, `serverFeatures` `auditing`): ServerConfiguration AuditingEnabled, i.e. Server/Auditing true. The stack delivers audit events (AuditEventType subtypes) to event monitored items of sessions on SignAndEncrypt channels (and HTTPS) only. Other adapters: unknown flag | off |
 | `--no-certificate-chain` | UA-.NETStandard (`dotnet` and `dotnet-gds`, adapter 0.16.0, a presence flag): the ServerCertificate of GetEndpoints and of CreateSession is the application certificate alone (`SecurityConfiguration.SendCertificateChain = false`). By default it is the certificate followed by its issuers (Part 6 §6.2.3); the OpenSecureChannel SenderCertificate keeps the chain either way. For clients that take no chain (§16.3). Other adapters: unknown flag | off (chain) |
 
@@ -2466,7 +2467,7 @@ runtime, no SKS. The Milo adapter therefore refuses `--pubsub-config` and
 `codec pubsub-*` (exit 2, `error.category: "input"`) and declares
 `pubsub.supported: false`.
 
-### 14.13 UA-.NETStandard 2.0.1
+### 14.13 UA-.NETStandard 2.0.3
 
 Added in adapter **0.10.0**. The dotnet server runs the stack's PubSub runtime
 (NuGet `OPCFoundation.NetStandard.Opc.Ua.PubSub`, `.PubSub.Udp`,
@@ -2693,8 +2694,8 @@ TransactionDiagnostics themselves where the stack has no codec for them.
 Added in adapter **0.14.0** as a separate adapter, `dotnet-gds` (image
 `ghcr.io/otfabric/opcua-interop-dotnet-gds`, project `adapters/dotnet-gds/`): a Global
 Discovery Server and a GDS pull-model client on OPC Foundation
-UA-.NETStandard. Since adapter **0.15.0** it runs on UA-.NETStandard
-**2.0.1** (every `OPCFoundation.NetStandard.Opc.Ua.*` package pinned to
+UA-.NETStandard. Since adapter **0.26.0** it runs on UA-.NETStandard
+**2.0.3** (every `OPCFoundation.NetStandard.Opc.Ua.*` package pinned to
 exactly that version: Server, Client, Configuration, Gds.Server, Gds.Client —
 the 2.0 names of the Gds.Server.Common / Gds.Client.Common packages);
 adapter 0.14.0 ran on 1.5.378.182. It stays a project of its own, next to the
@@ -2704,8 +2705,8 @@ address space, and it has its own capability document. Its
 
 | Field | Value |
 |-------|-------|
-| `adapter` | `{"name": "dotnet-gds", "version": "0.15.0"}` (also the server's BuildInfo SoftwareVersion) |
-| `stack` | `{"name": "opcfoundation-uanetstandard", "version": "2.0.1"}` |
+| `adapter` | `{"name": "dotnet-gds", "version": "0.26.3"}` (also the server's BuildInfo SoftwareVersion) |
+| `stack` | `{"name": "opcfoundation-uanetstandard", "version": "2.0.3"}` |
 | `clientOperations` | `["endpoints", "gds-pull"]` |
 | `clientFeatures` | `["application-uri"]` |
 | `serverFeatures` | `["gds-pull"]` |
@@ -2943,7 +2944,7 @@ Good; otherwise `success` is false, `serviceResult` is the failing status,
 (including `BadUserAccessDenied` at ActivateSession for a wrong password) are
 exit 3, bad input exit 2 (§5).
 
-### 16.3 UA-.NETStandard 2.0.1 behaviour
+### 16.3 UA-.NETStandard 2.0.3 behaviour
 
 - The GDS server and client of 2.0.1 implement every Part 12 pull method the
   command uses, including CheckRevocationStatus and GetCertificates
@@ -3087,7 +3088,7 @@ recorded with `RecordEvent`), except where noted:
 | `update` of an unknown EventId and of `hist-evt-0` | `GoodEntryInserted`, `GoodEntryReplaced` |
 | `delete` of `hist-evt-1` and of an unknown EventId | `Good`, `BadNoEntryExists` |
 
-### 17.2 UA-.NETStandard 2.0.1 (dotnet)
+### 17.2 UA-.NETStandard 2.0.3 (dotnet)
 
 The fixture is the stack's historian dispatcher (`AsyncCustomNodeManager`
 → `HistorianDispatcher`) on an `InMemoryHistorianProvider` with
@@ -3121,7 +3122,7 @@ provider with a freshly seeded one. Behaviour of the stack:
   HistoricalEventConfiguration / the server's HistoryServerCapabilities are
   not populated.
 
-### 17.3 node-opcua 2.187.12 (server)
+### 17.3 node-opcua 2.192.0 (server)
 
 node-opcua historizes variables only. A HistoryRead with ReadEventDetails
 makes its address-space engine throw, and the server answers the whole
@@ -3131,7 +3132,7 @@ request with the service fault `BadHistoryOperationInvalid`
 and declares neither `history-events` nor `history-events-update`; its
 client operations work against the dotnet fixture.
 
-### 17.4 asyncua 2.1.0 (server)
+### 17.4 asyncua 2.2.0 (server)
 
 The fixture is created in code with EventNotifier `0x05` (no HistoryWrite) and
 the seed written straight into the history storage. The adapter's storage

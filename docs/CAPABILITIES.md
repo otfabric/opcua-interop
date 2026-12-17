@@ -30,7 +30,7 @@ Feature support differs per stack and is declared by `print-capabilities`:
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | DataChangeFilter (absolute / percent deadband, trigger) — client and server | ✓ | ✓ | ✓ | ✓ | ✓ | client ✓; server absolute deadband / trigger ✓ (since asyncua 2.2.0), percent — (accepted but not applied) | client ✓; server absolute deadband / trigger ✓, percent — (o6 builds open62541 without `UA_ENABLE_DA`: `BadMonitoredItemFilterUnsupported`) |
 | Reverse connect (server `--reverse-connect`, client `--reverse-listen`) | ✓ | — (no ReverseHello in Milo 1.1.8) | ✓ | — (not wired in the adapter) | ✓ | server ✓ (asyncua 2.2.0); client — (not wired in the adapter) | ✓ |
-| ECC security policies | ✓ | — (no ECC `SecurityPolicy` in Milo 1.1.8) | — (none in async-opcua 0.19) | — (2.0.1 refuses the test PKI's ECC certificates issued by the RSA CA) | — (none in node-opcua 2.187) | — (RSA policies only) | — (not configured by the adapter) |
+| ECC security policies | ✓ | — (no ECC `SecurityPolicy` in Milo 1.1.8) | — (none in async-opcua 0.19) | — (2.0.3 refuses the test PKI's ECC certificates issued by the RSA CA) | — (none in node-opcua 2.192.0) | — (RSA policies only) | — (not configured by the adapter) |
 | LDS server (`--lds`), mDNS | ✓ | — (Milo answers `Bad_ServiceUnsupported`) | — (stubs answer `BadServiceUnsupported`) | — (not an LDS) | — (the stack's LDS is a separate server, not run) | — (not an LDS) | — (not wired into the adapter) |
 | `--register-with`, `register-server`, `find-servers-on-network` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | AddNodes / DeleteNodes served (`node-management`) | ✓ | — | ✓ | ✓ | — (`BadServiceUnsupported`) | — (`BadUserAccessDenied`) | ✓ |
@@ -45,7 +45,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 
 | Field | Meaning |
 |-------|---------|
-| `adapter.version` | `0.8.1` |
+| `adapter.version` | the release, e.g. `0.26.3` (the same for every adapter) |
 | `clientOperations` | the `client` subcommands the image has |
 | `clientFeatures` | optional client-side features (strings below) |
 | `serverFeatures` | optional server-side features (strings below) |
@@ -128,7 +128,7 @@ adapters below:
 `alarms --node i=2253 --condition-name InteropAlarm --acknowledge --confirm --add-comment`
 from every adapter client, after `s=Alarms.Reset`):
 
-| | UA-.NETStandard 2.0.1 | node-opcua 2.187.12 | open62541 1.5.10 |
+| | UA-.NETStandard 2.0.3 | node-opcua 2.192.0 | open62541 1.5.10 |
 |---|---|---|---|
 | Condition | AlarmConditionType `s=Alarms.InteropAlarm`, ConfirmedState | AlarmConditionType `s=Alarms.InteropAlarm`, ConfirmedState | AlarmConditionType `s=Alarms.InteropAlarm`, ConfirmedState (always added by the stack) |
 | Server → Alarms.Source | HasNotifier (root notifier) | HasEventSource (node-opcua rejects a condition source that is only a HasNotifier target) | HasNotifier |
@@ -184,12 +184,12 @@ server certificate against `--trust-list` itself (exact match or issued by a
 listed certificate). See `adapters/async-opcua/README.md` for the stack deviations the
 go-opcua suite found.
 
-OPC Foundation UA-.NETStandard 2.0.1 (adapter name `dotnet`, added in adapter
+OPC Foundation UA-.NETStandard 2.0.3 (adapter name `dotnet`, added in adapter
 0.9.0) is the only adapter besides Milo with the Verbose JSON form: its `codec`
 encodes and decodes JSON (compact and verbose) and XML (see the codec table
 above), and its server serves AddNodes / DeleteNodes. The adapter does not wire
 the stack's ReverseConnectManager (`--reverse-listen` and `--reverse-connect`
-exit 2), and 2.0.1 does not accept the test PKI's RSA-CA-signed ECC
+exit 2), and 2.0.3 does not accept the test PKI's RSA-CA-signed ECC
 certificates, so no `ecc-security` is declared and `--ecc-dir` is ignored with a
 warning. Its server runs no LDS or mDNS (`--lds`, `--mdns-name` and
 `--mdns-capability` exit 2); since adapter 0.10.0 it runs PubSub on the stack's
@@ -200,10 +200,10 @@ user token types are Anonymous, UserName and X509: a server with `--certificate`
 `--private-key` adds an X.509 user token policy and registers the stack's
 `X509Authenticator` on the Users trust list (`trustedUser` / `issuerUser`, filled from
 `<pki-dir>/trusted` and `<pki-dir>/issuers`); an X.509 user is authenticated with no fixture
-roles. See "Reference stacks" in the README for
+roles. See "Reference stacks" above and [COMPATIBILITY.md](COMPATIBILITY.md) for
 the stack deviations the go-opcua suite found.
 
-node-opcua 2.187.12 (added in adapter 0.9.0) implements no ECC
+node-opcua 2.192.0 (added in adapter 0.9.0) implements no ECC
 `SecurityPolicy` (`node-opcua-secure-channel` ends at `Aes256_Sha256_RsaPss`;
 `--ecc-dir` is ignored with a warning, an `ECC_*` client policy is an input
 error). Its `OPCUAServer` answers AddNodes / DeleteNodes with
@@ -391,7 +391,7 @@ The `dotnet-gds` image (v0.14.0) is a separate adapter: its `server` is a Global
 Discovery Server (Part 12 §6 Directory and §7.9 pull certificate management,
 the stack's GlobalDiscoverySampleServer with auto-approved requests) and its
 client has `endpoints` and `gds-pull` only. It runs on UA-.NETStandard
-2.0.1 with `Opc.Ua.Gds.Server` / `Opc.Ua.Gds.Client` (v0.14.0: 1.5.378.182); see
+2.0.3 with `Opc.Ua.Gds.Server` / `Opc.Ua.Gds.Client` (v0.14.0: 1.5.378.182); see
 [`docs/CONTAINER_CONTRACT.md`](CONTAINER_CONTRACT.md) §16.
 
 `subscribe` takes a DataChangeFilter (`--deadband-absolute <x>` | `--deadband-percent <x>`,
@@ -403,7 +403,7 @@ The open62541 client can wait for a reverse connection instead of dialling
 (`--security-policy ECC_nistP256 --certificate <identity>/ecc-nistp256/cert.crt ...`).
 
 The dotnet client speaks the RSA policies only (no `--reverse-listen`, no ECC; see
-"Reference stacks" below). Since v0.11.0 it also dials `opc.wss://` (wss-uasc-uabinary)
+"Reference stacks" above). Since v0.11.0 it also dials `opc.wss://` (wss-uasc-uabinary)
 and `opc.https://` (https-uabinary) endpoints, validating the server's TLS certificate
 against `--trust-list` (`print-capabilities` → `clientFeatures`: `transport-wss`,
 `transport-https`). With `--transport-encoding json` its Session uses the JSON mapping of

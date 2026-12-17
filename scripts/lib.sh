@@ -42,7 +42,7 @@ image_of() {
 
 require_tools() {
     local t
-    for t in docker jq python3; do
+    for t in docker jq python3 openssl; do
         command -v "$t" >/dev/null || { log "missing required tool: $t"; exit 2; }
     done
 }

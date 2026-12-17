@@ -22,7 +22,7 @@ in its own tests. The contract has the operations: [docs/CONTAINER_CONTRACT.md](
 | Certificate chains | `--no-certificate-chain`, chain validation | UA-.NETStandard against open62541 |
 | Certificate management (Part 12 push) | `push` | no |
 | Global Discovery Server (Part 12 pull) | `dotnet-gds`, `gds-pull` | `dotnet-gds` against itself |
-| Reverse connect | open62541, async-opcua, node-opcua, o6-python | no |
+| Reverse connect | open62541, async-opcua, node-opcua, asyncua (server), o6-python | open62541 client against the asyncua server (`scripts/interop.sh`) |
 | Other transports | `opc.https`, `opc.wss` on UA-.NETStandard, its client also with UA JSON (`--transport-encoding json`) | no (UA JSON: UA-.NETStandard against itself) |
 | Data encodings | `codec`: JSON, XML (open62541, Milo, UA-.NETStandard) | yes, per [tests/codec-cases.tsv](tests/codec-cases.tsv) |
 | PubSub (Part 14) | open62541 and UA-.NETStandard: UDP, MQTT, UADP, JSON, message security; open62541 also SKS and the information model, UA-.NETStandard the states of its components | each stack against itself: `make pubsub` |
@@ -39,8 +39,8 @@ these with scripted peers of its own.
 | | open62541 | milo | async-opcua | dotnet | node-opcua | asyncua | o6-python | dotnet-gds |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | The core services above | yes | yes | yes | yes | yes | yes | yes | endpoints, GDS only |
-| Deadband, served | yes | yes | yes | yes | yes | no | absolute only | no |
-| Reverse connect | yes | no | yes | no | yes | no | yes | no |
+| Deadband, served | yes | yes | yes | yes | yes | absolute only | absolute only | no |
+| Reverse connect | yes | no | yes | no | yes | server | yes | no |
 | X.509 user tokens | no | no | no | yes | no | no | yes | no |
 | ECC policies | yes | no | no | no | no | no | no | no |
 | LDS and mDNS, served | yes | no | no | no | no | no | no | no |

@@ -8,7 +8,7 @@ If you discover a security vulnerability in `opcua-interop`, please report it re
 
 Instead, please email **security@otfabric.io**, or open a private advisory on GitHub (the [Security](https://github.com/otfabric/opcua-interop/security) tab → **Advisories** → **Report a vulnerability**), with a description, steps to reproduce and the affected image tag or digest.
 
-Vulnerabilities in the bundled implementations themselves (open62541, Eclipse Milo) belong upstream; report them there, and tell us so that the pin can be moved.
+Vulnerabilities in the bundled implementations themselves (open62541, Eclipse Milo, async-opcua, UA-.NETStandard, node-opcua, opcua-asyncio, o6-python) belong upstream; report them there, and tell us so that the pin can be moved.
 
 ## Supported Versions
 
@@ -26,7 +26,7 @@ The images run **OPC UA reference servers configured for testing, not for protec
 - **Never attach a server to a plant, control or other production network**
 - **Never point a client at a real server**: `write`, `call`, `node-management` and `register-server` change what they are sent to
 - The baseline fixture advertises a `None`/`None` endpoint and accepts anonymous sessions. Username/password is also accepted on that endpoint, so the fixture credentials (`test-user` / `test-password`) cross the network in clear text
-- `compose.yaml` and the `run-*` Makefile targets publish the servers on all host interfaces (ports 4840 and 4841). Run them on a host whose network you trust, or change the mapping to `127.0.0.1`
+- `compose.yaml` (ports 4840–4847 and the broker's 1883) and the `run-*` Makefile targets publish the servers on `127.0.0.1` only. Another mapping exposes them to the network: do that only on a network you trust
 
 ### Test PKI
 
@@ -35,6 +35,6 @@ The images run **OPC UA reference servers configured for testing, not for protec
 
 ### Image hardening
 
-- The open62541 image runs as a non-root user (uid 10001). The Milo image runs as root
+- Every image runs as a non-root user: `opcua` (uid 10001) in the open62541 and Milo images, the base image's unprivileged user in the others (the `USER` line of each Dockerfile)
 - Base images are pinned by digest (every `FROM` line, listed in `versions.yaml` `base_images`; `scripts/check-versions.sh` fails on a `FROM` without one); Dependabot tracks those of the open62541, Milo, async-opcua, node-opcua, asyncua and o6-python adapters. open62541 is cloned from GitHub by release tag, and the build stops when the tag names another commit than `ARG OPEN62541_SHA` (`versions.yaml` `tag_commit`); Eclipse Milo comes from Maven Central at the version in `adapters/milo/pom.xml`; o6-python is fetched from GitHub by commit (`ARG O6_COMMIT`), and the build stops when a submodule (open62541, UA-Nodeset, mdnsd, MQTT-C) is at another commit than its pin
 - Consumers should pin images by digest

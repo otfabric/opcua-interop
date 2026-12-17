@@ -1,15 +1,15 @@
 # Implementation Plan
 
-Delivery in phases, each with a gate. Status as of 2026-11-02.
+Delivery in phases, each with a gate. Status as of 2026-12-17 (v0.26.3); what each release changed is in [RELEASE.md](RELEASE.md).
 
 | Phase | Scope | Status |
 |-------|-------|--------|
 | 0–8 | Bootstrap, fixture format, open62541 and Milo, security, subscriptions, node services, filters, ECC, discovery, encodings | done: v0.1.0–v0.7.0 |
 | PubSub | OPC UA Part 14 on open62541, then UA-.NETStandard | done: v0.8.0, v0.10.0 |
-| Stacks | async-opcua, UA-.NETStandard, node-opcua, opcua-asyncio, GDS | done: v0.9.0, v0.14.0 |
+| Stacks | async-opcua, UA-.NETStandard, node-opcua, opcua-asyncio, GDS, o6-python | done: v0.9.0, v0.14.0, v0.24.0 |
 | Own image | go-opcua behind the contract (`own/go-opcua`) | done; a core subset |
-| Structure | Layout, scripts and documents as in the other interop repositories | done, unreleased: see the last phase |
-| Own coverage | Wider coverage of the own adapter | next: built on the structure phase |
+| Structure | Layout, scripts and documents as in the other interop repositories | done: see the last phase |
+| Own coverage | Wider coverage of the own adapter | done: [own/go-opcua/README.md](own/go-opcua/README.md), [COVERAGE.md](COVERAGE.md) |
 
 The sections below are the record of each phase.
 
@@ -395,14 +395,15 @@ Delta; the unicast destination host must resolve when the publisher starts.
 
 | Item | Status |
 |------|--------|
-| Latest released image tag | **v0.7.0** (next: v0.8.0, PubSub) |
+| Latest released image tag | **v0.26.3** |
 | Publication model | Immutable tags: every adapter-surface change gets a new release (see `RELEASE.md`) |
-| Capabilities `adapter.version` | **0.8.0** |
-| Upstream stacks | open62541 **v1.5.9** (OpenSSL, mdnsd, PubSub + MQTT + SKS), Eclipse Milo **1.1.8** |
-| Client operations | 18 (see above) |
+| Capabilities `adapter.version` | **0.26.3**, the same for every adapter |
+| Upstream stacks | the pins of `versions.yaml`: open62541 **v1.5.10**, Eclipse Milo **1.1.8**, async-opcua **0.19.0**, UA-.NETStandard **2.0.3**, node-opcua **2.192.0**, opcua-asyncio **2.2.0**, o6-python **3.1.1** |
+| Client operations | the `clientOperations` of each image ([docs/CAPABILITIES.md](docs/CAPABILITIES.md)) |
 | Optional features | declared in `print-capabilities` (`clientFeatures`, `serverFeatures`, `codec`, `pubsub`) |
-| PubSub | open62541 only (`--pubsub-config`, `codec pubsub-*`); Milo declares `pubsub.supported: false` |
-| Consumer pin | go-opcua re-pins to the published `v0.8.0` digests after release |
+| PubSub | open62541 and UA-.NETStandard (`--pubsub-config`, `codec pubsub-*`) |
+| Contract | **1.2**, fixture schema **1.0** |
+| Consumer pin | go-opcua re-pins to the published digests after each release |
 
 ---
 
@@ -420,8 +421,9 @@ Delta; the unicast destination host must resolve when the publisher starts.
 | v0.5.0 | Phase 18 WP1B + events/historian/find-servers/translate/continue | **released** |
 | v0.6.0 | open62541 v1.5.9 / Milo 1.1.8; `register-nodes`, `node-management`, `--channel-lifetime-ms`; capabilities 0.6.0 | **released** |
 | v0.7.0 | DataChangeFilter deadbands, reverse connect, ECC policies, LDS / mDNS, `codec` (JSON / XML); feature capabilities; capabilities 0.7.0 | **released** |
-| v0.8.0 | PubSub (open62541): `--pubsub-config`, UDP / MQTT, UADP / JSON, security, SKS, information model, `codec pubsub-*`; fixture `PubSub` folder; Mosquitto broker; capabilities 0.8.0 | **in preparation** |
-| Later | Alarms; NodeSet2 import | — |
+| v0.8.0 | PubSub (open62541): `--pubsub-config`, UDP / MQTT, UADP / JSON, security, SKS, information model, `codec pubsub-*`; fixture `PubSub` folder; Mosquitto broker; capabilities 0.8.0 | **released** |
+| v0.8.1 – v0.26.3 | More stacks, alarms, push and pull certificate management, history of events, transports, X.509 user tokens: see [RELEASE.md](RELEASE.md) | **released** |
+| Later | NodeSet2 import | — |
 
 ---
 
@@ -440,7 +442,7 @@ adapters under `adapters/`, `scripts/lib.sh`, `scripts/interop.sh` with
 `tests/cases.tsv` and `tests/known-bugs.tsv`, a smoke per adapter, a Makefile with
 the adapter as a parameter, `check-versions.sh`, the contract split into
 `docs/CONTAINER_CONTRACT.md`, `CAPABILITIES.md`, `COMPATIBILITY.md`, `FIXTURES.md`.
-The contract version stays 1.0: no command, flag or document changed.
+The contract version stayed 1.0 in that phase: no command, flag or document changed (it is 1.2 now, see docs/CONTAINER_CONTRACT.md).
 
 **Gate:** every check of the old `smoke.sh` still runs, image names and released
 digests are untouched, `certs/generate.sh` stays where consumers find it.

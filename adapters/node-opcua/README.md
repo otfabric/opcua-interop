@@ -136,7 +136,7 @@ User tokens: Anonymous, UserName (see deviation 4 for UserName over None).
 
 | What | Why |
 |---|---|
-| ECC security policies (`ECC_*`), `--ecc-dir` | node-opcua 2.187 implements the RSA policies only (`--ecc-dir` is ignored with a warning, the fixture's ECC profiles are skipped, an `ECC_*` client policy is an input error) |
+| ECC security policies (`ECC_*`), `--ecc-dir` | node-opcua 2.192.0 implements the RSA policies only (`--ecc-dir` is ignored with a warning, the fixture's ECC profiles are skipped, an `ECC_*` client policy is an input error) |
 | AddNodes / DeleteNodes on the server (`node-management` server feature) | `OPCUAServer` answers AddNodes, DeleteNodes, AddReferences and DeleteReferences with `BadServiceUnsupported` (`node-opcua-server/dist/opcua_server.js`); the client operation `node-management` is provided |
 | `--lds`, `--lds-cleanup-timeout`, `--mdns-name`, `--mdns-capability` | `OPCUAServer` is no discovery server: it answers RegisterServer, RegisterServer2 and FindServersOnNetwork with `BadServiceUnsupported`. node-opcua's LDS (and its mDNS) is the separate `OPCUADiscoveryServer` application, which has no fixture address space; it is not wired into this adapter |
 | `--pubsub-config`, `codec pubsub-*` | node-opcua has no open-source PubSub (Part 14; PubSub is a commercial add-on); `print-capabilities` → `pubsub.supported: false` |
