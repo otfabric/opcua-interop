@@ -96,6 +96,7 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 - `compose.yaml` publishes the reference servers (4840–4847) and the MQTT broker (1883) on `127.0.0.1` only, as the README and REQUIREMENTS R7.2 say; before they were on every interface.
 - `scripts/lib.sh` requires `openssl` with `docker`, `jq` and `python3`: the test PKI and the certificate cases need it.
 - `scripts/check-versions.sh`, `scripts/pubsub-smoke.sh`: `grep -q` / `grep -m1` no longer read from a pipe under `pipefail`, where their early exit could fail the pipeline (shellcheck SC2337).
+- `scripts/retry.sh` retries a push that the registry answers with `unknown blob`: GHCR says so while a shared base layer mounted from another image of the organisation is still being committed, which failed the arm64 push of the asyncua and o6-python images.
 - versions.yaml: `dotnet-gds` names its engine (`engine: "UA-.NETStandard"`), as `o6-python` does.
 
 ### Documentation

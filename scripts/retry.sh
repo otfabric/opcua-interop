@@ -26,6 +26,10 @@ transient+='|context deadline exceeded|Client\.Timeout exceeded|TLS handshake ti
 transient+='|connection reset by peer|connection refused|unexpected EOF|broken pipe'
 # A registry that closes the connection: Go's net/http reports `Get "<url>": EOF`.
 transient+='|https?://[^"]*": EOF'
+# GHCR answers a push whose layer it mounts from another repository of the
+# organisation (a shared base image) with BLOB_UNKNOWN while that layer is
+# still being committed; the next push finds it.
+transient+='|unknown blob|blob unknown'
 transient+='|failed to fetch oauth token|failed to authorize|failed to do request'
 transient+='|[Tt]emporary failure in name resolution|no such host|server misbehaving'
 transient+='|net/http: request canceled|TLS handshake|could not resolve host|Could not resolve host'
