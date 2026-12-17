@@ -4,7 +4,7 @@ Version: **1.2**
 
 | Version | Change |
 |---------|--------|
-| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) and `--verify-server-endpoints` (0.26.0). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
+| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) `--verify-server-endpoints` (0.26.0) and the server flag `--no-none-endpoint` (0.27.0). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
 | 1.1 | Additive, `schemaVersion` `"1.1"` in every document: an ExtensionObject that the stack decoded has the member `structure` (§7.1, clientFeatures `structured-values`), its `dataTypeName` comes from every adapter that decoded it, `typeId`, `encoding` and `body` are left out when they cannot be established, and `endpoints` reports `serverCertificate` (§4). The schemas accept `"1.0"` and `"1.1"`; a consumer that reads 1.0 documents reads 1.1 documents unchanged unless it compares `schemaVersion` or rejects unknown members. |
 | 1.0 | Only moved since it was published as `docs/CLIENT_CONTRACT.md`: section 13 is now [CAPABILITIES.md](CAPABILITIES.md), the other sections keep their numbers and text. No command, flag or JSON document changed, so the version stays 1.0.`schemas/client-result.schema.json` now accepts what the released images already send (`serverTimestamp` of a read, `securityLevel` and `userIdentityTokens` of an endpoint, the adapter `otfabric`, a subscribe result that fits two result shapes). |
 
@@ -1761,6 +1761,7 @@ supplied. The server must exit with code 6.
 | `--certificate <path>` | Server application certificate (PEM or DER file) | — |
 | `--private-key <path>` | Server private key (PEM or DER file) | — |
 | `--ecc-dir <dir>` | open62541: directory with ECC application certificates `ecc-<curve>/cert.crt` + `cert.key` (an identity directory of the test PKI). Each ECC `securityProfile` of the fixture whose certificate exists gets an endpoint. Milo: accepted and ignored with a warning | — (no ECC endpoints) |
+| `--no-none-endpoint` | open62541 (adapter 0.27.0, `serverFeatures` `no-none-endpoint`, a presence flag, needs `--certificate` / `--private-key`): no Endpoint with SecurityPolicy None. The None SecurityPolicy stays loaded for discovery: a None SecureChannel serves GetEndpoints, FindServers and FindServersOnNetwork only (Part 4 §5.5.1, §5.5.4); any other service on it, CreateSession included, is answered with `Bad_SecurityPolicyRejected` (the stack's `securityPolicyNoneDiscoveryOnly`). Without a certificate: exit 2. Other adapters: unknown flag | off (a None endpoint) |
 | `--reverse-connect <url>` | open62541: dial `opc.tcp://<client-host>:<port>` and send ReverseHello; repeatable. Retried until the client is there and again after every disconnect. asyncua (adapter 0.25.0): the same, with asyncua's ReverseConnectManager; a URL that is not `opc.tcp://<host>[:<port>]` is exit 2. async-opcua, node-opcua and o6-python (`serverFeatures` `reverse-connect`): the same with their stack's reverse connect. Milo: refused (exit 2) | — |
 | `--reverse-connect-interval-ms <n>` | Retry interval of `--reverse-connect` | 1000 |
 | `--lds` | open62541: act as Local Discovery Server — ApplicationType `DiscoveryServer`, RegisterServer / RegisterServer2 accepted, FindServers lists registered servers, mDNS on, FindServersOnNetwork served. Milo: refused (exit 2) | off |
@@ -2705,7 +2706,7 @@ address space, and it has its own capability document. Its
 
 | Field | Value |
 |-------|-------|
-| `adapter` | `{"name": "dotnet-gds", "version": "0.26.3"}` (also the server's BuildInfo SoftwareVersion) |
+| `adapter` | `{"name": "dotnet-gds", "version": "0.27.0"}` (also the server's BuildInfo SoftwareVersion) |
 | `stack` | `{"name": "opcfoundation-uanetstandard", "version": "2.0.3"}` |
 | `clientOperations` | `["endpoints", "gds-pull"]` |
 | `clientFeatures` | `["application-uri"]` |

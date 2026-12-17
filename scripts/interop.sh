@@ -113,6 +113,7 @@ fi
 
 if [[ -z "${FOCUS}" ]]; then
     if named open62541 && named milo; then run_lds_features open62541 milo; fi
+    if named open62541; then run_no_none open62541 open62541; fi
     if named dotnet && named open62541; then run_chain dotnet open62541; fi
     # The endpoint check of a client that declares it (UA-.NETStandard 2.0.3) against every
     # reference server of the run (itself in smoke.sh).

@@ -18,6 +18,7 @@
  *   --pki-dir <path>
  *   --ready-file <path>
  *   --ecc-dir <path>             ECC certificates (<path>/ecc-<curve>/cert.crt|cert.key)
+ *   --no-none-endpoint           no SecurityPolicy None endpoint; None serves discovery only
  *   --reverse-connect <url>      dial a client and send ReverseHello (repeatable)
  *   --lds                        act as Local Discovery Server (with mDNS)
  *   --mdns-name <name>           announce via mDNS under this name
@@ -100,7 +101,7 @@ static void print_pubsub_capabilities(void) {
 static int cmd_print_capabilities(void) {
     printf("{\n");
     printf("  \"schemaVersion\": \"1.2\",\n");
-    printf("  \"adapter\": {\"name\": \"open62541\", \"version\": \"0.26.3\"},\n");
+    printf("  \"adapter\": {\"name\": \"open62541\", \"version\": \"0.27.0\"},\n");
     printf("  \"stack\": {\"name\": \"open62541\", \"version\": \"1.5.10\"},\n");
     printf("  \"fixtureSchemaVersions\": [\"1.0\"],\n");
     printf("  \"roles\": [\"client\", \"server\"],\n");
@@ -159,6 +160,7 @@ static int cmd_print_capabilities(void) {
     printf("    \"reverse-connect\",\n");
     printf("    \"ecc-security\",\n");
     printf("    \"ecc-user-token\",\n");
+    printf("    \"no-none-endpoint\",\n");
     printf("    \"lds\",\n");
     printf("    \"mdns\",\n");
     printf("    \"node-management\",\n");

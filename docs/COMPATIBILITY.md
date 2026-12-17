@@ -113,7 +113,7 @@ Test directions:
 
 | Version type | Location |
 |---|---|
-| Repository release | Git tag and image tag, e.g. **`v0.26.3`** |
+| Repository release | Git tag and image tag, e.g. **`v0.27.0`** |
 | Adapter capabilities version | `print-capabilities` → `adapter.version`, the same for every adapter (must match the tag) |
 | Upstream stack version | Image label and `print-capabilities` → `stack.version` |
 | Fixture schema version | `schemaVersion` field in every fixture |

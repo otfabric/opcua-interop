@@ -1,6 +1,6 @@
 # Implementation Plan
 
-Delivery in phases, each with a gate. Status as of 2026-12-17 (v0.26.3); what each release changed is in [RELEASE.md](RELEASE.md).
+Delivery in phases, each with a gate. Status as of 2026-12-17 (v0.27.0); what each release changed is in [RELEASE.md](RELEASE.md).
 
 | Phase | Scope | Status |
 |-------|-------|--------|
@@ -395,9 +395,9 @@ Delta; the unicast destination host must resolve when the publisher starts.
 
 | Item | Status |
 |------|--------|
-| Latest released image tag | **v0.26.3** |
+| Latest released image tag | **v0.27.0** |
 | Publication model | Immutable tags: every adapter-surface change gets a new release (see `RELEASE.md`) |
-| Capabilities `adapter.version` | **0.26.3**, the same for every adapter |
+| Capabilities `adapter.version` | **0.27.0**, the same for every adapter |
 | Upstream stacks | the pins of `versions.yaml`: open62541 **v1.5.10**, Eclipse Milo **1.1.8**, async-opcua **0.19.0**, UA-.NETStandard **2.0.3**, node-opcua **2.192.0**, opcua-asyncio **2.2.0**, o6-python **3.1.1** |
 | Client operations | the `clientOperations` of each image ([docs/CAPABILITIES.md](docs/CAPABILITIES.md)) |
 | Optional features | declared in `print-capabilities` (`clientFeatures`, `serverFeatures`, `codec`, `pubsub`) |
@@ -422,7 +422,7 @@ Delta; the unicast destination host must resolve when the publisher starts.
 | v0.6.0 | open62541 v1.5.9 / Milo 1.1.8; `register-nodes`, `node-management`, `--channel-lifetime-ms`; capabilities 0.6.0 | **released** |
 | v0.7.0 | DataChangeFilter deadbands, reverse connect, ECC policies, LDS / mDNS, `codec` (JSON / XML); feature capabilities; capabilities 0.7.0 | **released** |
 | v0.8.0 | PubSub (open62541): `--pubsub-config`, UDP / MQTT, UADP / JSON, security, SKS, information model, `codec pubsub-*`; fixture `PubSub` folder; Mosquitto broker; capabilities 0.8.0 | **released** |
-| v0.8.1 – v0.26.3 | More stacks, alarms, push and pull certificate management, history of events, transports, X.509 user tokens: see [RELEASE.md](RELEASE.md) | **released** |
+| v0.8.1 – v0.27.0 | More stacks, alarms, push and pull certificate management, history of events, transports, X.509 user tokens, discovery without a None endpoint: see [RELEASE.md](RELEASE.md) | **released** |
 | Later | NodeSet2 import | — |
 
 ---

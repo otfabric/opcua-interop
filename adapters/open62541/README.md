@@ -3,6 +3,24 @@
 The adapter contract is docs/CONTAINER_CONTRACT.md; this file lists what is
 specific to the open62541 adapter.
 
+## Discovery without a None endpoint
+
+open62541's client selects an Endpoint before any service when it has none
+configured: it reads the server's Endpoints and keeps those of its own
+SecurityPolicies, None alone for a discovery client. Against a server that
+offers no None Endpoint it stops with `Bad_IdentityTokenRejected` ("No suitable
+endpoint found", `ua_client_connect.c`, v1.5.10) before GetEndpoints returns.
+The adapter's discovery client (`client endpoints`, `client find-servers`,
+`client find-servers-on-network` and `client register-server` without
+`--security-policy`, and the endpoint check before every other client command)
+configures the server's None Endpoint instead: a server answers GetEndpoints and FindServers on a
+channel without message security whatever Endpoints it offers (Part 4 §5.5.1,
+§5.5.4). The server flag `--no-none-endpoint` offers no None Endpoint and keeps
+None for discovery only; `scripts/features.sh` (`run_no_none`) tests the client
+against it. On a reverse connection (`--reverse-listen`) the server opens the
+channel and the client does not select an Endpoint: `client endpoints` and
+`client find-servers` there use the plain client as before.
+
 ## Historical events (`client history-read-events`, `client history-update-events`)
 
 - Sent with the raw `UA_Client_Service_historyRead` / `UA_Client_Service_historyUpdate`

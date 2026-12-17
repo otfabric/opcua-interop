@@ -69,7 +69,7 @@ else
     if has_cap "${ADAPTER}" client codec; then run_codec "${ADAPTER}" "${ADAPTER}"; fi
     run_secure_cases in_scope "${ADAPTER}"
     case "${ADAPTER}" in
-        open62541) run_lds_features open62541 ;;
+        open62541) run_lds_features open62541; run_no_none open62541 open62541 ;;
         dotnet)    run_chain dotnet; run_json_transports dotnet dotnet; run_verify_endpoints dotnet dotnet ;;
     esac
     if is_own "${ADAPTER}"; then

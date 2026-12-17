@@ -45,7 +45,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 
 | Field | Meaning |
 |-------|---------|
-| `adapter.version` | the release, e.g. `0.26.3` (the same for every adapter) |
+| `adapter.version` | the release, e.g. `0.27.0` (the same for every adapter) |
 | `clientOperations` | the `client` subcommands the image has |
 | `clientFeatures` | optional client-side features (strings below) |
 | `serverFeatures` | optional server-side features (strings below) |
@@ -70,6 +70,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 | `deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | DataChangeFilter absolute deadband / trigger honoured |
 | `percent-deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | percent deadband on AnalogItems with EURange (`Analog.*`) |
 | `reverse-connect` | server | ✓ | — | ✓ | — | ✓ | ✓ | ✓ | `--reverse-connect` |
+| `no-none-endpoint` | server | ✓ | — | — | — | — | — | — | `--no-none-endpoint`: no None endpoint; a None SecureChannel serves the discovery services only (Part 4 §5.5.1) |
 | `lds` | server | ✓ | — | — | — | — | — | — | `--lds` |
 | `mdns` | server | ✓ | — | — | — | — | — | — | `--mdns-name`, FindServersOnNetwork |
 | `register-with` | server | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `--register-with` |
@@ -305,6 +306,11 @@ and `print-capabilities` → `serverFeatures`, `pubsub`):
 # open62541: ECC endpoints (one certificate per curve under <dir>/ecc-<curve>/)
 server ... --certificate /pki/open62541-server/cert.crt --private-key /pki/open62541-server/cert.key \
            --pki-dir /pki/open62541-server/pki --ecc-dir /pki/open62541-server
+
+# open62541: no None endpoint (v0.27.0); GetEndpoints and FindServers stay reachable without
+# message security, a session needs a secured endpoint
+server ... --certificate /pki/open62541-server/cert.crt --private-key /pki/open62541-server/cert.key \
+           --pki-dir /pki/open62541-server/pki --no-none-endpoint
 
 # open62541: reverse connect — the server dials the client and sends ReverseHello
 server ... --reverse-connect opc.tcp://client-host:4855

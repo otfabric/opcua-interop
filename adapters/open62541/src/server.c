@@ -77,6 +77,8 @@ int server_parse_args(int argc, char **argv, ServerArgs *out,
             i++;
         } else if (strcmp(argv[i], "--reverse-connect-interval-ms") == 0 && i+1 < argc) {
             out->reverseIntervalMs = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--no-none-endpoint") == 0) {
+            out->noNoneEndpoint = 1;
         } else if (strcmp(argv[i], "--lds") == 0) {
             out->lds = 1;
         } else if (strcmp(argv[i], "--lds-cleanup-timeout") == 0 && i+1 < argc) {
@@ -100,6 +102,11 @@ int server_parse_args(int argc, char **argv, ServerArgs *out,
 
     if (!out->fixturePath || !*out->fixturePath) {
         snprintf(errBuf, errLen, "missing --fixture (or OPCUA_FIXTURE)");
+        return 1;
+    }
+    if (out->noNoneEndpoint &&
+        (!out->certFile || !*out->certFile || !out->keyFile || !*out->keyFile)) {
+        snprintf(errBuf, errLen, "--no-none-endpoint needs --certificate and --private-key");
         return 1;
     }
     return 0;
@@ -1161,6 +1168,39 @@ static int interop_add_alarms(UA_Server *server) {
 
 #endif /* UA_ENABLE_SUBSCRIPTIONS_ALARMS_CONDITIONS */
 
+/*
+ * --no-none-endpoint: drop every Endpoint with SecurityPolicy None and let a
+ * None SecureChannel serve GetEndpoints and FindServers(OnNetwork) only
+ * (securityPolicyNoneDiscoveryOnly; other services: BadSecurityPolicyRejected).
+ * The None SecurityPolicy itself stays loaded: every Server has a
+ * DiscoveryEndpoint without message security (Part 4 5.5.1, 5.5.4).
+ */
+static UA_StatusCode remove_none_endpoints(UA_ServerConfig *cfg) {
+    const UA_String none = UA_STRING("http://opcfoundation.org/UA/SecurityPolicy#None");
+    size_t keep = 0;
+    for (size_t i = 0; i < cfg->endpointsSize; i++)
+        if (!UA_String_equal(&cfg->endpoints[i].securityPolicyUri, &none))
+            keep++;
+    if (keep == 0)
+        return UA_STATUSCODE_BADCONFIGURATIONERROR; /* nothing but None */
+    UA_EndpointDescription *eps = (UA_EndpointDescription *)
+        UA_Array_new(keep, &UA_TYPES[UA_TYPES_ENDPOINTDESCRIPTION]);
+    if (!eps)
+        return UA_STATUSCODE_BADOUTOFMEMORY;
+    size_t n = 0;
+    for (size_t i = 0; i < cfg->endpointsSize; i++) {
+        if (UA_String_equal(&cfg->endpoints[i].securityPolicyUri, &none))
+            continue;
+        eps[n++] = cfg->endpoints[i]; /* moved */
+        UA_EndpointDescription_init(&cfg->endpoints[i]);
+    }
+    UA_Array_delete(cfg->endpoints, cfg->endpointsSize, &UA_TYPES[UA_TYPES_ENDPOINTDESCRIPTION]);
+    cfg->endpoints = eps;
+    cfg->endpointsSize = keep;
+    cfg->securityPolicyNoneDiscoveryOnly = true;
+    return UA_STATUSCODE_GOOD;
+}
+
 /* -------------------------------------------------------------------------
  * ECC SecurityPolicies
  *
@@ -1617,6 +1657,17 @@ int server_run(const ServerArgs *args) {
                     UA_StatusCode_name(psc));
     }
 #endif
+
+    if (args->noNoneEndpoint) {
+        UA_StatusCode nsc = remove_none_endpoints(&cfg_val);
+        if (nsc != UA_STATUSCODE_GOOD) {
+            fprintf(stderr, "[open62541] error: --no-none-endpoint: %s\n", UA_StatusCode_name(nsc));
+            UA_ServerConfig_clear(&cfg_val);
+            fixture_free(fixture);
+            return 1;
+        }
+        fprintf(stderr, "[open62541] info: no None endpoint; None serves discovery only\n");
+    }
 
     UA_Server *server = UA_Server_newWithConfig(&cfg_val);
     if (!server) {

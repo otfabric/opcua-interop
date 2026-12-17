@@ -7,7 +7,7 @@ in its own tests. The contract has the operations: [docs/CONTAINER_CONTRACT.md](
 
 | Category | Available to a consumer | Cross-stack self-test |
 |----------|-------------------------|-----------------------|
-| Discovery | `endpoints`, `find-servers`, `register-server`, `find-servers-on-network` | `endpoints`; LDS between open62541 and Milo; `--register-with` from asyncua and o6-python to open62541 |
+| Discovery | `endpoints`, `find-servers`, `register-server`, `find-servers-on-network` | `endpoints`; GetEndpoints and FindServers of the open62541 client against an open62541 server without a None endpoint (`--no-none-endpoint`); LDS between open62541 and Milo; `--register-with` from asyncua and o6-python to open62541 |
 | Attribute services | `read`, `write`, value literals of the contract | yes |
 | View services | `browse`, `register-nodes` | yes |
 | Method services | `call` on the fixture's methods | yes |

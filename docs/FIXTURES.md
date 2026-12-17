@@ -376,17 +376,17 @@ JSON, SignAndEncrypt with a static key, SKS pull):
 docker network create pubsub
 docker run -d --name pubsub-subscriber --network pubsub \
   -v "$PWD/fixtures:/fixtures:ro" -v "$PWD/fixtures/pubsub:/pubsub:ro" \
-  ghcr.io/otfabric/opcua-interop-open62541:v0.26.3 server \
+  ghcr.io/otfabric/opcua-interop-open62541:v0.27.0 server \
   --fixture /fixtures/baseline/fixture.json --pubsub-config /pubsub/udp-unicast-subscriber.json
 docker run -d --name pubsub-publisher --network pubsub \
   -v "$PWD/fixtures:/fixtures:ro" -v "$PWD/fixtures/pubsub:/pubsub:ro" \
-  ghcr.io/otfabric/opcua-interop-open62541:v0.26.3 server \
+  ghcr.io/otfabric/opcua-interop-open62541:v0.27.0 server \
   --fixture /fixtures/baseline/fixture.json --pubsub-config /pubsub/udp-unicast-publisher.json
 # write on the publisher, read the subscriber's TargetVariable
-docker run --rm --network pubsub ghcr.io/otfabric/opcua-interop-open62541:v0.26.3 client write \
+docker run --rm --network pubsub ghcr.io/otfabric/opcua-interop-open62541:v0.27.0 client write \
   --endpoint opc.tcp://pubsub-publisher:4840/opcua-interop \
   --node 'nsu=urn:otfabric:opcua-interop:model;s=PubSub.Int32' --type Int32 --value 42
-docker run --rm --network pubsub ghcr.io/otfabric/opcua-interop-open62541:v0.26.3 client read \
+docker run --rm --network pubsub ghcr.io/otfabric/opcua-interop-open62541:v0.27.0 client read \
   --endpoint opc.tcp://pubsub-subscriber:4840/opcua-interop \
   --node 'nsu=urn:otfabric:opcua-interop:model;s=PubSub.Int32'
 ```

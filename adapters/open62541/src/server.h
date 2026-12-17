@@ -24,6 +24,10 @@ typedef struct {
     /* ECC application certificates: <eccDir>/ecc-<curve>/cert.crt|cert.key */
     char *eccDir;
 
+    /* No Endpoint with SecurityPolicy None; a None SecureChannel serves the
+     * discovery services only (Part 4 5.5.1). Needs --certificate. */
+    int   noNoneEndpoint;
+
     /* Reverse connect: client URLs the server dials (ReverseHello) */
 #define SERVER_MAX_REVERSE 8
     char *reverseConnect[SERVER_MAX_REVERSE];
