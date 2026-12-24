@@ -134,7 +134,8 @@ def _v(value, vt: ua.VariantType) -> ua.Variant:
 async def _child(conn, node_id: ua.NodeId, name: str) -> ua.NodeId:
     """The child of node_id with the BrowseName 0:name (TranslateBrowsePath)."""
     node = conn.client.get_node(node_id)
-    return (await node.get_child(ua.QualifiedName(name, 0))).nodeid
+    path = ua.RelativePath.from_browse_names([ua.QualifiedName(name, 0)])
+    return (await node.get_child(path)).nodeid
 
 
 class StepFailed(Exception):

@@ -8,8 +8,9 @@ import os
 import tempfile
 import unittest
 from pathlib import Path
+from types import SimpleNamespace
 
-from asyncua import ua
+from asyncua import Server, ua
 from asyncua.common.utils import Buffer
 from asyncua.ua import ua_binary
 from cryptography import x509
@@ -27,6 +28,20 @@ NOWHERE = "opc.tcp://127.0.0.1:9"
 
 def _cert_file() -> str:
     return str(next(p for p in (TESTDATA / "pki").rglob("*.crt")))
+
+
+class ChildTest(unittest.IsolatedAsyncioTestCase):
+    """The lookup of every TrustList and of its Methods, against the address
+    space of asyncua's own server, without a connection."""
+
+    async def test_child(self):
+        server = Server()
+        await server.init()
+        conn = SimpleNamespace(client=server)
+        self.assertEqual(await push._child(conn, ua.NodeId(ua.ObjectIds.Server), "NamespaceArray"),
+                         ua.NodeId(ua.ObjectIds.Server_NamespaceArray))
+        with self.assertRaises(ua.UaStatusCodeError):
+            await push._child(conn, ua.NodeId(ua.ObjectIds.Server), "NoSuchChild")
 
 
 class PushArgsTest(unittest.TestCase):
