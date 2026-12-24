@@ -74,7 +74,7 @@ class CheckVersions(unittest.TestCase):
         self.assertIn("FROM ${RUNTIME_IMAGE} is not pinned by digest", res.stdout)
 
     def test_another_open62541_commit_fails(self):
-        self.replace(OPEN62541, "ARG OPEN62541_SHA=93c3bdfc9ea4718b503c6cbf57876237addd0f2c\n",
+        self.replace(OPEN62541, "ARG OPEN62541_SHA=0efcedd79fde32de822acac48d1fc38007cea9ea\n",
                      "ARG OPEN62541_SHA=0000000000000000000000000000000000000000\n")
         res = self.run_check()
         self.assertNotEqual(res.returncode, 0, res.stdout)

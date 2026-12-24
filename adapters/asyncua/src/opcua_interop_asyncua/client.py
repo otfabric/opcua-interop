@@ -477,7 +477,7 @@ async def cmd_browse(args: Args, r: Result) -> int:
         bd.ResultMask = args.int("--result-mask", 63)
         p = ua.BrowseParameters()
         # The null ViewDescription (Part 4 §7.45): the whole address space. Since
-        # asyncua 2.2.0 its Timestamp defaults to the null DateTime.
+        # asyncua 3.0.1 its Timestamp defaults to the null DateTime.
         p.View = ua.ViewDescription()
         p.RequestedMaxReferencesPerNode = args.int("--max-refs", 0)
         p.NodesToBrowse = [bd]

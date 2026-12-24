@@ -8,10 +8,10 @@ use serde_json::{json, Map, Value};
 /// print-capabilities.
 pub const ADAPTER: &str = "async-opcua";
 /// opcua-interop release this adapter belongs to.
-pub const ADAPTER_VERSION: &str = "0.27.1";
+pub const ADAPTER_VERSION: &str = "0.27.2";
 /// The async-opcua crate version the adapter is built against (Cargo.toml
 /// pins it with `=`).
-pub const STACK_VERSION: &str = "0.19.0";
+pub const STACK_VERSION: &str = "0.20.1";
 
 pub const EXIT_OK: i32 = 0;
 pub const EXIT_INPUT: i32 = 2;

@@ -57,7 +57,7 @@
  * ---------------------------------------------------------------------- */
 
 /* PubSub (Part 14). See docs/CONTAINER_CONTRACT.md §14 for what each entry
- * means and the open62541 v1.5.10 limits behind the lists. */
+ * means and the open62541 v1.5.11 limits behind the lists. */
 static void print_pubsub_capabilities(void) {
     printf("  \"pubsub\": {\n");
     printf("    \"supported\": true,\n");
@@ -101,8 +101,8 @@ static void print_pubsub_capabilities(void) {
 static int cmd_print_capabilities(void) {
     printf("{\n");
     printf("  \"schemaVersion\": \"1.2\",\n");
-    printf("  \"adapter\": {\"name\": \"open62541\", \"version\": \"0.27.1\"},\n");
-    printf("  \"stack\": {\"name\": \"open62541\", \"version\": \"1.5.10\"},\n");
+    printf("  \"adapter\": {\"name\": \"open62541\", \"version\": \"0.27.2\"},\n");
+    printf("  \"stack\": {\"name\": \"open62541\", \"version\": \"1.5.11\"},\n");
     printf("  \"fixtureSchemaVersions\": [\"1.0\"],\n");
     printf("  \"roles\": [\"client\", \"server\"],\n");
     printf("  \"transports\": [\"opc.tcp\"],\n");
@@ -130,7 +130,7 @@ static int cmd_print_capabilities(void) {
     printf("    \"register-server\",\n");
     printf("    \"codec\",\n");
     /* Part 12 push management and GDS pull model as plain Calls (push.c,
-     * gds_pull.c): open62541 v1.5.10 has no push or GDS client API. */
+     * gds_pull.c): open62541 v1.5.11 has no push or GDS client API. */
     printf("    \"push\",\n");
     printf("    \"gds-pull\"\n");
     printf("  ],\n");
@@ -166,7 +166,7 @@ static int cmd_print_capabilities(void) {
     printf("    \"node-management\",\n");
     printf("    \"pubsub\",\n");
 #ifdef UA_ENABLE_SUBSCRIPTIONS_ALARMS_CONDITIONS
-    /* Alarms fixture (Part 9) on the EXPERIMENTAL v1.5.10 A&C server */
+    /* Alarms fixture (Part 9) on the EXPERIMENTAL v1.5.11 A&C server */
     printf("    \"alarms\",\n");
 #endif
 #ifdef UA_ENABLE_GDS_PUSHMANAGEMENT

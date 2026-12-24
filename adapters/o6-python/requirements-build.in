@@ -1,5 +1,5 @@
-# What building o6 3.1.1 needs (its pyproject.toml [build-system] requires).
-# Cython is listed there, but nothing in the o6 3.1.1 source uses it, so it is
+# What building o6 3.1.2 needs (its pyproject.toml [build-system] requires).
+# Cython is listed there, but nothing in the o6 3.1.2 source uses it, so it is
 # left out. Lock: requirements-build.txt (see README.md).
 numpy==2.5.5
 packaging==26.4

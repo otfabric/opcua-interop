@@ -92,16 +92,16 @@ fn parse_args(args: &[String]) -> Result<ServerArgs, i32> {
     let mut i = 0;
     while i < args.len() {
         let flag = args[i].as_str();
-        // Features async-opcua 0.19 does not implement are refused, not ignored.
+        // Features async-opcua 0.20.1 does not implement are refused, not ignored.
         let refused = match flag {
             "--lds" | "--lds-cleanup-timeout" => Some(
-                "async-opcua 0.19 has no Local Discovery Server: its server answers RegisterServer, \
+                "async-opcua 0.20.1 has no Local Discovery Server: its server answers RegisterServer, \
                  RegisterServer2 and FindServersOnNetwork with BadServiceUnsupported",
             ),
             "--mdns-name" | "--mdns-capability" => {
-                Some("async-opcua 0.19 has no mDNS / LDS-ME support")
+                Some("async-opcua 0.20.1 has no mDNS / LDS-ME support")
             }
-            "--pubsub-config" => Some("async-opcua 0.19 has no PubSub (Part 14) implementation"),
+            "--pubsub-config" => Some("async-opcua 0.20.1 has no PubSub (Part 14) implementation"),
             _ => None,
         };
         if let Some(why) = refused {
@@ -135,7 +135,7 @@ fn parse_args(args: &[String]) -> Result<ServerArgs, i32> {
             "--certificate" => a.certificate = Some(val),
             "--private-key" => a.private_key = Some(val),
             "--ecc-dir" => eprintln!(
-                "[{ADAPTER}] warn: --ecc-dir ignored: async-opcua 0.19 has no ECC security policies"
+                "[{ADAPTER}] warn: --ecc-dir ignored: async-opcua 0.20.1 has no ECC security policies"
             ),
             "--reverse-connect" => a.reverse_connect.push(val),
             "--reverse-connect-interval-ms" => a.reverse_connect_interval_ms = num(&val)?,
@@ -1137,7 +1137,7 @@ pub async fn run(args: &[String]) -> i32 {
                 mode_from_name(&sp.security_mode),
             ) else {
                 eprintln!(
-                    "[{ADAPTER}] info: skipping security profile {}/{}: not implemented by async-opcua 0.19",
+                    "[{ADAPTER}] info: skipping security profile {}/{}: not implemented by async-opcua 0.20.1",
                     sp.security_policy, sp.security_mode
                 );
                 continue;

@@ -55,7 +55,7 @@ def capabilities() -> dict:
         # register-with: Server.register_to_discovery (RegisterServer).
         # deadband: the absolute deadband, compared with the last reported value
         # since asyncua 2.2.0 (2.1.0 compared it with the previous sample).
-        # reverse-connect: --reverse-connect, asyncua's ReverseConnectManager (2.2.0).
+        # reverse-connect: --reverse-connect, asyncua's ReverseConnectManager (3.0.1).
         # Not listed: percent-deadband (asyncua accepts and ignores percent
         # deadbands), node-management (AddNodes/DeleteNodes need asyncua's Admin
         # role, which also bypasses AccessLevel checks), lds / mdns, ECC, pubsub.

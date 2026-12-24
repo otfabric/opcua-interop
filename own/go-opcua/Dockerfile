@@ -12,12 +12,12 @@
 # main. go.mod and go.sum here are only a starting point for local work.
 
 ARG BASE_REGISTRY=docker.io/library
-# golang:1.27.2-trixie and debian:bookworm-slim, multi-arch indexes
+# golang:1.27.5-trixie and debian:bookworm-slim, multi-arch indexes
 # (linux/amd64 and linux/arm64).
-ARG GOLANG_DIGEST=sha256:47667934874913a449b96faa7ef4777fa285d9ec29126ee80ed61c45b7cccf0e
-ARG DEBIAN_DIGEST=sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+ARG GOLANG_DIGEST=sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50
+ARG DEBIAN_DIGEST=sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 
-FROM ${BASE_REGISTRY}/golang:1.27.2-trixie@${GOLANG_DIGEST} AS build
+FROM ${BASE_REGISTRY}/golang:1.27.5-trixie@${GOLANG_DIGEST} AS build
 
 ARG UPSTREAM_VERSION
 ARG UPSTREAM_SHA

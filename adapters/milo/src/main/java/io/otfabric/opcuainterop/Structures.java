@@ -98,7 +98,7 @@ final class Structures {
                 .getMethod("definition", NamespaceTable.class).invoke(null, ctx.getNamespaceTable());
             if (def.getStructureType() == StructureType.Union
                 || def.getStructureType() == StructureType.UnionWithSubtypedValues) {
-                throw new IllegalStateException("a generated union class: " + v.getClass()); // Milo 1.1.8 has none
+                throw new IllegalStateException("a generated union class: " + v.getClass()); // Milo 1.2.0 has none
             }
             for (StructureField f : fieldsOf(def)) {
                 Object value = getter(v.getClass(), f.getName()).invoke(v);

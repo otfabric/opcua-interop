@@ -7,8 +7,13 @@ import org.eclipse.milo.opcua.stack.core.UaException;
 import org.eclipse.milo.opcua.stack.core.UaServiceFaultException;
 import org.eclipse.milo.opcua.stack.core.encoding.DefaultEncodingContext;
 import org.eclipse.milo.opcua.stack.core.encoding.EncodingContext;
+import org.eclipse.milo.opcua.stack.core.security.CertificateIdentity;
 import org.eclipse.milo.opcua.stack.core.security.CertificateValidator;
+import org.eclipse.milo.opcua.stack.core.security.DefaultCertificateGroup;
+import org.eclipse.milo.opcua.stack.core.security.MemoryCertificateQuarantine;
+import org.eclipse.milo.opcua.stack.core.security.MemoryTrustListManager;
 import org.eclipse.milo.opcua.stack.core.security.SecurityPolicy;
+import org.eclipse.milo.opcua.stack.core.security.SecurityPolicyProfile;
 import org.eclipse.milo.opcua.stack.core.types.UaRequestMessageType;
 import org.eclipse.milo.opcua.stack.core.types.UaResponseMessageType;
 import org.eclipse.milo.opcua.stack.core.types.builtin.ExtensionObject;
@@ -149,10 +154,12 @@ final class DiscoveryOps {
     private static ClientApplicationContext context(EndpointDescription endpoint, Security security) {
         return new ClientApplicationContext() {
             @Override public EndpointDescription getEndpoint() { return endpoint; }
-            @Override public Optional<KeyPair> getKeyPair() { return Optional.of(security.keyPair()); }
-            @Override public Optional<X509Certificate> getCertificate() { return Optional.of(security.certificate()); }
-            @Override public Optional<X509Certificate[]> getCertificateChain() {
-                return Optional.of(new X509Certificate[] {security.certificate()});
+            @Override public Optional<CertificateIdentity> getCertificateIdentity(SecurityPolicyProfile profile) {
+                X509Certificate[] chain = {security.certificate()};
+                DefaultCertificateGroup group = DefaultCertificateGroup.forIdentity(security.keyPair(), chain,
+                    new MemoryTrustListManager(), new MemoryCertificateQuarantine(), getCertificateValidator());
+                return Optional.of(new CertificateIdentity(group, group.getSupportedCertificateTypeIds().get(0),
+                    security.keyPair(), chain));
             }
             @Override public CertificateValidator getCertificateValidator() {
                 return security.validator() != null ? security.validator()

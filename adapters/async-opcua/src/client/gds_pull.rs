@@ -1,6 +1,6 @@
 //! `client gds-pull` (CONTAINER_CONTRACT §16.2): the GDS pull model of Part 12
 //! §6.6 / §7.9 against the Directory object of a Global Discovery Server.
-//! async-opcua 0.19 has no GDS client: the Directory methods are plain Calls
+//! async-opcua 0.20.1 has no GDS client: the Directory methods are plain Calls
 //! on the standard NodeIds of the GDS namespace, ApplicationRecordDataType
 //! (a GDS-namespace structure the stack does not know) is encoded and decoded
 //! by the adapter, and the certificate request is a PKCS #10 request made

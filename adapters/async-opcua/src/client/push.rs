@@ -1,6 +1,6 @@
 //! `client push` (CONTAINER_CONTRACT §1 "push flags", §4 `push`, §15): push
 //! certificate management (Part 12 §7) against the ServerConfiguration
-//! object of the server. async-opcua 0.19 has no push client, so every step
+//! object of the server. async-opcua 0.20.1 has no push client, so every step
 //! is a plain Call on the standard NodeIds of ServerConfiguration and of the
 //! TrustList of the selected CertificateGroup, on one session (one
 //! transaction, Part 12 §7.10.2).

@@ -4,7 +4,7 @@ Version: **1.2**
 
 | Version | Change |
 |---------|--------|
-| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) `--verify-server-endpoints` (0.26.0) and the server flag `--no-none-endpoint` (0.27.1). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
+| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) `--verify-server-endpoints` (0.26.0) and the server flag `--no-none-endpoint` (0.27.2). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
 | 1.1 | Additive, `schemaVersion` `"1.1"` in every document: an ExtensionObject that the stack decoded has the member `structure` (§7.1, clientFeatures `structured-values`), its `dataTypeName` comes from every adapter that decoded it, `typeId`, `encoding` and `body` are left out when they cannot be established, and `endpoints` reports `serverCertificate` (§4). The schemas accept `"1.0"` and `"1.1"`; a consumer that reads 1.0 documents reads 1.1 documents unchanged unless it compares `schemaVersion` or rejects unknown members. |
 | 1.0 | Only moved since it was published as `docs/CLIENT_CONTRACT.md`: section 13 is now [CAPABILITIES.md](CAPABILITIES.md), the other sections keep their numbers and text. No command, flag or JSON document changed, so the version stays 1.0.`schemas/client-result.schema.json` now accepts what the released images already send (`serverTimestamp` of a read, `securityLevel` and `userIdentityTokens` of an endpoint, the adapter `otfabric`, a subscribe result that fits two result shapes). |
 
@@ -1620,7 +1620,7 @@ back to `body`.
 | UA-.NETStandard (`dotnet`) | ✓ | the stack's types; a server's own types are not loaded. No multi-dimensional fields |
 | node-opcua | ✓ | the stack's types and, by the server's DataTypeDefinitions, its own. |
 | asyncua | ✓ | the stack's types and, by the server's DataTypeDefinitions, its own |
-| async-opcua | — | async-opcua 0.19 decodes into Rust structs without reflection, or into a `DynamicStructure` whose type information and discriminator are private: the fields cannot be enumerated with their types |
+| async-opcua | — | async-opcua 0.20.1 decodes into Rust structs without reflection, or into a `DynamicStructure` whose type information and discriminator are private: the fields cannot be enumerated with their types |
 | `dotnet-gds`, own (`go-opcua`) | — | no operation that prints one / not implemented |
 
 ---
@@ -1678,15 +1678,15 @@ OpenAPI profiles are never selected. The flag is about the Session:
 - The operations without a Session (`endpoints`, `find-servers`,
   `find-servers-on-network`, `register-server`, `codec`, `pubsub-discover`) refuse
   `json`, as does an `opc.tcp://` endpoint and any other value of the flag (exit 2).
-- UA-.NETStandard 2.0.2 opens a WebSocket per request with the sub-protocol
-  `opcua+uajson` and sends the Compact JSON encoding; over HTTPS its Content-Type is
+- UA-.NETStandard speaks the sub-protocol `opcua+uajson` on its WebSocket and
+  sends the Compact JSON encoding; over HTTPS its Content-Type is
   `application/opcua+uajson`. Both compare the host name of the server's TLS
   certificate with `--endpoint`: use a DNS name of the certificate.
-- Since UA-.NETStandard 2.0.3 its server gives every WebSocket its own SecureChannel, while its client
-  still opens a WebSocket per request: CreateSession and the first ActivateSession arrive on different
-  channels, and the server refuses the ActivateSession with `BadSecureChannelIdInvalid` (Part 4
-  §5.7.3.2), so the dotnet client and server cannot open a wss-json session with each other (known
-  deviation `dotnet-wss-json-socket-per-request`). https-json is not affected.
+- Since 2.0.4 (adapter 0.27.2) the client keeps one WebSocket for its requests.
+  Up to 2.0.3 it opened one per request, while the 2.0.3 server gives every WebSocket
+  its own SecureChannel, so the first ActivateSession was refused with
+  `BadSecureChannelIdInvalid` (Part 4 §5.7.3.2) and that dotnet client and server
+  could not open a wss-json session with each other.
 - Over HTTPS UA-.NETStandard 2.0.2 can leave the JSON mapping after CreateSession: it takes over
   the description of the first endpoint in the server's ServerEndpoints with the same scheme, port,
   policy and mode, without comparing its TransportProfileUri
@@ -1710,7 +1710,7 @@ DiscoveryEndpoint verifies that list against the serverEndpoints of CreateSessio
 configured security options may ignore it (Part 4 §5.7.2.2). Without the flag the adapters
 select the endpoint by `--security-policy` / `--security-mode` and leave the comparison to their
 stack. With it the dotnet adapter gives the Session the GetEndpoints list of this selection, and
-UA-.NETStandard 2.0.3 compares the endpoints of the channel's transport profile: SecurityMode,
+UA-.NETStandard 2.0.4 compares the endpoints of the channel's transport profile: SecurityMode,
 SecurityPolicyUri, TransportProfileUri, SecurityLevel and the UserIdentityTokens (PolicyId and
 token security), not the URLs. A difference ends the command with exit 3,
 `BadSecurityChecksFailed`. The operations without a Session of §9 and `gds-pull` (its Session is
@@ -1852,7 +1852,7 @@ Moved, unchanged, to [CAPABILITIES.md](CAPABILITIES.md#13-print-capabilities).
 ## 14. PubSub (OPC UA Part 14)
 
 Added in adapter **0.8.0** for open62541 and in **0.10.0** for UA-.NETStandard
-2.0.1, whose differences are in §14.13 (Eclipse Milo 1.1.8 has no PubSub
+2.0.1, whose differences are in §14.13 (Eclipse Milo 1.2.0 has no PubSub
 implementation, §14.12; async-opcua, node-opcua and asyncua refuse it).
 Declared in `print-capabilities` → `pubsub` (§14.11), `serverFeatures`
 `pubsub`, `clientFeatures` `codec-pubsub`. Unless a section says otherwise,
@@ -1863,13 +1863,13 @@ The open62541 image is built with `UA_ENABLE_PUBSUB`,
 `UA_ENABLE_PUBSUB_SKS`, `UA_ENABLE_PUBSUB_FILE_CONFIG`, `UA_ENABLE_MQTT` and
 the JSON encoding, still as the single-file amalgamation. Three adapter-side
 additions make that work and are the only places where the adapter goes beyond
-stock v1.5.10 (all in `adapters/open62541/`):
+stock v1.5.11 (all in `adapters/open62541/`):
 
 | What | Why |
 |------|-----|
 | `amalgam/inline_mqtt.py` | `tools/amalgamate.py` drops the two quoted `#include` lines through which `arch/common/eventloop_mqtt.c` pulls in the MQTT-C submodule, so the amalgamation does not compile with `UA_ENABLE_MQTT`. The script inlines `deps/mqtt-c/include/mqtt.h` and `src/mqtt.c` before the amalgamation is generated. No behaviour change |
-| `amalgam/backport_json_reader.py` | In v1.5.10 `UA_DataSetReader_checkIdentifier` is an unimplemented TODO for JSON and rejects **every** JSON NetworkMessage, so no open62541 subscriber could receive `pubsub-mqtt-json`. The script applies the matching logic of upstream master: PublisherId compared by value across the numeric widths (JSON carries numeric PublisherIds as strings), DataSetWriterId matched against the decoded JSON DataSetMessages (0 = any) |
-| `src/pubsub_security.c` | v1.5.10 implements the PubSub message security policies `PubSub-Aes128-CTR` / `PubSub-Aes256-CTR` for mbedTLS only; the adapter is built on OpenSSL (ECC SecureChannel policies). The file is an OpenSSL port of the mbedTLS plugins (HMAC-SHA256 signature, AES-CTR with KeyNonce‖MessageNonce‖counter starting at 1, P_SHA256 key derivation) installed as `pubSubConfig.securityPolicies` |
+| `amalgam/backport_json_reader.py` | In v1.5.11 `UA_DataSetReader_checkIdentifier` is an unimplemented TODO for JSON and rejects **every** JSON NetworkMessage, so no open62541 subscriber could receive `pubsub-mqtt-json`. The script applies the matching logic of upstream master: PublisherId compared by value across the numeric widths (JSON carries numeric PublisherIds as strings), DataSetWriterId matched against the decoded JSON DataSetMessages (0 = any) |
+| `src/pubsub_security.c` | v1.5.11 implements the PubSub message security policies `PubSub-Aes128-CTR` / `PubSub-Aes256-CTR` for mbedTLS only; the adapter is built on OpenSSL (ECC SecureChannel policies). The file is an OpenSSL port of the mbedTLS plugins (HMAC-SHA256 signature, AES-CTR with KeyNonce‖MessageNonce‖counter starting at 1, P_SHA256 key derivation) installed as `pubSubConfig.securityPolicies` |
 
 ### 14.1 `server --pubsub-config <file>`
 
@@ -1934,7 +1934,7 @@ DataEncoding ("compact"/non-reversible field names as in the NodeSet:
 - **ExtensionObjects** (`Address`, `TransportSettings`, `MessageSettings`,
   `DataSetSource`, `SubscribedDataSet`): `{"UaTypeId": "<DataType NodeId>",
   "UaBody": { …fields… }}`. The 1.05 in-situ form `{"UaTypeId": "…", …fields…}`
-  is accepted too (the adapter rewrites it to `UaBody`, open62541 v1.5.10 only
+  is accepted too (the adapter rewrites it to `UaBody`, open62541 v1.5.11 only
   decodes that), and a `UaTypeId` naming the DefaultBinary / DefaultXml
   encoding NodeId is mapped to the DataType NodeId.
 - **NodeIds** are strings; `nsu=<uri>;…` is resolved against the server's
@@ -1972,7 +1972,7 @@ The adapter builds the configuration with the open62541 API
 `_addWriterGroup`, `_addDataSetWriter`, `_addReaderGroup`,
 `_addDataSetReader`, `_setDataSetReaderTargetVariables`, then the
 `_enable…` calls) rather than `UA_Server_loadPubSubConfigFromByteString`,
-whose v1.5.10 implementation drops the WriterGroup / ReaderGroup
+whose v1.5.11 implementation drops the WriterGroup / ReaderGroup
 `SecurityGroupId`, the ReaderGroup and DataSetReader `TransportSettings` (the
 MQTT QueueName of a subscriber) and ignores errors of nested components.
 "Passed" = handed to open62541 unchanged; what open62541 then does with it is
@@ -1982,13 +1982,13 @@ noted.
 |-----------|----------|---------|
 | PubSubConfigurationDataType | `PublishedDataSets`, `Connections`, `Enabled` (false: everything is created but nothing enabled) | — |
 | PublishedDataSetDataType | `Name`, `DataSetSource` (**PublishedDataItemsDataType only**; PublishedEvents → error `BadNotImplemented`), `DataSetMetaData.Fields[i]`: `Name` (field name = JSON key), `FieldFlags` bit 0 (PromotedField), `MaxStringLength`, `Description`, `DataSetFieldId`; `DataSetMetaData.ConfigurationVersion` → field configuration version | `DataSetFolder`, `ExtensionFields`, the other `DataSetMetaData` members (types are taken from the published Variables; open62541 generates the DataSetMetaData and its ConfigurationVersion itself) |
-| PublishedVariableDataType | `PublishedVariable`, `AttributeId` (0 → Value), `IndexRange` (applied when sampling); `SamplingIntervalHint`, `DeadbandType`, `DeadbandValue`, `SubstituteValue`, `MetaDataProperties` passed (not evaluated by v1.5.10: every publish reads the current value) | — |
-| PubSubConnectionDataType | `Name`, `Enabled`, `PublisherId`, `TransportProfileUri`, `Address` (NetworkAddressUrlDataType: `Url`, `NetworkInterface`), `ConnectionProperties`, `TransportSettings` (passed), `WriterGroups`, `ReaderGroups`. `mqtt://` URLs are rewritten to `opc.mqtt://` (the only MQTT scheme v1.5.10 parses); `mqtts://` → error | — |
-| WriterGroupDataType | `Name`, `Enabled`, `WriterGroupId`, `PublishingInterval`, `SecurityMode`, `SecurityGroupId`, `GroupProperties`, `TransportSettings` (DatagramWriterGroupTransport2DataType `Address` for UDP unicast, BrokerWriterGroupTransportDataType `QueueName` for MQTT), `MessageSettings` (UADP: `NetworkMessageContentMask`, `GroupVersion`; JSON: the type selects the JSON encoding), `DataSetWriters`. `KeepAliveTime`, `Priority` passed (unused by v1.5.10). Up to 255 DataSetMessages per NetworkMessage | `SecurityKeyServices`, `MaxNetworkMessageSize`, `LocaleIds`, `HeaderLayoutUri`; JSON `NetworkMessageContentMask` (v1.5.10 always writes the full NetworkMessage header and the `Messages` array) |
+| PublishedVariableDataType | `PublishedVariable`, `AttributeId` (0 → Value), `IndexRange` (applied when sampling); `SamplingIntervalHint`, `DeadbandType`, `DeadbandValue`, `SubstituteValue`, `MetaDataProperties` passed (not evaluated by v1.5.11: every publish reads the current value) | — |
+| PubSubConnectionDataType | `Name`, `Enabled`, `PublisherId`, `TransportProfileUri`, `Address` (NetworkAddressUrlDataType: `Url`, `NetworkInterface`), `ConnectionProperties`, `TransportSettings` (passed), `WriterGroups`, `ReaderGroups`. `mqtt://` URLs are rewritten to `opc.mqtt://` (the only MQTT scheme v1.5.11 parses); `mqtts://` → error | — |
+| WriterGroupDataType | `Name`, `Enabled`, `WriterGroupId`, `PublishingInterval`, `SecurityMode`, `SecurityGroupId`, `GroupProperties`, `TransportSettings` (DatagramWriterGroupTransport2DataType `Address` for UDP unicast, BrokerWriterGroupTransportDataType `QueueName` for MQTT), `MessageSettings` (UADP: `NetworkMessageContentMask`, `GroupVersion`; JSON: the type selects the JSON encoding), `DataSetWriters`. `KeepAliveTime`, `Priority` passed (unused by v1.5.11). Up to 255 DataSetMessages per NetworkMessage | `SecurityKeyServices`, `MaxNetworkMessageSize`, `LocaleIds`, `HeaderLayoutUri`; JSON `NetworkMessageContentMask` (v1.5.11 always writes the full NetworkMessage header and the `Messages` array) |
 | DataSetWriterDataType | `Name`, `Enabled`, `DataSetWriterId`, `DataSetFieldContentMask` (0 = Variant, `RawData` 0x20, else DataValue with the selected StatusCode / timestamps / picoseconds), `KeyFrameCount`, `DataSetName` (→ PublishedDataSet; empty = heartbeat writer), `DataSetWriterProperties`, `MessageSettings` (UADP / JSON `DataSetMessageContentMask`), `TransportSettings` (passed) | UADP `ConfiguredSize` / `NetworkMessageNumber` / `DataSetOffset` (fixed layouts: open62541 warns and resets them) |
 | ReaderGroupDataType | `Name`, `Enabled`, `SecurityMode`, `SecurityGroupId`, `GroupProperties`, `TransportSettings` if a BrokerDataSetReaderTransportDataType, `DataSetReaders`. The encoding (JSON / UADP) follows the connection's TransportProfileUri (`pubsub-mqtt-json`) or a JsonDataSetReaderMessageDataType on the first reader. MQTT: the group subscribes one topic — its own BrokerDataSetReaderTransportDataType, else the readers' (all must name the same `QueueName`) | `SecurityKeyServices`, `MaxNetworkMessageSize`, `MessageSettings` |
-| DataSetReaderDataType | `Name`, `Enabled`, `PublisherId` (an empty Variant leaves the reader at Byte 0: v1.5.10 has no "any publisher" — set it), `WriterGroupId`, `DataSetWriterId`, `DataSetMetaData` (field count, names for JSON, types for RawData; `MaxStringLength` is required for String/ByteString with RawData), `DataSetFieldContentMask`, `MessageReceiveTimeout` (ms; 0 = none, §14.10), `MessageSettings`, `TransportSettings` (passed; MQTT QueueName see ReaderGroup), `SubscribedDataSet` = TargetVariablesDataType | `KeyFrameCount`, `HeaderLayoutUri`, `SecurityMode` / `SecurityGroupId` / `SecurityKeyServices` (security is per ReaderGroup), `DataSetReaderProperties`; `SubscribedDataSetMirrorDataType` → error `BadNotImplemented` |
-| FieldTargetDataType | `TargetNodeId`, `AttributeId`, `ReceiverIndexRange` (v1.5.10 uses it as the IndexRange of the write), `WriteIndexRange` (passed). TargetVariables[i] receives DataSetMetaData.Fields[i] (position, not `DataSetFieldId`) | `DataSetFieldId`, `OverrideValueHandling`, `OverrideValue` |
+| DataSetReaderDataType | `Name`, `Enabled`, `PublisherId` (an empty Variant leaves the reader at Byte 0: v1.5.11 has no "any publisher" — set it), `WriterGroupId`, `DataSetWriterId`, `DataSetMetaData` (field count, names for JSON, types for RawData; `MaxStringLength` is required for String/ByteString with RawData), `DataSetFieldContentMask`, `MessageReceiveTimeout` (ms; 0 = none, §14.10), `MessageSettings`, `TransportSettings` (passed; MQTT QueueName see ReaderGroup), `SubscribedDataSet` = TargetVariablesDataType | `KeyFrameCount`, `HeaderLayoutUri`, `SecurityMode` / `SecurityGroupId` / `SecurityKeyServices` (security is per ReaderGroup), `DataSetReaderProperties`; `SubscribedDataSetMirrorDataType` → error `BadNotImplemented` |
+| FieldTargetDataType | `TargetNodeId`, `AttributeId`, `ReceiverIndexRange` (v1.5.11 uses it as the IndexRange of the write), `WriteIndexRange` (passed). TargetVariables[i] receives DataSetMetaData.Fields[i] (position, not `DataSetFieldId`) | `DataSetFieldId`, `OverrideValueHandling`, `OverrideValue` |
 
 Reader matching (UADP): a NetworkMessage is accepted when its PublisherId (if
 present) equals the reader's (same integer width!), its WriterGroupId (if the
@@ -2004,7 +2004,7 @@ PublisherId is compared by value, `DataSetWriterId` 0 accepts any writer.
 | MQTT UADP | `…/pubsub-mqtt-uadp` | `mqtt://<broker>:<port>` (or `opc.mqtt://`) | WriterGroup BrokerWriterGroupTransportDataType `QueueName` = topic; DataSetReader (or ReaderGroup) BrokerDataSetReaderTransportDataType `QueueName` |
 | MQTT JSON | `…/pubsub-mqtt-json` | same | same; JSON message settings |
 
-**How open62541 v1.5.10 opens UDP sockets** (`ua_pubsub_connection.c`):
+**How open62541 v1.5.11 opens UDP sockets** (`ua_pubsub_connection.c`):
 
 - Connection `Url` host `localhost` or empty → *receive-all*: a socket bound to
   `<port>` on all interfaces (IPv4 and IPv6), and **no** connection-level send
@@ -2036,7 +2036,7 @@ host sender → `127.0.0.1:4841` → container `opc.udp://0.0.0.0:4841` with
 container unicast and multicast by `scripts/pubsub-smoke.sh` (`make smoke-pubsub`;
 `make smoke-pubsub-dotnet` runs the same scenarios on the dotnet adapter, §14.13).
 
-**MQTT** (v1.5.10 MQTT-C client): MQTT 3.1.1, clean session, empty client id
+**MQTT** (v1.5.11 MQTT-C client): MQTT 3.1.1, clean session, empty client id
 (the broker assigns one), keep-alive 400 s, QoS 0 publish and subscribe, no
 retain, no TLS, and the PubSubConnection `ConnectionProperties` /
 `authenticationProfileUri` are not used for MQTT credentials (anonymous only).
@@ -2075,7 +2075,7 @@ connection, writers / readers under their group; each has a `Status` object
 with `State` (Int32 PubSubState: 0 Disabled, 1 Paused, 2 Operational, 3 Error,
 4 PreOperational) and the `Enable` (i=14645) / `Disable` (i=14646) methods).
 `SupportedTransportProfiles` (i=17481) lists the three profiles above.
-Method argument conventions of open62541 v1.5.10 (call on the object noted;
+Method argument conventions of open62541 v1.5.11 (call on the object noted;
 ExtensionObject arguments are binary-encoded with the DefaultBinary encoding
 NodeId, e.g. PubSubConnectionDataType i=15694):
 
@@ -2096,9 +2096,9 @@ NodeId, e.g. PubSubConnectionDataType i=15694):
 | AddVariables / RemoveVariables (i=14555 / i=14558) | PublishedDataItems object | — | — | Bound to a no-op that returns Good (not implemented) |
 | ReserveIds (i=25474) | PublishSubscribe.PubSubConfiguration (i=25451) | String TransportProfileUri, UInt16 #WriterGroupIds, UInt16 #DataSetWriterIds | Variant DefaultPublisherId (ApplicationUri String for MQTT profiles, else UInt64), UInt16[], UInt16[] | |
 | Enable / Disable (i=14645 / i=14646) | a component's `Status` object (or PublishSubscribe.Status i=17405) | — | — | Enable only from Disabled, Disable only when not Disabled (`BadInvalidState`). A reader in Error must be disabled and enabled again |
-| GetSecurityKeys (i=15215) | i=14443 | String SecurityGroupId, UInt32 StartingTokenId (0 = current), UInt32 RequestedKeyCount | String SecurityPolicyUri, UInt32 FirstTokenId, ByteString[] Keys, Duration TimeToNextKey, Duration KeyLifetime | **SignAndEncrypt session required** (`BadSecurityModeInsufficient` otherwise); unknown group `BadNotFound`; returns current + RequestedKeyCount future keys (capped). v1.5.10 bug: `TimeToNextKey` is a large negative number (it subtracts a monotonic clock from a wall-clock base time) — use KeyLifetime |
+| GetSecurityKeys (i=15215) | i=14443 | String SecurityGroupId, UInt32 StartingTokenId (0 = current), UInt32 RequestedKeyCount | String SecurityPolicyUri, UInt32 FirstTokenId, ByteString[] Keys, Duration TimeToNextKey, Duration KeyLifetime | **SignAndEncrypt session required** (`BadSecurityModeInsufficient` otherwise); unknown group `BadNotFound`; returns current + RequestedKeyCount future keys (capped). v1.5.11 bug: `TimeToNextKey` is a large negative number (it subtracts a monotonic clock from a wall-clock base time) — use KeyLifetime |
 | SetSecurityKeys (i=17364) | i=14443 | String SecurityGroupId, String SecurityPolicyUri, UInt32 CurrentTokenId, ByteString CurrentKey, ByteString[] FutureKeys, Duration TimeToNextKey, Duration KeyLifetime | — | SignAndEncrypt required; the group must exist locally (a WriterGroup / ReaderGroup with that SecurityGroupId) |
-| AddSecurityGroup (i=15444 on PublishSubscribe.SecurityGroups i=15443; i=15461 on SecurityGroupFolderType) | SecurityGroups folder | String SecurityGroupName, Duration KeyLifetime (Double accepted), String SecurityPolicyUri, UInt32 MaxFutureKeyCount, UInt32 MaxPastKeyCount | String SecurityGroupId (= the name), NodeId SecurityGroupNodeId | **Adapter binding**: v1.5.10 has no callback for this method; the adapter binds it to `UA_Server_addSecurityGroup`. Not restricted to encrypted sessions |
+| AddSecurityGroup (i=15444 on PublishSubscribe.SecurityGroups i=15443; i=15461 on SecurityGroupFolderType) | SecurityGroups folder | String SecurityGroupName, Duration KeyLifetime (Double accepted), String SecurityPolicyUri, UInt32 MaxFutureKeyCount, UInt32 MaxPastKeyCount | String SecurityGroupId (= the name), NodeId SecurityGroupNodeId | **Adapter binding**: v1.5.11 has no callback for this method; the adapter binds it to `UA_Server_addSecurityGroup`. Not restricted to encrypted sessions |
 | RemoveSecurityGroup (i=15447; i=15464 on SecurityGroupFolderType) | SecurityGroups folder | NodeId SecurityGroupNodeId | — | Adapter binding to `UA_Server_removeSecurityGroup` |
 | LoadPubSubConfigurationFile ("PubSub configuration", ns=0 numeric id assigned at startup) / DeletePubSubConfiguration | i=14443 | ByteString (UABinaryFileDataType holding a PubSubConfigurationDataType) / — | — | open62541 extensions from `UA_ENABLE_PUBSUB_FILE_CONFIG` |
 
@@ -2348,7 +2348,7 @@ JSON example — description
 encodes to
 `{"MessageId":"m-1","MessageType":"ua-data","PublisherId":"pub-a","Messages":[{"DataSetWriterId":7,"SequenceNumber":9,"MetaDataVersion":{"MajorVersion":1,"MinorVersion":2},"Timestamp":"2026-10-23T10:00:00Z","Status":{},"MessageType":"ua-keyframe","Payload":{"Temp":{"UaType":11,"Value":21.5,"SourceTimestamp":"2026-10-23T09:59:59.5Z"}}}]}`.
 
-### 14.10 open62541 v1.5.10 behaviour and limits
+### 14.10 open62541 v1.5.11 behaviour and limits
 
 | Feature | Status |
 |---------|--------|
@@ -2356,7 +2356,7 @@ encodes to
 | JSON over MQTT | ✓ publish; subscribe with the backport above. JSON over UDP is not a Part 14 profile (not offered) |
 | Field encodings | Variant, DataValue, RawData (RawData subscribing needs `MaxStringLength` for String / ByteString fields) |
 | KeyFrames | ✓ |
-| DeltaFrames | UADP encode / decode ✓ (not RawData). Published only with `"deltaFrames": true`; v1.5.10 then sends KeyFrameCount DeltaFrames after each KeyFrame (one more than Part 14 — even KeyFrameCount 1 alternates Key / Delta). **The v1.5.10 DataSetReader discards DeltaFrames** ("Only keyframes are supported"), hence off by default |
+| DeltaFrames | UADP encode / decode ✓ (not RawData). Published only with `"deltaFrames": true`; v1.5.11 then sends KeyFrameCount DeltaFrames after each KeyFrame (one more than Part 14 — even KeyFrameCount 1 alternates Key / Delta). **The v1.5.11 DataSetReader discards DeltaFrames** ("Only keyframes are supported"), hence off by default |
 | KeepAlive DataSetMessages | codec ✓; a writer with an empty `DataSetName` sends heartbeat KeyFrames with 0 fields |
 | Event DataSetMessages, PublishedEvents | ✗ (`BadNotImplemented`) |
 | Chunked NetworkMessages | ✗ (flag only) |
@@ -2370,7 +2370,7 @@ encodes to
 | Security | UADP only, PubSub-Aes128-CTR / PubSub-Aes256-CTR (OpenSSL port) |
 | SKS | server (`GetSecurityKeys`, `SetSecurityKeys`), pull client, push target; `AddSecurityGroup` / `RemoveSecurityGroup` via the adapter binding; `TimeToNextKey` from GetSecurityKeys is wrong (negative) |
 | MQTT | QoS 0, anonymous, no TLS, 1024-byte buffers |
-| `UA_NetworkMessage_encodeJson` | needs encoding metadata for every DataSetWriterId (v1.5.10 dereferences NULL otherwise); the codec always provides it |
+| `UA_NetworkMessage_encodeJson` | needs encoding metadata for every DataSetWriterId (v1.5.11 dereferences NULL otherwise); the codec always provides it |
 
 ### 14.11 `print-capabilities` → `pubsub`
 
@@ -2449,15 +2449,15 @@ says nothing about Methods: those are `informationModel` (§14.6).
 Milo:
 
 ```json
-"pubsub": {"supported": false, "reason": "Eclipse Milo 1.1.8 has no PubSub (Part 14) implementation",
+"pubsub": {"supported": false, "reason": "Eclipse Milo 1.2.0 has no PubSub (Part 14) implementation",
            "transports": [], "encodings": [], "roles": [], "securityPolicies": [],
            "sks": {"server": false, "pull": false, "push": false},
            "informationModel": false, "codecOps": []}
 ```
 
-### 14.12 Eclipse Milo 1.1.8
+### 14.12 Eclipse Milo 1.2.0
 
-Not implemented by the stack. The Milo 1.1.8 artifacts (`milo-stack-core`,
+Not implemented by the stack. The Milo 1.2.0 artifacts (`milo-stack-core`,
 `milo-sdk-core`, `milo-sdk-server`, `milo-sdk-client`, `milo-transport`,
 `milo-encoding-json`, `milo-encoding-xml`; Maven Central has no other Milo
 PubSub artifact) contain only the generated PubSub DataTypes
@@ -2468,7 +2468,7 @@ runtime, no SKS. The Milo adapter therefore refuses `--pubsub-config` and
 `codec pubsub-*` (exit 2, `error.category: "input"`) and declares
 `pubsub.supported: false`.
 
-### 14.13 UA-.NETStandard 2.0.3
+### 14.13 UA-.NETStandard 2.0.4
 
 Added in adapter **0.10.0**. The dotnet server runs the stack's PubSub runtime
 (NuGet `OPCFoundation.NetStandard.Opc.Ua.PubSub`, `.PubSub.Udp`,
@@ -2652,7 +2652,7 @@ a test adds such a user to a copy of the baseline fixture, e.g.
 | | open62541 1.5.10 | UA-.NETStandard 2.0.1 | node-opcua 2.187.12 |
 |---|---|---|---|
 | Implementation | `UA_ENABLE_GDS_PUSHMANAGEMENT` (in-memory certificate group of `UA_ServerConfig_setDefaultWithSecurityPolicies`) | the stack's ConfigurationNodeManager | `installPushCertificateManagementOnServer` (node-opcua-server-configuration), `closeChannelsOnApplyChanges: false` |
-| Access | any session on a SignAndEncrypt channel (no roles in v1.5.10) | SecurityAdmin (fixture roles), SignAndEncrypt; others `BadUserAccessDenied` | as UA-.NETStandard |
+| Access | any session on a SignAndEncrypt channel (no roles in v1.5.11) | SecurityAdmin (fixture roles), SignAndEncrypt; others `BadUserAccessDenied` | as UA-.NETStandard |
 | CertificateTypes | RsaMin, RsaSha256 | RsaMin (empty slot), RsaSha256 | RsaSha256 |
 | SupportedPrivateKeyFormats | PEM, DER | PFX, PEM | PEM |
 | ApplyChanges without a pending change | `BadNothingToDo` | Good | `BadNothingToDo` |
@@ -2681,8 +2681,8 @@ Since adapter 0.15.0 `client push`, with every flag of §1 "push flags" and the
 §4 `push` result, is also on asyncua, async-opcua, Eclipse Milo,
 open62541 and UA-.NETStandard (`dotnet`) (clientOperations `push`,
 clientFeatures `push-groups`, `push-certificates`,
-`push-transaction-diagnostics`). None of opcua-asyncio 2.1.0, async-opcua
-0.19, Milo 1.1.8 or open62541 v1.5.10 has a push client, and UA-.NETStandard's
+`push-transaction-diagnostics`). None of opcua-asyncio 3.0.1, async-opcua
+0.20.1, Milo 1.2.0 or open62541 v1.5.11 has a push client, and UA-.NETStandard's
 (ServerPushConfigurationClient) is not used, so these adapters send plain Call requests on the standard NodeIds of
 ServerConfiguration and of the group's TrustList (OpenWithMasks / Read /
 Close), on one session, and decode the TrustListDataType and the
@@ -2696,7 +2696,7 @@ Added in adapter **0.14.0** as a separate adapter, `dotnet-gds` (image
 `ghcr.io/otfabric/opcua-interop-dotnet-gds`, project `adapters/dotnet-gds/`): a Global
 Discovery Server and a GDS pull-model client on OPC Foundation
 UA-.NETStandard. Since adapter **0.26.0** it runs on UA-.NETStandard
-**2.0.3** (every `OPCFoundation.NetStandard.Opc.Ua.*` package pinned to
+**2.0.4** (every `OPCFoundation.NetStandard.Opc.Ua.*` package pinned to
 exactly that version: Server, Client, Configuration, Gds.Server, Gds.Client —
 the 2.0 names of the Gds.Server.Common / Gds.Client.Common packages);
 adapter 0.14.0 ran on 1.5.378.182. It stays a project of its own, next to the
@@ -2706,8 +2706,8 @@ address space, and it has its own capability document. Its
 
 | Field | Value |
 |-------|-------|
-| `adapter` | `{"name": "dotnet-gds", "version": "0.27.1"}` (also the server's BuildInfo SoftwareVersion) |
-| `stack` | `{"name": "opcfoundation-uanetstandard", "version": "2.0.3"}` |
+| `adapter` | `{"name": "dotnet-gds", "version": "0.27.2"}` (also the server's BuildInfo SoftwareVersion) |
+| `stack` | `{"name": "opcfoundation-uanetstandard", "version": "2.0.4"}` |
 | `clientOperations` | `["endpoints", "gds-pull"]` |
 | `clientFeatures` | `["application-uri"]` |
 | `serverFeatures` | `["gds-pull"]` |
@@ -2945,7 +2945,7 @@ Good; otherwise `success` is false, `serviceResult` is the failing status,
 (including `BadUserAccessDenied` at ActivateSession for a wrong password) are
 exit 3, bad input exit 2 (§5).
 
-### 16.3 UA-.NETStandard 2.0.3 behaviour
+### 16.3 UA-.NETStandard 2.0.4 behaviour
 
 - The GDS server and client of 2.0.1 implement every Part 12 pull method the
   command uses, including CheckRevocationStatus and GetCertificates
@@ -3006,10 +3006,10 @@ exit 3, bad input exit 2 (§5).
 
   | Client | Default (chain) | `--no-certificate-chain` | Why |
   |---|---|---|---|
-  | UA-.NETStandard (dotnet, dotnet-gds), Eclipse Milo 1.1.8, go-opcua | connects | connects | parse the leaf and keep the rest as intermediates |
+  | UA-.NETStandard (dotnet, dotnet-gds), Eclipse Milo 1.2.0, go-opcua | connects | connects | parse the leaf and keep the rest as intermediates |
   | asyncua (opcua-asyncio 2.1.0) | connects since adapter 0.16.0 | connects | the stack takes chains (`asyncua/client/client.py:56` `_first_cert_from_chain`, used at `:292` and `:790`; `crypto/uacrypto.py:60` `x509_from_der`), but adapter 0.15.0 passed the endpoint's ServerCertificate to `Client.set_security(server_certificate=…)`, which loads it as one certificate (`crypto/uacrypto.py:57`, cryptography `ParseError { kind: ExtraData }`). Adapter 0.16.0 passes the leaf. |
-  | open62541 v1.5.10 | `BadCertificateInvalid` after CreateSession | connects | the channel keeps the leaf of the endpoint's certificate (`src/client/ua_client_connect.c:1899-1902`, `getLeafCertificate`), then CreateSession compares the response's ServerCertificate with it byte for byte (`ua_client_connect.c:1694`): chain ≠ leaf. A stack limitation; no client option skips the comparison. |
-  | async-opcua 0.19.0 | `BadCertificateInvalid` (X509Error) | `BadCertificateInvalid` (X509Error) | `X509::from_der` parses exactly one certificate and rejects trailing data (`async-opcua-crypto/src/x509.rs:423-427`); it parses the endpoint's ServerCertificate (`async-opcua-client/src/transport/channel.rs:342`), the OpenSecureChannel SenderCertificate (`async-opcua-core/src/comms/secure_channel.rs:794`, 1848 bytes also with `--no-certificate-chain`) and the CreateSession ServerCertificate, which must also equal the endpoint's byte for byte (`async-opcua-client/src/session/services/session.rs:208-213`). A stack limitation with no hook; it fails against every UA-.NETStandard 2.0.1 server whose certificate has an issuer in its stores (adapters/async-opcua/README.md, deviation 10). |
+  | open62541 v1.5.11 | `BadCertificateInvalid` after CreateSession | connects | the channel keeps the leaf of the endpoint's certificate (`src/client/ua_client_connect.c:1929-1934`, `getLeafCertificate`), then CreateSession compares the response's ServerCertificate with it byte for byte (`ua_client_connect.c:1694`): chain ≠ leaf. A stack limitation; no client option skips the comparison. |
+  | async-opcua 0.20.1 (adapter 0.27.2) | connects | connects | `X509::from_der` takes the first certificate of a chain. Up to 0.19.0 it parsed exactly one and refused both servers with `BadCertificateInvalid` (X509Error). |
 
   The default stays the chain. `scripts/smoke.sh dotnet-gds` runs `gds-pull`
   against both kinds of server; `scripts/smoke.sh cross-dotnet` reads with the
@@ -3089,7 +3089,7 @@ recorded with `RecordEvent`), except where noted:
 | `update` of an unknown EventId and of `hist-evt-0` | `GoodEntryInserted`, `GoodEntryReplaced` |
 | `delete` of `hist-evt-1` and of an unknown EventId | `Good`, `BadNoEntryExists` |
 
-### 17.2 UA-.NETStandard 2.0.3 (dotnet)
+### 17.2 UA-.NETStandard 2.0.4 (dotnet)
 
 The fixture is the stack's historian dispatcher (`AsyncCustomNodeManager`
 → `HistorianDispatcher`) on an `InMemoryHistorianProvider` with
@@ -3123,7 +3123,7 @@ provider with a freshly seeded one. Behaviour of the stack:
   HistoricalEventConfiguration / the server's HistoryServerCapabilities are
   not populated.
 
-### 17.3 node-opcua 2.192.0 (server)
+### 17.3 node-opcua 2.198.5 (server)
 
 node-opcua historizes variables only. A HistoryRead with ReadEventDetails
 makes its address-space engine throw, and the server answers the whole
@@ -3133,7 +3133,7 @@ request with the service fault `BadHistoryOperationInvalid`
 and declares neither `history-events` nor `history-events-update`; its
 client operations work against the dotnet fixture.
 
-### 17.4 asyncua 2.2.0 (server)
+### 17.4 asyncua 3.0.1 (server)
 
 The fixture is created in code with EventNotifier `0x05` (no HistoryWrite) and
 the seed written straight into the history storage. The adapter's storage
@@ -3157,10 +3157,10 @@ at `NumValuesPerNode` with a continuation point. The adapter declares
 
 ### 17.5 Client notes
 
-- open62541 1.5.10 uses the raw HistoryRead / HistoryUpdate services:
+- open62541 1.5.11 uses the raw HistoryRead / HistoryUpdate services:
   `UA_Client_HistoryRead_events` stops on `GoodNoData`. open62541 has no event
   store, so its server has no fixture.
-- Milo 1.1.8 prints status names with an underscore (`Good_EntryInserted`), as
+- Milo 1.2.0 prints status names with an underscore (`Good_EntryInserted`), as
   for every other operation; compare the numeric `code`.
-- async-opcua 0.19 and Milo have no event-history server; async-opcua uses the
+- async-opcua 0.20.1 and Milo have no event-history server; async-opcua uses the
   generic HistoryRead / HistoryUpdate of its client.

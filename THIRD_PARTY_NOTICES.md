@@ -4,17 +4,17 @@ The repository's own adapters, fixtures, scripts and documentation are MIT ([LIC
 
 | Image | Upstream | Pin | Upstream licence | Source |
 |---|---|---|---|---|
-| `opcua-interop-open62541` | open62541 | v1.5.10 | MPL-2.0 | https://github.com/open62541/open62541 |
-| `opcua-interop-milo` | Eclipse Milo | 1.1.8 | EPL-2.0 | https://github.com/eclipse-milo/milo |
-| `opcua-interop-async-opcua` | async-opcua | 0.19.0 | MPL-2.0 | https://github.com/FreeOpcUa/async-opcua |
-| `opcua-interop-dotnet` | OPC Foundation UA-.NETStandard | 2.0.3 | OPC Foundation MIT License 1.00 (`requireLicenseAcceptance` on NuGet) | https://github.com/OPCFoundation/UA-.NETStandard |
-| `opcua-interop-dotnet-gds` | OPC Foundation UA-.NETStandard GDS | 2.0.3 | OPC Foundation MIT License 1.00 (`requireLicenseAcceptance` on NuGet) | https://github.com/OPCFoundation/UA-.NETStandard |
-| `opcua-interop-node-opcua` | node-opcua | 2.192.0 | MIT | https://github.com/node-opcua/node-opcua |
-| `opcua-interop-asyncua` | opcua-asyncio (PyPI `asyncua`) | 2.2.0 | LGPL-3.0-or-later | https://github.com/FreeOpcUa/opcua-asyncio |
-| `opcua-interop-o6-python` | o6-python (o6 Automation GmbH), AGPL edition, built from source | 3.1.1, commit `4d34812d5a3fd020a146d3bda60fa6e03a26d311` | AGPL-3.0-or-later (the image as a whole; bundled components below) | https://github.com/o6-automation/o6-python-agpl |
+| `opcua-interop-open62541` | open62541 | v1.5.11 | MPL-2.0 | https://github.com/open62541/open62541 |
+| `opcua-interop-milo` | Eclipse Milo | 1.2.0 | EPL-2.0 | https://github.com/eclipse-milo/milo |
+| `opcua-interop-async-opcua` | async-opcua | 0.20.1 | MPL-2.0 | https://github.com/FreeOpcUa/async-opcua |
+| `opcua-interop-dotnet` | OPC Foundation UA-.NETStandard | 2.0.4 | OPC Foundation MIT License 1.00 (`requireLicenseAcceptance` on NuGet) | https://github.com/OPCFoundation/UA-.NETStandard |
+| `opcua-interop-dotnet-gds` | OPC Foundation UA-.NETStandard GDS | 2.0.4 | OPC Foundation MIT License 1.00 (`requireLicenseAcceptance` on NuGet) | https://github.com/OPCFoundation/UA-.NETStandard |
+| `opcua-interop-node-opcua` | node-opcua | 2.198.5 | MIT | https://github.com/node-opcua/node-opcua |
+| `opcua-interop-asyncua` | opcua-asyncio (PyPI `asyncua`) | 3.0.1 | LGPL-3.0-or-later | https://github.com/FreeOpcUa/opcua-asyncio |
+| `opcua-interop-o6-python` | o6-python (o6 Automation GmbH), AGPL edition, built from source | 3.1.2, commit `f3fbe147e2ef9eab85a9c38e7239ba8e931435b5` | AGPL-3.0-or-later (the image as a whole; bundled components below) | https://github.com/o6-automation/o6-python-agpl |
 | `opcua-interop-otfabric` | go-opcua (OT Fabric's own stack, not in a harness release) | latest release when built | MIT | https://github.com/otfabric/go-opcua |
 
-The PubSub smoke test runs `eclipse-mosquitto:2.0.22` (EPL-2.0 OR BSD-3-Clause), pulled from Docker Hub by digest and not redistributed here. Transitive dependencies are locked per adapter and keep their own licences; those of `opcua-interop-otfabric` and the Go standard library (1.27.2, BSD-3-Clause) are in the image under `/licenses`.
+The PubSub smoke test runs `eclipse-mosquitto:2.0.22` (EPL-2.0 OR BSD-3-Clause), pulled from Docker Hub by digest and not redistributed here. Transitive dependencies are locked per adapter and keep their own licences; those of `opcua-interop-otfabric` and the Go standard library (1.27.5, BSD-3-Clause) are in the image under `/licenses`.
 
 Redistributing an image means keeping the upstream notices and meeting the source obligations of its licence. The images other than `opcua-interop-o6-python` and `opcua-interop-otfabric` do not yet carry licence texts under `/licenses/`.
 
@@ -39,7 +39,7 @@ server over the network) is in every image, next to the object code:
 
 | Path in the image | Content |
 |---|---|
-| `/usr/src/o6-python/o6-python-3.1.1-<commit>.tar.xz` | the o6 source at the pinned commit with the submodules it was built from (open62541, its mdnsd and MQTT-C, UA-Nodeset; `SUBMODULES` lists their commits), reproducibly archived |
+| `/usr/src/o6-python/o6-python-3.1.2-<commit>.tar.xz` | the o6 source at the pinned commit with the submodules it was built from (open62541, its mdnsd and MQTT-C, UA-Nodeset; `SUBMODULES` lists their commits), reproducibly archived |
 | `/usr/src/o6-python/SHA256SUMS` | its checksum |
 | `/usr/src/opcua-interop-o6-python/` | the adapter: Dockerfile (the build instructions), `src/`, `tests/`, lock files, `LICENSE` |
 | `/licenses/<component>/` | the licence texts below |
@@ -49,9 +49,9 @@ The same source is public at the commits in `versions.yaml` (`implementations.o6
 
 | Component in `opcua-interop-o6-python` | Version | Licence | Text in the image |
 |---|---|---|---|
-| o6-python (o6 Automation GmbH) | 3.1.1 (`4d34812d`) | AGPL-3.0-or-later | `/licenses/o6-python/LICENSE` |
+| o6-python (o6 Automation GmbH) | 3.1.2 (`f3fbe147`) | AGPL-3.0-or-later | `/licenses/o6-python/LICENSE` |
 | opcua-interop o6-python adapter | this repository | AGPL-3.0-or-later | `/licenses/opcua-interop-o6-python-adapter/LICENSE` |
-| open62541, bundled by o6 and linked statically | master `c100bd57` (after v1.5.10) | MPL-2.0; some files CC0-1.0; vendored code under its own licences (`deps-README.md`) | `/licenses/open62541/` |
+| open62541, bundled by o6 and linked statically | master `7a932c1d` (after v1.5.10) | MPL-2.0; some files CC0-1.0; vendored code under its own licences (`deps-README.md`) | `/licenses/open62541/` |
 | mdnsd (open62541 dependency) | `3b1ac21b` | BSD-3-Clause | `/licenses/mdnsd/LICENSE` |
 | MQTT-C (open62541 dependency) | `102e59c1` | MIT | `/licenses/mqtt-c/LICENSE` |
 | UA-Nodeset (OPC Foundation), compiled into the namespace zero | `6338cced` | OPC Foundation MIT License 1.00 | `/licenses/ua-nodeset/` |

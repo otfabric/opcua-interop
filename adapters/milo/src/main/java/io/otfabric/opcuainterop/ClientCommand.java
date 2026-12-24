@@ -68,27 +68,27 @@ public class ClientCommand {
         public InputException(String msg) { super(msg); }
     }
 
-    /** Security policy names this adapter accepts (Milo 1.1.8 has no ECC policies). */
+    /** Security policy names this adapter accepts (not the ECC policies of Milo 1.2.0). */
     private static final Set<String> KNOWN_POLICIES = Set.of(
         "None", "Basic128Rsa15", "Basic256", "Basic256Sha256",
         "Aes128_Sha256_RsaOaep", "Aes256_Sha256_RsaPss");
 
-    /** Reject features Eclipse Milo 1.1.8 does not implement instead of ignoring the flag. */
+    /** Reject features this adapter does not support instead of ignoring the flag. */
     private static void rejectUnsupported(String[] args) throws InputException {
         if (findArg(args, "--reverse-listen") != null || findArg(args, "--reverse-server-uri") != null) {
             throw new InputException(
-                "--reverse-listen: reverse connect (ReverseHello) is not implemented by Eclipse Milo 1.1.8");
+                "--reverse-listen: reverse connect (ReverseHello) is not implemented by Eclipse Milo 1.2.0");
         }
         String encoding = findArg(args, "--transport-encoding");
         if (encoding != null && !encoding.equals("binary")) {
             throw new InputException("--transport-encoding " + encoding
-                + " is not supported: Eclipse Milo 1.1.8 has no WSS or HTTPS client transport (binary)");
+                + " is not supported by the Milo adapter (binary)");
         }
         String policy = findArg(args, "--security-policy");
         if (policy != null && !KNOWN_POLICIES.contains(policy)) {
             throw new InputException("--security-policy " + policy
-                + " is not supported by Eclipse Milo 1.1.8"
-                + (policy.startsWith("ECC_") ? " (no ECC security policies)" : ""));
+                + " is not supported by the Milo adapter"
+                + (policy.startsWith("ECC_") ? " (it does not offer the ECC security policies)" : ""));
         }
     }
 
@@ -2109,9 +2109,9 @@ public class ClientCommand {
             try {
                 X509Certificate clientCert = loadCertificate(certFile);
                 PrivateKey      clientKey  = loadPrivateKey(keyFile);
-                cfgBuilder.setCertificate(clientCert)
-                          .setCertificateChain(new X509Certificate[]{clientCert})
-                          .setKeyPair(new KeyPair(clientCert.getPublicKey(), clientKey));
+                cfgBuilder.setCertificateIdentity(
+                        new KeyPair(clientCert.getPublicKey(), clientKey),
+                        new X509Certificate[]{clientCert});
 
                 // Trust list for server certificate validation
                 if (!trustFiles.isEmpty()) {

@@ -8,9 +8,9 @@ anyio==4.15.1 \
     --hash=sha256:6152fdbbf9a77fdec97731721bebf7c4c44f7c29b424b0065826173efc7ed101 \
     --hash=sha256:9f28306018cbd6d329e64a36d58256edff76dd996fe423bc957326e578b82a94
     # via asyncua
-asyncua==2.2.0 \
-    --hash=sha256:44bd1843ce39cd7bcbcbdf00200560742139a3e411535a5a3cbbe326ea5c43b0 \
-    --hash=sha256:6389d9cbf7408ff578e2deaa6e935a257a028377402d9f93e3598ac4fb7a4c5b
+asyncua==3.0.1 \
+    --hash=sha256:b6a099f391ba8ede6a2d99a0808b66b1b8df5bff1ccd2fbd017b0203ee5240a0 \
+    --hash=sha256:c5f0da147a2f428e6278828e12025cb7b2ebd45e77fa1f0019535b9047d29424
     # via -r requirements.in
 cffi==2.1.1 ; platform_python_implementation != 'PyPy' \
     --hash=sha256:046bfc24911b37851ee1b51aab8bffe713d89c68c6a057b09484ce9fd5f69b4e \

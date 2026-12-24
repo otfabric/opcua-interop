@@ -3,7 +3,7 @@
 #   docker build -f adapters/async-opcua/Dockerfile -t opcua-interop-async-opcua:local .
 #
 # The stack is the async-opcua crate from crates.io, pinned in Cargo.toml
-# (=0.19.0) and Cargo.lock. Pure-Rust crypto (RustCrypto): no OpenSSL, so the
+# (=0.20.1) and Cargo.lock. Pure-Rust crypto (RustCrypto): no OpenSSL, so the
 # same Dockerfile builds natively for linux/amd64 and linux/arm64.
 
 # Where the base images come from: pinned by digest, so a mirror of Docker Hub

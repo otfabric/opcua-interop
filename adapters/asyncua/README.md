@@ -1,8 +1,8 @@
 # asyncua adapter (opcua-asyncio, Python)
 
 [opcua-asyncio](https://github.com/FreeOpcUa/opcua-asyncio) (PyPI `asyncua`)
-**2.2.0** on CPython **3.15.0** (`python:3.15.0-slim-trixie`, pinned by
-digest), adapter version **0.27.1** (the release), image `ghcr.io/otfabric/opcua-interop-asyncua`.
+**3.0.1** on CPython **3.15.0** (`python:3.15.0-slim-trixie`, pinned by
+digest), adapter version **0.27.2** (the release), image `ghcr.io/otfabric/opcua-interop-asyncua`.
 It implements the CLI contract of `docs/CONTAINER_CONTRACT.md` (`server`,
 `client <subcmd>`, `print-capabilities`, `validate-fixture`, `test`); result
 envelopes carry `"adapter": "asyncua"`.
@@ -10,7 +10,7 @@ envelopes carry `"adapter": "asyncua"`.
 ```
 asyncua/
 ├── Dockerfile            # venv with the locked wheels → slim runtime, non-root (uid 10001); runs the unit tests
-├── requirements.in       # direct dependency: asyncua==2.2.0
+├── requirements.in       # direct dependency: asyncua==3.0.1
 ├── requirements.txt      # lock with hashes (uv pip compile --universal --generate-hashes)
 ├── src/opcua_interop_asyncua/
 │   ├── __main__.py       # subcommand dispatch
@@ -54,12 +54,12 @@ docker run --rm ghcr.io/otfabric/opcua-interop-asyncua:dev \
 |---|---|
 | `clientOperations` | `endpoints`, `find-servers`, `read`, `write`, `browse`, `translate`, `call`, `subscribe`, `subscription-lifecycle`, `event-subscribe`, `alarms`, `history-read`, `history-read-events`, `history-update-events` (0.17.0), `republish`, `transfer-subscriptions`, `register-nodes`, `node-management`, `find-servers-on-network`, `register-server`, `push` and `gds-pull` (since 0.15.0; everything except `codec` and `query`) |
 | `clientFeatures` | `channel-lifetime`, `deadband` (the client sends DataChangeFilters), `application-uri`, `register-server2`; since 0.15.0 `push-groups`, `push-certificates`, `push-transaction-diagnostics`; since 0.21.0 `structured-values` (contract §7.1: the dataclass fields; `read` loads a server's own types with `load_data_type_definitions` when a value needs them) |
-| `serverFeatures` | `register-with` (RegisterServer / RegisterServer2 with an LDS); since 0.25.0 `deadband` (absolute, see deviation 6) and `reverse-connect` (see below); `history-events` (0.17.0, `History.Events`, see below; not `history-events-update`: asyncua has no HistoryUpdate); no `alarms`: asyncua 2.2.0 answers ConditionRefresh (`asyncua/server/subscription_service.py` replays the condition events it was given) but implements no condition state machine (no Acknowledge / Confirm / AddComment / Enable / Disable handlers), so the server has no `Alarms.*` fixture |
+| `serverFeatures` | `register-with` (RegisterServer / RegisterServer2 with an LDS); since 0.25.0 `deadband` (absolute, see deviation 6) and `reverse-connect` (see below); `history-events` (0.17.0, `History.Events`, see below; not `history-events-update`: asyncua has no HistoryUpdate); no `alarms`: asyncua 3.0.1 answers ConditionRefresh (`asyncua/server/subscription_service.py` replays the condition events it was given) but implements no condition state machine (no Acknowledge / Confirm / AddComment / Enable / Disable handlers), so the server has no `Alarms.*` fixture |
 | `securityProfiles` | None; Basic128Rsa15, Basic256, Basic256Sha256, Aes128_Sha256_RsaOaep, Aes256_Sha256_RsaPss, Sign and SignAndEncrypt |
 | `userTokenTypes` | Anonymous, UserName |
 | `pubsub` | `supported: false` |
 
-**`client push` and `client gds-pull` (0.15.0).** opcua-asyncio 2.2.0 has no
+**`client push` and `client gds-pull` (0.15.0).** opcua-asyncio 3.0.1 has no
 push certificate management client and no GDS client, so both commands are
 built on its generic services (`src/opcua_interop_asyncua/push.py`):
 
@@ -137,7 +137,7 @@ The server's event history, asyncua 2.2.0 (unchanged since 2.1.0):
 ## Server reverse connect (0.25.0)
 
 `server --reverse-connect opc.tcp://<client-host>:<port>` (repeatable) uses
-asyncua 2.2.0's `ReverseConnectManager` (Part 6 §7.1.3): the server dials each
+asyncua 3.0.1's `ReverseConnectManager` (Part 6 §7.1.3): the server dials each
 client, sends ReverseHello with its ApplicationUri and the advertised endpoint
 URL, and dials again after every disconnect. `--reverse-connect-interval-ms`
 (default 1000) is both asyncua's `connect_interval` and its `reject_timeout`,
@@ -150,7 +150,7 @@ only means the client is not listening yet. A URL that is not
 | What | Why |
 |---|---|
 | ECC security policies (`ECC_*`), `--ecc-dir` | `asyncua.crypto.security_policies` implements only the RSA policies. `--ecc-dir` is ignored with a warning (as Milo does), the fixture's ECC profiles are skipped, and an `ECC_*` client policy is an input error |
-| Client reverse connect (`--reverse-listen`) | asyncua 2.2.0 has a reverse connect client (`RCClient`), but it cannot read the endpoints on the reverse connection before it opens a secured channel: it needs the server certificate up front. Not wired yet |
+| Client reverse connect (`--reverse-listen`) | asyncua 3.0.1 has a reverse connect client (`RCClient`), but it cannot read the endpoints on the reverse connection before it opens a secured channel: it needs the server certificate up front. Not wired yet |
 | `query` | asyncua's client has no QueryFirst / QueryNext service calls |
 | `codec` | asyncua has only the Binary encoding: there is no Part 6 JSON, and its NodeSet2 XML import / export is not the Part 6 XML DataEncoding |
 | `--lds`, `--mdns-name`, `--mdns-capability`; FindServersOnNetwork on the server | asyncua has no mDNS and does not dispatch FindServersOnNetwork. The server does accept RegisterServer / RegisterServer2 (see deviation 13) |
