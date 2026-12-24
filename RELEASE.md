@@ -85,6 +85,21 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.27.3
+
+**Date:** 2026-12-24
+**Previous release:** v0.27.2
+
+### Fixed
+
+- The asyncua adapter's `client push` and `client gds-pull` failed on every operation that looks up a TrustList or one of its Methods, with `TypeError: get_child takes a ua.RelativePath`: v0.27.2 moved to opcua-asyncio 3.0.1, which no longer takes a BrowseName there. No reference server here offers push management, so the cross-stack self-test did not run it; the lookup has a unit test now, which the image build runs.
+
+### Changed
+
+- The other adapters, the pins and the fixtures are those of v0.27.2.
+
+---
+
 ## v0.27.2
 
 **Date:** 2026-12-24

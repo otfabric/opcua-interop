@@ -1,6 +1,6 @@
 # Implementation Plan
 
-Delivery in phases, each with a gate. Status as of 2026-12-17 (v0.27.2); what each release changed is in [RELEASE.md](RELEASE.md).
+Delivery in phases, each with a gate. Status as of 2026-12-17 (v0.27.3); what each release changed is in [RELEASE.md](RELEASE.md).
 
 | Phase | Scope | Status |
 |-------|-------|--------|
@@ -395,9 +395,9 @@ Delta; the unicast destination host must resolve when the publisher starts.
 
 | Item | Status |
 |------|--------|
-| Latest released image tag | **v0.27.2** |
+| Latest released image tag | **v0.27.3** |
 | Publication model | Immutable tags: every adapter-surface change gets a new release (see `RELEASE.md`) |
-| Capabilities `adapter.version` | **0.27.2**, the same for every adapter |
+| Capabilities `adapter.version` | **0.27.3**, the same for every adapter |
 | Upstream stacks | the pins of `versions.yaml`: open62541 **v1.5.11**, Eclipse Milo **1.2.0**, async-opcua **0.20.1**, UA-.NETStandard **2.0.4**, node-opcua **2.198.5**, opcua-asyncio **3.0.1**, o6-python **3.1.2** |
 | Client operations | the `clientOperations` of each image ([docs/CAPABILITIES.md](docs/CAPABILITIES.md)) |
 | Optional features | declared in `print-capabilities` (`clientFeatures`, `serverFeatures`, `codec`, `pubsub`) |

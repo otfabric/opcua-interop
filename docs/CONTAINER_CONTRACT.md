@@ -2706,7 +2706,7 @@ address space, and it has its own capability document. Its
 
 | Field | Value |
 |-------|-------|
-| `adapter` | `{"name": "dotnet-gds", "version": "0.27.2"}` (also the server's BuildInfo SoftwareVersion) |
+| `adapter` | `{"name": "dotnet-gds", "version": "0.27.3"}` (also the server's BuildInfo SoftwareVersion) |
 | `stack` | `{"name": "opcfoundation-uanetstandard", "version": "2.0.4"}` |
 | `clientOperations` | `["endpoints", "gds-pull"]` |
 | `clientFeatures` | `["application-uri"]` |

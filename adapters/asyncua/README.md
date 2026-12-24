@@ -2,7 +2,7 @@
 
 [opcua-asyncio](https://github.com/FreeOpcUa/opcua-asyncio) (PyPI `asyncua`)
 **3.0.1** on CPython **3.15.0** (`python:3.15.0-slim-trixie`, pinned by
-digest), adapter version **0.27.2** (the release), image `ghcr.io/otfabric/opcua-interop-asyncua`.
+digest), adapter version **0.27.3** (the release), image `ghcr.io/otfabric/opcua-interop-asyncua`.
 It implements the CLI contract of `docs/CONTAINER_CONTRACT.md` (`server`,
 `client <subcmd>`, `print-capabilities`, `validate-fixture`, `test`); result
 envelopes carry `"adapter": "asyncua"`.
