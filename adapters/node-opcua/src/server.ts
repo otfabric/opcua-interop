@@ -107,7 +107,7 @@ function parseServerArgs(argv: string[]): ServerOptions {
             case "--reverse-connect-interval-ms": o.reverseConnectIntervalMs = Math.max(100, int(argv[i], v)); break;
             case "--register-with": o.registerWith = v; break;
             case "--register-interval-ms": o.registerIntervalMs = Math.max(500, int(argv[i], v)); break;
-            case "--ecc-dir": log("warn", "--ecc-dir ignored: node-opcua implements no ECC SecurityPolicy"); break;
+            case "--ecc-dir": log("warn", "--ecc-dir ignored: this adapter does not offer the ECC security policies"); break;
         }
     }
     return o;

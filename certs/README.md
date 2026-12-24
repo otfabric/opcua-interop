@@ -34,7 +34,7 @@ certs/
 
 `open62541-server`, `open62541-client`, `consumer` and `go-server` additionally
 hold one ECC application certificate per curve (the `milo-*` identities do not:
-Eclipse Milo 1.1.8 has no ECC security policy):
+the Milo adapter does not offer the ECC security policies):
 
 ```
 <identity>/
@@ -129,7 +129,7 @@ Each adapter image expects a PKI directory with:
 
 The `generate.sh` script populates these directories for all adapters.
 
-async-opcua 0.19 trusts a peer certificate only when that exact certificate
+async-opcua 0.20.1 trusts a peer certificate only when that exact certificate
 is in its trust store; it does not validate a chain to a trusted CA. The
 `async-opcua-server/pki/trusted/certs` directory therefore lists the consumer
 and the adapter client certificates next to the CA.

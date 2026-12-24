@@ -1,7 +1,7 @@
 # async-opcua adapter (Rust)
 
 opcua-interop adapter for [async-opcua](https://github.com/FreeOpcUa/async-opcua)
-(crate `async-opcua` on crates.io, pinned `=0.19.0` in `Cargo.toml` and
+(crate `async-opcua` on crates.io, pinned `=0.20.1` in `Cargo.toml` and
 `Cargo.lock`), the asynchronous Rust OPC UA client and server library of
 FreeOpcUa. Added in opcua-interop **0.9.0**; it implements
 `docs/CONTAINER_CONTRACT.md` like the open62541 and Milo adapters.
@@ -64,7 +64,7 @@ fallback), `find-servers-on-network`, `alarms`, and since 0.15.0:
   RemoveCertificate, GetCertificates, CreateSelfSignedCertificate,
   DeleteCertificate, UpdateCertificate (PEM / PFX `--update-private-key`),
   CreateSigningRequest, GetRejectedList, ResetToServerDefaults, ApplyChanges
-  / CancelChanges and TransactionDiagnostics. async-opcua 0.19 has no push
+  / CancelChanges and TransactionDiagnostics. async-opcua 0.20.1 has no push
   client: every step is a plain Call on the standard NodeIds of
   ServerConfiguration and of the group's TrustList, on one session.
 - `gds-pull` (§16.2): FindApplications / RegisterApplication,
@@ -114,7 +114,7 @@ UserName (encrypted per policy; plaintext over None like the other adapters).
 
 **Historical events (0.17.0):** `history-read-events` sends one
 HistoryRead with `ReadEventDetails` for all `--node`s through the generic
-`HistoryRead` builder of async-opcua 0.19 (`HistoryReadAction::ReadEventDetails`);
+`HistoryRead` builder of async-opcua 0.20.1 (`HistoryReadAction::ReadEventDetails`);
 `--start` / `--end` omitted are the null DateTime, the SelectClauses are the
 `--select` paths from BaseEventType (`ns:Name` segments for namespace `ns`),
 and `--of-type` / `--min-severity` build the WhereClause with element 0 as the
@@ -133,16 +133,16 @@ order) or `DeleteEventDetails` (`--event-id`) through the generic
 `HistoryUpdate` builder; `operationResults` are reported as the server sent
 them, and a service fault gives `results: []`. No deviation from the contract: the stack's builders send exactly the
 requested details. The async-opcua server keeps no event history (no
-`History.Events`, no `history-events` server feature): async-opcua 0.19 has
+`History.Events`, no `history-events` server feature): async-opcua 0.20.1 has
 no historian for events, only the node manager hooks.
 
 ## Not provided (declared, refused with exit 2)
 
 | What | Why |
 |---|---|
-| ECC security policies (`ECC_*`), `--ecc-dir` | async-opcua 0.19 has no ECC `SecurityPolicy` (`--ecc-dir` is ignored with a warning, an `ECC_*` client policy is an input error) |
+| ECC security policies (`ECC_*`), `--ecc-dir` | async-opcua 0.20.1 has no ECC `SecurityPolicy` (`--ecc-dir` is ignored with a warning, an `ECC_*` client policy is an input error) |
 | `--lds`, `--mdns-name`, `--mdns-capability` | the async-opcua server answers RegisterServer, RegisterServer2 and FindServersOnNetwork with `BadServiceUnsupported` ("stub", `docs/compatibility.md`); no mDNS |
-| `--pubsub-config`, `codec pubsub-*` | no PubSub (Part 14) in async-opcua 0.19; `print-capabilities` → `pubsub.supported: false` |
+| `--pubsub-config`, `codec pubsub-*` | no PubSub (Part 14) in async-opcua 0.20.1; `print-capabilities` → `pubsub.supported: false` |
 | `codec` | async-opcua's JSON encoding of a Variant is the 1.04 form (`{"Type":6,"Body":…}`, `async-opcua-types/src/variant/json.rs`), not the OPC UA 1.05 encoding the contract's `codec` specifies; its XML encoding of a Variant is the NodeSet2 value form (`<Variant><Int32>5</Int32></Variant>`, `async-opcua-types/src/variant/xml.rs`), without the `<Value>` element of Part 6 §5.3.1.17, and it does not decode the Part 6 form. Neither can be handed to another stack's decoder as the contract requires, so `codec` is not offered (not in `clientOperations`, exit 2) |
 | `--advertised-port` ≠ bind port | the stack advertises the port it is bound to (a warning is logged) |
 
@@ -174,7 +174,7 @@ validate chains. The adapter maps the contract onto that:
 
 The go-opcua tests skip or log these with the reason; none is hidden.
 
-| # | Deviation (async-opcua 0.19.0) | Where | go-opcua test |
+| # | Deviation (found up to async-opcua 0.19.0) | Where | go-opcua test |
 |---|---|---|---|
 | 1 | A Write of a String to an Int32 variable is accepted (`Good`, value replaced) instead of `BadTypeMismatch`: `validate_value_to_write` only rejects a mismatched scalar when it is a ByteString | `async-opcua-server/src/address_space/utils.rs` | `TestAsyncOpcuaServer_WriteTypeMismatch` (skip) |
 | 2 | Browse of an unknown NodeId returns `Good` with no references instead of `BadNodeIdUnknown` | server browse | `TestAsyncOpcuaServer_InvalidNodeId/Browse` (skip) |
@@ -184,8 +184,7 @@ The go-opcua tests skip or log these with the reason; none is hidden.
 | 6 | A Write with a SourceTimestamp in the DataValue is accepted (`Good`) instead of `BadWriteNotSupported` (same as Milo) | server write | `TestAsyncOpcuaServer_WriteEncodingMask` (qualification, logged) |
 | 7 | A percent deadband on a variable without EURange is rejected with `BadDeadbandFilterInvalid` (Part 4 names `BadMonitoredItemFilterUnsupported`; the suite accepts both) | `ParsedDataChangeFilter::parse` | `TestAsyncOpcuaServer_DataChangeFilter` |
 | 8 | Certificates are trusted by exact match only (no CA chains) | `async-opcua-crypto/src/certificate_store.rs` | PKI layout above |
-| 9 | Over SecurityPolicy None the ActivateSession response carries a null ServerNonce (`SecurityPolicy::random_nonce` returns null for None; Part 4 §5.6.3.2 asks for at least 32 bytes). The open62541 1.5.10 client rejects the session (`BadSecurityChecksFailed`); over a secured channel the nonce is 32 bytes and open62541 interoperates | `activate_session`, `async-opcua-server/src/session/manager.rs` | `tests/known-bugs.tsv`, `tests/secure-cases.tsv` |
-| 10 | The client takes no certificate chain: `X509::from_der` rejects a DER certificate followed by more certificates ("trailing data"), which Part 6 §6.2.3 allows in a ServerCertificate / SenderCertificate. It parses the endpoint's ServerCertificate, the OpenSecureChannel SenderCertificate and the CreateSession ServerCertificate (and compares the last with the endpoint's byte for byte), so it cannot connect over Sign / SignAndEncrypt to a UA-.NETStandard 2.0.1 server (`dotnet`, `dotnet-gds`) whose certificate is CA-signed: that server sends the chain in the OpenSecureChannel response even with `--no-certificate-chain`. The adapter's own `--trust-list` check (`src/pki.rs` `validate_against`) validates the chain's first certificate since adapter 0.16.0 (0.15.0 logged `server certificate not trusted: … trailing data`); the stack still rejects the chain | `async-opcua-crypto/src/x509.rs:423-427`; `async-opcua-client/src/transport/channel.rs:342`, `async-opcua-core/src/comms/secure_channel.rs:794`, `async-opcua-client/src/session/services/session.rs:208-213` | CONTAINER_CONTRACT.md §16.3 (not in the smoke) |
+| 9 | Over SecurityPolicy None the ActivateSession response carries a null ServerNonce (`SecurityPolicy::random_nonce` returns null for None; Part 4 §5.6.3.2 asks for at least 32 bytes). The open62541 1.5.11 client rejects the session (`BadSecurityChecksFailed`); over a secured channel the nonce is 32 bytes and open62541 interoperates | `activate_session`, `async-opcua-server/src/session/manager.rs` | `tests/known-bugs.tsv`, `tests/secure-cases.tsv` |
 
 ## Testing
 

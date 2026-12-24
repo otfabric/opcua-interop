@@ -1033,7 +1033,7 @@ static UA_StatusCode interop_add_event_type(UA_Server *server, UA_NodeId *outTyp
 
 /* -------------------------------------------------------------------------
  * Alarms & Conditions fixture (serverFeatures "alarms", EXPERIMENTAL in
- * open62541 v1.5.10): s=Alarms / s=Alarms.Source / s=Alarms.InteropAlarm
+ * open62541 v1.5.11): s=Alarms / s=Alarms.Source / s=Alarms.InteropAlarm
  * (AlarmConditionType with ConfirmedState) / s=Alarms.Reset. Acknowledge,
  * Confirm, AddComment, Enable, Disable and ConditionRefresh(2) are the
  * stack's own method callbacks.
@@ -1080,7 +1080,7 @@ static UA_StatusCode alarm_arm(UA_Server *server) {
     UA_UInt16 severity = 500;
     UA_Variant_setScalar(&value, &severity, &UA_TYPES[UA_TYPES_UINT16]);
     sc |= UA_Server_setConditionField(server, g_alarmCondition, &value, UA_QUALIFIEDNAME(0, "Severity"));
-    /* false does not trigger an event in v1.5.10 */
+    /* false does not trigger an event in v1.5.11 */
     sc |= alarm_set_id(server, "AckedState", false);
     sc |= alarm_set_id(server, "ConfirmedState", false);
     sc |= alarm_set_id(server, "ActiveState", false);
@@ -1308,7 +1308,7 @@ static void reverse_state_cb(UA_Server *server, UA_UInt64 handle,
 /* The credentials of --register-with (CONTAINER_CONTRACT, server flags): with
  * an RSA application certificate the registration channel is Basic256Sha256 /
  * SignAndEncrypt with that certificate, otherwise None / None. open62541 since
- * v1.5.10 serves RegisterServer(2) only on a channel whose client certificate
+ * v1.5.11 serves RegisterServer(2) only on a channel whose client certificate
  * carries the registered serverUri (open62541-SA-2026-0051). */
 static UA_ByteString g_regCert, g_regKey;
 static UA_ByteString *g_regTrust;
@@ -2012,7 +2012,7 @@ int server_run(const ServerArgs *args) {
     }
 
 #ifdef UA_ENABLE_DISCOVERY
-    /* (UA_Server_setRegisterServerCallback is declared by v1.5.10 but not
+    /* (UA_Server_setRegisterServerCallback is declared by v1.5.11 but not
      * implemented, so registrations are not logged here.) */
     if (args->registerWith && *args->registerWith) {
         UA_UInt64 regCbId = 0;

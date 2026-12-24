@@ -83,7 +83,7 @@ namespace OpcUaInterop
             write(e);
             e.PopNamespace();
             // the stack indents its XML; the document is emitted without insignificant
-            // whitespace (Eclipse Milo 1.1.8's XML decoder reads an indented Variant as null)
+            // whitespace (Eclipse Milo's XML decoder, up to 1.1.8, reads an indented Variant as null)
             return System.Xml.Linq.XElement.Parse(e.CloseAndReturnText()).ToString(System.Xml.Linq.SaveOptions.DisableFormatting);
         }
 

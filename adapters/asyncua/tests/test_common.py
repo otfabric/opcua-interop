@@ -83,8 +83,8 @@ class ValueTest(unittest.TestCase):
         self.assertEqual(common.variant_fields(ua.Variant()), {"dataType": "Null", "builtInType": 0, "value": None})
 
     def test_structured_built_ins(self):
-        self.assertEqual(common.variant_value(ua.Variant(ua.LocalizedText("Hi", "en"))), {"locale": "en", "text": "Hi"})
-        self.assertEqual(common.variant_value(ua.Variant(ua.QualifiedName("Name", 2))), {"ns": 2, "name": "Name"})
+        self.assertEqual(common.variant_value(ua.Variant(ua.LocalizedText("Hi", "en"), ua.VariantType.LocalizedText)), {"locale": "en", "text": "Hi"})
+        self.assertEqual(common.variant_value(ua.Variant(ua.QualifiedName("Name", 2), ua.VariantType.QualifiedName)), {"ns": 2, "name": "Name"})
         self.assertEqual(common.variant_value(ua.Variant(b"\x00\xff", ua.VariantType.ByteString)), "AP8=")
 
     def test_datetime_is_utc_with_milliseconds(self):
@@ -98,6 +98,14 @@ class ValueTest(unittest.TestCase):
 
 
 class LiteralTest(unittest.TestCase):
+    def test_expanded_node_id_and_extension_object(self):
+        v = common.build_variant("ExpandedNodeId", "svr=1;nsu=urn:x;i=5").Value
+        self.assertEqual((v.ServerIndex, v.NamespaceUri, v.Identifier), (1, "urn:x", 5))
+        v = common.build_variant("ExpandedNodeId", "ns=2;s=a").Value
+        self.assertEqual((v.ServerIndex, v.NamespaceUri, v.NamespaceIndex, v.Identifier), (0, None, 2, "a"))
+        v = common.build_variant("ExtensionObject", "ns=2;i=1|AAA=").Value
+        self.assertEqual((v.TypeId, v.Body), (ua.NodeId(1, 2), b"\x00\x00"))
+
     def test_scalars(self):
         self.assertEqual(common.build_variant("Int32", "42").Value, 42)
         self.assertIs(common.build_variant("Boolean", "true").Value, True)

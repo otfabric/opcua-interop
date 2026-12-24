@@ -21,7 +21,7 @@ import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.
 /**
  * client history-read-events / history-update-events (docs/CONTAINER_CONTRACT.md):
  * HistoryRead with ReadEventDetails, HistoryUpdate with UpdateEventDetails /
- * DeleteEventDetails, sent as generic services (Milo 1.1.8 has no event
+ * DeleteEventDetails, sent as generic services (Milo 1.2.0 has no event
  * history helpers on its client).
  */
 final class HistoryEventsCommand {

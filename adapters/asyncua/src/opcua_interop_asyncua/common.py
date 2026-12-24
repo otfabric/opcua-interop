@@ -20,7 +20,7 @@ from asyncua.ua import ua_binary
 from asyncua.ua import status_codes
 
 ADAPTER = "asyncua"
-ADAPTER_VERSION = "0.27.1"
+ADAPTER_VERSION = "0.27.2"
 SCHEMA_VERSION = "1.2"
 
 # OPC UA DateTime "zero" (1601-01-01) as decoded by asyncua.
@@ -704,12 +704,8 @@ def parse_expanded(s: str) -> ua.ExpandedNodeId:
         rest = rest[semi + 1 :]
     ident, t = _parse_identifier(rest, s)
     if t == ua.NodeIdType.Numeric:
-        e = ua.ExpandedNodeId(int(ident), ns)
-    else:
-        e = ua.ExpandedNodeId(ident, ns, t)
-    e.NamespaceUri = uri
-    e.ServerIndex = srv
-    return e
+        return ua.ExpandedNodeId(int(ident), ns, NamespaceUri=uri, ServerIndex=srv)
+    return ua.ExpandedNodeId(ident, ns, t, NamespaceUri=uri, ServerIndex=srv)
 
 
 def parse_scalar(type_name_: str, lit: str):
@@ -769,10 +765,8 @@ def parse_scalar(type_name_: str, lit: str):
             return ua.LocalizedText(lit)
         if t == "ExtensionObject":
             tid, _, body = lit.partition("|")
-            eo = ua.ExtensionObject()
-            eo.TypeId = parse_nodeid_literal(tid.strip())
-            eo.Body = base64.b64decode(body.strip(), validate=True) if body.strip() else None
-            return eo
+            raw = base64.b64decode(body.strip(), validate=True) if body.strip() else None
+            return ua.ExtensionObject(TypeId=parse_nodeid_literal(tid.strip()), Body=raw)
         if t == "Variant":
             inner_t, _, inner = lit.partition(":")
             return build_variant(inner_t, inner)

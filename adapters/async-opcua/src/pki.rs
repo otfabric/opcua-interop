@@ -1,6 +1,6 @@
 //! Certificates, keys and trust.
 //!
-//! async-opcua 0.19 keeps its own PKI layout (`own/cert.der`,
+//! async-opcua 0.20.1 keeps its own PKI layout (`own/cert.der`,
 //! `private/private.pem`, `trusted/<CN> [<thumbprint>].der`, `rejected/`) and
 //! trusts a peer certificate only when that exact certificate is in
 //! `trusted/` — it does not validate certificate chains

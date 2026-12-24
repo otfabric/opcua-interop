@@ -1393,8 +1393,8 @@ COMMANDS = {
 _NOT_WIRED = "not implemented by the o6-python adapter"
 UNSUPPORTED_OPS = {
     "codec": "the adapter does not wire o6's JSON / XML encoders (o6.encodeJson / encodeXml) to the codec contract (§12)",
-    "republish": "o6 3.1.1 exposes no Republish service on its client",
-    "transfer-subscriptions": "o6 3.1.1 exposes no TransferSubscriptions service on its client",
+    "republish": "o6 3.1.2 exposes no Republish service on its client",
+    "transfer-subscriptions": "o6 3.1.2 exposes no TransferSubscriptions service on its client",
     "history-read-events": f"HistoryRead with ReadEventDetails is {_NOT_WIRED}",
     "history-update-events": f"HistoryUpdate of events is {_NOT_WIRED}",
     "alarms": f"Alarms & Conditions (ConditionRefresh / Acknowledge) are {_NOT_WIRED}",

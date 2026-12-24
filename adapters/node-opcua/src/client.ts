@@ -177,7 +177,7 @@ function securityFromArgs(a: Args): { policy: SecurityPolicy; mode: MessageSecur
     const policy = POLICIES[policyName];
     if (!policy) {
         if (CONTRACT_POLICIES.has(policyName)) {
-            throw new InputError(`--security-policy ${policyName} is not supported by node-opcua${policyName.startsWith("ECC_") ? " (no ECC security policies)" : ""}`);
+            throw new InputError(`--security-policy ${policyName} is not supported by the node-opcua adapter${policyName.startsWith("ECC_") ? " (it does not offer the ECC security policies)" : ""}`);
         }
         throw new InputError(`unknown --security-policy ${policyName}`);
     }

@@ -2,7 +2,7 @@
 //! (CONTAINER_CONTRACT §1, §4): HistoryRead with ReadEventDetails (Part 11
 //! §6.5.2) and HistoryUpdate with UpdateEventDetails / DeleteEventDetails
 //! (§6.9.4, §6.9.7), through the generic HistoryRead / HistoryUpdate builders
-//! of async-opcua 0.19.
+//! of async-opcua 0.20.1.
 
 use opcua::client::services::{HistoryRead, HistoryUpdate};
 use opcua::client::{HistoryReadAction, HistoryUpdateAction, UARequest};

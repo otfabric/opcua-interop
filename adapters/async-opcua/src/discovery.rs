@@ -11,7 +11,7 @@ use arc_swap::ArcSwap;
 use opcua::client::transport::{TcpConnector, TransportConfiguration, TransportPollResult};
 use opcua::client::{AsyncSecureChannel, SessionRetryPolicy};
 use opcua::core::ResponseMessage;
-use opcua::crypto::{CertificateStore, SecurityPolicy};
+use opcua::crypto::{CertificateStore, CertificateStoreConfig, SecurityPolicy};
 use opcua::sync::RwLock;
 use opcua::types::{
     ApplicationType, ContextOwned, DateTime, DecodingOptions, EndpointDescription,
@@ -31,14 +31,10 @@ pub struct RawChannel {
 
 impl RawChannel {
     pub async fn open(url: &str, timeout: Duration) -> Result<Self, opcua::types::Error> {
-        let dir = std::env::temp_dir().join(format!(
-            "async-opcua-discovery-{}-{}",
-            std::process::id(),
-            rand_suffix()
+        // SecurityPolicy None: no certificate is read, so the store needs no directory.
+        let store = Arc::new(CertificateStore::new_in_memory(
+            CertificateStoreConfig::default(),
         ));
-        let _ = std::fs::create_dir_all(dir.join("trusted"));
-        let _ = std::fs::create_dir_all(dir.join("rejected"));
-        let store = Arc::new(RwLock::new(CertificateStore::new(&dir)));
         let endpoint = EndpointDescription::from((
             url,
             SecurityPolicy::None.to_uri(),
@@ -94,14 +90,6 @@ impl RawChannel {
         self.channel.close_channel().await;
         let _ = tokio::time::timeout(Duration::from_secs(2), self.poll).await;
     }
-}
-
-fn rand_suffix() -> u64 {
-    use std::time::{SystemTime, UNIX_EPOCH};
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_nanos() as u64)
-        .unwrap_or(0)
 }
 
 pub struct RegisterOutcome {

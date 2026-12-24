@@ -10,7 +10,7 @@ public class CapabilitiesCommand {
     public static void run() throws Exception {
         Map<String, Object> adapter = new LinkedHashMap<>();
         adapter.put("name",    "milo");
-        adapter.put("version", "0.27.1");
+        adapter.put("version", "0.27.2");
 
         Map<String, Object> stack = new LinkedHashMap<>();
         stack.put("name",    "eclipse-milo");
@@ -45,12 +45,13 @@ public class CapabilitiesCommand {
                 "register-nodes", "node-management",
                 "find-servers-on-network", "register-server", "codec",
                 // Push certificate management (§15) and the GDS pull model (§16.2), built
-                // on plain Calls: Milo 1.1.8 has neither client.
+                // on plain Calls, not on Milo's own GDS pull client.
                 "push", "gds-pull"));
         // What this adapter can do beyond the plain operations. Eclipse Milo
-        // 1.1.8 has no reverse connect (no ReverseHello in its transports), no
-        // ECC security policies, and its server answers RegisterServer(2) /
-        // FindServersOnNetwork with Bad_ServiceUnsupported: none of those is listed.
+        // 1.2.0 has no reverse connect (no ReverseHello in its transports) and its
+        // server answers RegisterServer(2) / FindServersOnNetwork with
+        // Bad_ServiceUnsupported: none of those is listed. Nor is ECC: Milo 1.2.0
+        // has the policies, this adapter does not offer them yet.
         out.put("clientFeatures",        Arrays.asList(
                 "channel-lifetime", "deadband", "register-server2",
                 "codec-json", "codec-xml", "codec-json-verbose",
@@ -65,7 +66,7 @@ public class CapabilitiesCommand {
         codec.put("xmlEncodeUnsupported", Collections.emptyList());
         codec.put("xmlDecodeUnsupported", Collections.emptyList());
         out.put("codec", codec);
-        // PubSub (OPC UA Part 14): Eclipse Milo 1.1.8 ships only the generated
+        // PubSub (OPC UA Part 14): Eclipse Milo 1.2.0 ships only the generated
         // PubSub DataTypes and ObjectType/Method stubs (stack-core
         // types.structured.*, sdk-server model.objects.*); there is no
         // NetworkMessage (UADP / JSON) encoder, no UDP / MQTT transport, no
@@ -73,7 +74,7 @@ public class CapabilitiesCommand {
         // explicitly so consumers can record "not implemented by Milo".
         Map<String, Object> pubsub = new LinkedHashMap<>();
         pubsub.put("supported",        false);
-        pubsub.put("reason",           "Eclipse Milo 1.1.8 has no PubSub (Part 14) implementation");
+        pubsub.put("reason",           "Eclipse Milo 1.2.0 has no PubSub (Part 14) implementation");
         pubsub.put("transports",       Collections.emptyList());
         pubsub.put("encodings",        Collections.emptyList());
         pubsub.put("roles",            Collections.emptyList());
@@ -111,6 +112,6 @@ public class CapabilitiesCommand {
         } catch (Exception ignored) {
             // fall through to default
         }
-        return "1.1.8";
+        return "1.2.0";
     }
 }

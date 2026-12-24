@@ -85,7 +85,7 @@ secure.x509-user-token-aes256_sha256_rsapss	@own	@own	-	.success == true and .re
 secure.x509-user-token-ecc_nistp256	@own	@own	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 --security-policy ECC_nistP256 --security-mode SignAndEncrypt @ecc-nistp256 @x509ecc
 secure.x509-user-token-untrusted-is-rejected	@own	@own	-	.success == false and .serviceResult.severity == "Bad"	read --node $MScalar.Int32 @b256 @cred @x509bad
 # UA-.NETStandard (adapter 0.26.0) with X.509 user tokens: its server checks the user certificate
-# against the Users trust list (X509Authenticator of 2.0.3, never auto-accepted), its client signs
+# against the Users trust list (X509Authenticator of 2.0.4, never auto-accepted), its client signs
 # the token with a key from its own directory store. No ECC rows: the adapter has no ECC.
 secure.x509-user-token-basic256sha256	@own,dotnet	dotnet	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @b256 @cred @x509
 secure.x509-user-token-aes256_sha256_rsapss	@own,dotnet	dotnet	-	.success == true and .results[0].value == -123456789	read --node $MScalar.Int32 @a256 @cred @x509

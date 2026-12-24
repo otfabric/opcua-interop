@@ -1,8 +1,8 @@
 # o6-python adapter (o6, Python over open62541)
 
 [o6-python](https://github.com/o6-automation/o6-python-agpl) by o6 Automation
-GmbH, **3.1.1**, AGPL edition, built from source, on CPython **3.15.0**
-(`python:3.15.0-slim-trixie`, pinned by digest). Adapter version **0.27.1**,
+GmbH, **3.1.2**, AGPL edition, built from source, on CPython **3.15.0**
+(`python:3.15.0-slim-trixie`, pinned by digest). Adapter version **0.27.2**,
 image `ghcr.io/otfabric/opcua-interop-o6-python`. It implements the CLI
 contract of `docs/CONTAINER_CONTRACT.md` (`server`, `client <subcmd>`,
 `print-capabilities`, `validate-fixture`, `test`); result envelopes carry
@@ -20,7 +20,7 @@ adapter imports o6, whose source edition is AGPL-3.0-or-later. The image
   stops after about ten minutes without a licence key, and it is never used
   here. The image builds o6 from
   [o6-automation/o6-python-agpl](https://github.com/o6-automation/o6-python-agpl)
-  at the commit of tag `v3.1.1`, and the build fails unless the installed o6
+  at the commit of tag `v3.1.2`, and the build fails unless the installed o6
   reports `o6.license.edition == "agpl"`.
 - Corresponding Source (AGPL-3.0 §6; §13 for the users of the server over the
   network) ships in the image: `/usr/src/o6-python/` holds the o6 source at
@@ -79,11 +79,11 @@ docker run --rm ghcr.io/otfabric/opcua-interop-o6-python:dev \
 o6 is a Python API over open62541: its own Python layer (address-space and
 node API, access control and roles, subscriptions, its asyncio event loop
 under open62541's network layer) on an open62541 core that it bundles at a
-**development commit of open62541 master** (`c100bd57`, 2026-11-18, after
+**development commit of open62541 master** (`7a932c1d`, 2026-12-07, after
 v1.5.10). Encoding, SecureChannel, session, the services, the history plugin
 and push management are open62541's. So:
 
-- o6-python against the `open62541` adapter (v1.5.10) is two builds of one
+- o6-python against the `open62541` adapter (v1.5.11) is two builds of one
   engine, not two independent engines.
 - A deviation is attributed below either to the **open62541 core** (the same
   code would show it in any open62541 application of that commit) or to
@@ -150,7 +150,7 @@ has no timeout of its own.
 | What | Why |
 |---|---|
 | `codec` | o6 has JSON / XML encoders (`o6.encodeJson`, `encodeXml`), but they are not wired to the codec contract (§12) |
-| `republish`, `transfer-subscriptions` | o6 3.1.1 exposes no Republish or TransferSubscriptions call on its client |
+| `republish`, `transfer-subscriptions` | o6 3.1.2 exposes no Republish or TransferSubscriptions call on its client |
 | `history-read-events`, `history-update-events`; server `history-events` | not wired in the adapter; o6's history database stores values, not events |
 | `alarms` (client and server) | Alarms & Conditions are not wired in the adapter |
 | `push`, `gds-pull` (client) | o6 has no push-management or GDS client. The server side of push is provided |
@@ -173,7 +173,7 @@ layer**. Deviations that a harness case shows are in
 
 | # | Finding | Layer | Handling |
 |---|---|---|---|
-| 1 | Push AddCertificate checks the KeyUsage of an application certificate (Part 6 6.2.2; `drivers/gds_receiver/gds_receiver.c:669-680` at `c100bd57`; v1.5.10 does not) and refuses one without it with `BadCertificateUseNotAllowed`. Up to v0.24.0 the harness's untrusted test certificate was a self-signed CA without KeyUsage and was refused, so RemoveCertificate of it answered `BadInvalidArgument`. That was the fixture, not o6: since v0.24.1 the certificate conforms to Table 50, and the o6 server adds and removes it | open62541 core (correct per Part 6) | none; the known deviations `o6-python-addcertificate-keyusage` and `o6-python-removecertificate-not-added` are removed (v0.24.1) |
+| 1 | Push AddCertificate checks the KeyUsage of an application certificate (Part 6 6.2.2; `drivers/gds_receiver/gds_receiver.c:313-333` at `7a932c1d`; v1.5.10 does not) and refuses one without it with `BadCertificateUseNotAllowed`. Up to v0.24.0 the harness's untrusted test certificate was a self-signed CA without KeyUsage and was refused, so RemoveCertificate of it answered `BadInvalidArgument`. That was the fixture, not o6: since v0.24.1 the certificate conforms to Table 50, and the o6 server adds and removes it | open62541 core (correct per Part 6) | none; the known deviations `o6-python-addcertificate-keyusage` and `o6-python-removecertificate-not-added` are removed (v0.24.1) |
 | 2 | `UA_ClientConfig_setAuthenticationCert` copies the user certificate into the X509IdentityToken as given but builds its authentication SecurityPolicies from the decoded certificate, then finds the policy for the token by comparing the two (`src/client/ua_client_connect.c`, `getAuthSecurityPolicy`). With a PEM file no policy matches and ActivateSession is never sent (`BadIdentityTokenRejected`, "SecurityPolicy … is not available") | open62541 core | the adapter passes DER |
 | 3 | The trust list given to the server is kept byte for byte: PEM files would come back as PEM in the push TrustList, which Part 12 defines as DER | open62541 core | the adapter passes DER |
 | 4 | The null ServerNonce of async-opcua's ActivateSession on a None/None channel is refused ("Session cannot be activated with a nonce that is too short"), as with the open62541 client | open62541 core (correct per Part 4; the deviation is async-opcua's) | known deviation `async-opcua-null-session-nonce-o6-python` |

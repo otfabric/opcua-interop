@@ -540,7 +540,7 @@ class AddressSpaceBuilder:
             await asyncio.sleep(max(0.0, next_t - loop.time()))
 
     async def _emit_events(self) -> None:
-        gen = await self.server.get_event_generator(ua.ObjectIds.BaseEventType, emitting_node=self._events_source)
+        gen = await self.server.get_event_generator(ua.NodeIds.BaseEventType, emitting_node=self._events_source)
         await asyncio.sleep(0.5)
         while True:
             try:

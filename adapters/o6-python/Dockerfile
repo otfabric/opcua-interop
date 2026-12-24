@@ -6,7 +6,7 @@
 #
 # o6 is built here from its AGPL-3.0-or-later source, never taken from PyPI:
 # the PyPI wheel "o6" is the commercial build. The source is the repository
-# o6-automation/o6-python-agpl at the commit of tag v3.1.1, with the submodules
+# o6-automation/o6-python-agpl at the commit of tag v3.1.2, with the submodules
 # the build uses (open62541 and its mdnsd / MQTT-C, UA-Nodeset), each pinned by
 # commit and checked. The image carries that source as one archive
 # (/usr/src/o6-python, the Corresponding Source of AGPL-3.0 §6), the adapter
@@ -32,11 +32,11 @@ RUN apt-get update \
 # Pins (versions.yaml: implementations.o6-python); scripts/check-versions.sh
 # compares them.
 ARG O6_REPO=https://github.com/o6-automation/o6-python-agpl
-ARG O6_VERSION=3.1.1
-ARG O6_COMMIT=4d34812d5a3fd020a146d3bda60fa6e03a26d311
-ARG OPEN62541_COMMIT=c100bd57e35fb262d0cdbc661bf9a40cb2606c9b
+ARG O6_VERSION=3.1.2
+ARG O6_COMMIT=f3fbe147e2ef9eab85a9c38e7239ba8e931435b5
+ARG OPEN62541_COMMIT=7a932c1dfbe477757d8b596626f021ed0038ecab
 ARG UA_NODESET_COMMIT=6338cced8e6cc2fa2c3816bc6b3bad5daee3f101
-ARG MDNSD_COMMIT=3b1ac21b9b3a9f672793fc34f6c292d528df8ff7
+ARG MDNSD_COMMIT=18b20c25777d518ac2ec6e7235932f12019866cc
 ARG MQTTC_COMMIT=102e59c14dd0e01770b357a462bd462c83de62e2
 
 WORKDIR /src

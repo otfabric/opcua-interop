@@ -35,7 +35,7 @@ pub fn document() -> serde_json::Value {
         "serverFeatures": ["deadband", "percent-deadband", "reverse-connect", "register-with", "node-management"],
         "pubsub": {
             "supported": false,
-            "reason": "async-opcua 0.19 has no PubSub (Part 14) implementation",
+            "reason": "async-opcua 0.20.1 has no PubSub (Part 14) implementation",
             "transports": [], "encodings": [], "roles": [], "securityPolicies": [],
             "sks": {"server": false, "pull": false, "push": false},
             "informationModel": false,
@@ -80,9 +80,9 @@ mod tests {
             assert!(client.contains(&f), "clientFeatures {f}");
         }
         let server: Vec<&str> = c["serverFeatures"].as_array().unwrap().iter().map(|v| v.as_str().unwrap()).collect();
-        assert!(!server.contains(&"alarms"), "async-opcua 0.19 has no A&C server");
+        assert!(!server.contains(&"alarms"), "async-opcua 0.20.1 has no A&C server");
         for f in ["push-management", "gds-pull"] {
-            assert!(!server.contains(&f), "async-opcua 0.19 has no {f} server");
+            assert!(!server.contains(&f), "async-opcua 0.20.1 has no {f} server");
         }
         assert_eq!(c["pubsub"]["supported"], json!(false));
         assert!(c.get("codec").is_none());

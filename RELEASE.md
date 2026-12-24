@@ -85,6 +85,25 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.27.2
+
+**Date:** 2026-12-24
+**Previous release:** v0.27.1
+
+### Changed
+
+- open62541 v1.5.11 (was v1.5.10). The adapter's backports still apply.
+- Eclipse Milo 1.2.0 (was 1.1.8): the adapter is ported to its certificate, certificate group and monitored item API. A Value the AccessLevel does not allow is answered with `BadNotReadable` / `BadNotWritable`: the known difference `milo-access-status` is gone. Milo 1.2.0 also has ECC policies, a GDS pull client and a Conditions runtime, which the adapter does not offer.
+- async-opcua 0.20.1 (was 0.19.0). The same access status codes (`async-opcua-access-status` is gone), and both roles take a certificate chain (`async-opcua-sender-certificate-chain` is gone).
+- UA-.NETStandard 2.0.4 (was 2.0.3), `dotnet` and `dotnet-gds`. The client keeps one WebSocket for its wss-json requests, so the pair opens a wss-json session again: `dotnet-wss-json-socket-per-request` is gone.
+- node-opcua 2.198.5 (was 2.192.0). Its ECC policies are experimental and not offered.
+- opcua-asyncio 3.0.1 (was 2.2.0): the adapter is ported to its immutable NodeId, ExpandedNodeId and ExtensionObject.
+- o6-python 3.1.2 (was 3.1.1), with open62541 `7a932c1d` of its master.
+- Base images debian:bookworm-slim, eclipse-temurin:25-jre-jammy and golang:1.27.5-trixie at their current digests.
+- The contract (1.2) and the fixtures are unchanged.
+
+---
+
 ## v0.27.1
 
 **Date:** 2026-12-17

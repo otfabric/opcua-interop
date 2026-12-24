@@ -26,15 +26,23 @@ public final class CreateMonitoredItemsWithTimestamps {
             TimestampsToReturn timestamps) throws UaException {
         UInteger subId = subscription.getSubscriptionId()
             .orElseThrow(() -> new UaException(StatusCode.BAD.getValue(), "subscription not created"));
-        CreateMonitoredItemsResponse response = client.createMonitoredItems(
-            subId,
-            timestamps,
-            List.of(item.newCreateRequest()));
-        MonitoredItemCreateResult[] results = Objects.requireNonNull(response.getResults());
-        if (results.length == 0) {
-            throw new UaException(StatusCode.BAD.getValue(), "empty CreateMonitoredItems results");
+        OpcUaMonitoredItem.PreparedCreateRequest prepared = item.tryBeginCreate()
+            .orElseThrow(() -> new UaException(StatusCode.BAD.getValue(), "monitored item is not ready to be created"));
+        MonitoredItemCreateResult[] results;
+        try {
+            CreateMonitoredItemsResponse response = client.createMonitoredItems(
+                subId,
+                timestamps,
+                List.of(prepared.toRequest()));
+            results = Objects.requireNonNull(response.getResults());
+            if (results.length == 0) {
+                throw new UaException(StatusCode.BAD.getValue(), "empty CreateMonitoredItems results");
+            }
+        } catch (UaException | RuntimeException e) {
+            item.releaseCreate(prepared);
+            throw e;
         }
-        item.applyCreateResult(results[0]);
+        item.applyCreateResult(results[0], prepared);
         return results[0].getStatusCode() != null ? results[0].getStatusCode() : StatusCode.GOOD;
     }
 }

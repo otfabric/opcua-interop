@@ -4,11 +4,7 @@ import org.eclipse.milo.opcua.sdk.core.AccessLevel;
 import org.eclipse.milo.opcua.sdk.core.Reference;
 import org.eclipse.milo.opcua.sdk.server.AddressSpace;
 import org.eclipse.milo.opcua.sdk.server.OpcUaServer;
-import org.eclipse.milo.opcua.sdk.server.UaNodeManager;
 import org.eclipse.milo.opcua.sdk.server.ManagedNamespaceWithLifecycle;
-import org.eclipse.milo.opcua.sdk.server.items.DataItem;
-import org.eclipse.milo.opcua.sdk.server.items.EventItem;
-import org.eclipse.milo.opcua.sdk.server.items.MonitoredItem;
 import org.eclipse.milo.opcua.sdk.server.methods.AbstractMethodInvocationHandler;
 import org.eclipse.milo.opcua.sdk.server.methods.MethodInvocationHandler;
 import org.eclipse.milo.opcua.sdk.server.model.objects.BaseEventTypeNode;
@@ -17,7 +13,6 @@ import org.eclipse.milo.opcua.sdk.server.nodes.UaMethodNode;
 import org.eclipse.milo.opcua.sdk.server.nodes.UaNode;
 import org.eclipse.milo.opcua.sdk.server.nodes.UaObjectNode;
 import org.eclipse.milo.opcua.sdk.server.nodes.UaVariableNode;
-import org.eclipse.milo.opcua.sdk.server.util.SubscriptionModel;
 import org.eclipse.milo.opcua.stack.core.AttributeId;
 import org.eclipse.milo.opcua.stack.core.Identifiers;
 import org.eclipse.milo.opcua.stack.core.StatusCodes;
@@ -59,7 +54,6 @@ public class InteropNamespace extends ManagedNamespaceWithLifecycle {
     private final List<DataValue> historyTemperatureSamples = buildHistoryTemperatureSamples();
     private final Set<Integer> releasedContinuationOffsets = ConcurrentHashMap.newKeySet();
 
-    private SubscriptionModel subscriptionModel;
     private UaObjectNode eventsSource;
 
     public InteropNamespace(OpcUaServer server, FixtureModel fixture) {
@@ -69,13 +63,6 @@ public class InteropNamespace extends ManagedNamespaceWithLifecycle {
         getLifecycleManager().addStartupTask(this::buildAddressSpace);
         getLifecycleManager().addStartupTask(this::setupBehaviors);
         getLifecycleManager().addStartupTask(this::setupEventEmission);
-        getLifecycleManager().addStartupTask(() -> {
-            subscriptionModel = new SubscriptionModel(server, this);
-            subscriptionModel.startup();
-        });
-        getLifecycleManager().addShutdownTask(() -> {
-            if (subscriptionModel != null) subscriptionModel.shutdown();
-        });
         getLifecycleManager().addShutdownTask(scheduler::shutdownNow);
     }
 
@@ -701,49 +688,6 @@ public class InteropNamespace extends ManagedNamespaceWithLifecycle {
             case "Aggregates":        return Identifiers.Aggregates;
             default:                  return Identifiers.Organizes;
         }
-    }
-
-    @Override
-    public void onDataItemsCreated(List<DataItem> dataItems) {
-        subscriptionModel.onDataItemsCreated(dataItems);
-    }
-
-    @Override
-    public void onDataItemsModified(List<DataItem> dataItems) {
-        subscriptionModel.onDataItemsModified(dataItems);
-    }
-
-    @Override
-    public void onDataItemsDeleted(List<DataItem> dataItems) {
-        subscriptionModel.onDataItemsDeleted(dataItems);
-    }
-
-    @Override
-    public void onMonitoringModeChanged(List<MonitoredItem> monitoredItems) {
-        subscriptionModel.onMonitoringModeChanged(monitoredItems);
-    }
-
-    @Override
-    public void onEventItemsCreated(List<EventItem> eventItems) {
-        eventItems.stream()
-                .filter(MonitoredItem::isSamplingEnabled)
-                .forEach(item -> getServer().getEventNotifier().register(item));
-    }
-
-    @Override
-    public void onEventItemsModified(List<EventItem> eventItems) {
-        for (EventItem item : eventItems) {
-            if (item.isSamplingEnabled()) {
-                getServer().getEventNotifier().register(item);
-            } else {
-                getServer().getEventNotifier().unregister(item);
-            }
-        }
-    }
-
-    @Override
-    public void onEventItemsDeleted(List<EventItem> eventItems) {
-        eventItems.forEach(item -> getServer().getEventNotifier().unregister(item));
     }
 
     private void setupEventEmission() {

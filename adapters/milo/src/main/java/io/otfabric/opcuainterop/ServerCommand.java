@@ -9,7 +9,7 @@ import org.eclipse.milo.opcua.sdk.server.identity.AnonymousIdentityValidator;
 import org.eclipse.milo.opcua.sdk.server.identity.CompositeValidator;
 import org.eclipse.milo.opcua.sdk.server.identity.UsernameIdentityValidator;
 import org.eclipse.milo.opcua.stack.core.Stack;
-import org.eclipse.milo.opcua.stack.core.security.DefaultApplicationGroup;
+import org.eclipse.milo.opcua.stack.core.security.DefaultCertificateGroup;
 import org.eclipse.milo.opcua.stack.core.security.DefaultCertificateManager;
 import org.eclipse.milo.opcua.stack.core.security.DefaultServerCertificateValidator;
 import org.eclipse.milo.opcua.stack.core.security.FileBasedCertificateQuarantine;
@@ -81,22 +81,22 @@ public class ServerCommand {
         String registerWith   = null;
         long   registerIntervalMs = 30_000;
 
-        // Features the Milo 1.1.8 stack cannot provide are refused, not ignored.
+        // Features the Milo 1.2.0 stack cannot provide are refused, not ignored.
         for (String a : args) {
             String why = null;
             switch (a) {
                 case "--reverse-connect":
                 case "--reverse-connect-interval-ms":
-                    why = "reverse connect (ReverseHello) is not implemented by Eclipse Milo 1.1.8"; break;
+                    why = "reverse connect (ReverseHello) is not implemented by Eclipse Milo 1.2.0"; break;
                 case "--lds":
                 case "--lds-cleanup-timeout":
                     why = "Milo's SDK answers RegisterServer / RegisterServer2 / FindServersOnNetwork"
                         + " with Bad_ServiceUnsupported"; break;
                 case "--mdns-name":
                 case "--mdns-capability":
-                    why = "Eclipse Milo 1.1.8 has no mDNS / LDS-ME support"; break;
+                    why = "Eclipse Milo 1.2.0 has no mDNS / LDS-ME support"; break;
                 case "--pubsub-config":
-                    why = "Eclipse Milo 1.1.8 has no PubSub (Part 14) implementation"
+                    why = "Eclipse Milo 1.2.0 has no PubSub (Part 14) implementation"
                         + " (only the generated PubSub DataTypes / ObjectTypes)"; break;
                 default: break;
             }
@@ -112,7 +112,7 @@ public class ServerCommand {
                 case "--register-interval-ms":
                     registerIntervalMs = Math.max(500, Long.parseLong(args[i + 1])); break;
                 case "--ecc-dir":
-                    System.err.println("[milo] warn: --ecc-dir ignored: Eclipse Milo 1.1.8 has no ECC"
+                    System.err.println("[milo] warn: --ecc-dir ignored: this adapter does not offer the ECC"
                         + " security policies"); break;
                 case "--fixture":          fixturePath    = args[i + 1]; break;
                 case "--bind-address":     bindAddress    = args[i + 1]; break;
@@ -207,9 +207,9 @@ public class ServerCommand {
             var certValidator = new DefaultServerCertificateValidator(trustListMgr, quarantine);
             registrationSecurity = new DiscoveryOps.Security(SecurityPolicy.Basic256Sha256,
                     MessageSecurityMode.SignAndEncrypt, serverCert, serverKeyPair, certValidator);
-            var appGroup = DefaultApplicationGroup.createAndInitialize(
-                    trustListMgr, certStore, certFactory, certValidator);
-            certManager = new DefaultCertificateManager(quarantine, appGroup);
+            var appGroup = new DefaultCertificateGroup(trustListMgr, certStore, quarantine, certValidator);
+            certFactory.createMissingCertificates(appGroup);
+            certManager = new DefaultCertificateManager(appGroup);
 
             // Application URI must match the cert's SAN URI
             String certUri = CertificateUtil.getSanUri(serverCert).orElse(null);
@@ -277,7 +277,7 @@ public class ServerCommand {
                             .build());
                     LOG.info("Registered secure endpoint: policy={} mode={}", sp.securityPolicy, sp.securityMode);
                 } catch (IllegalArgumentException e) {
-                    // e.g. the ECC_* profiles of the shared fixture: Milo has no ECC policies.
+                    // e.g. the ECC_* profiles of the shared fixture, which this adapter does not offer.
                     LOG.info("Skipping security profile {}/{}: {}", sp.securityPolicy, sp.securityMode, e.getMessage());
                 }
             }
@@ -309,8 +309,8 @@ public class ServerCommand {
                 fixture.server.productUri,
                 "OTFabric",
                 "opcua-interop-milo",
-                "0.27.1",
-                "1.1.8",
+                "0.27.2",
+                "1.2.0",
                 DateTime.now());
 
         var serverConfigBuilder = OpcUaServerConfig.builder()
@@ -556,7 +556,7 @@ public class ServerCommand {
             case "Aes256_Sha256_RsaPss":  return SecurityPolicy.Aes256_Sha256_RsaPss;
             case "None":               return SecurityPolicy.None;
             default:
-                throw new IllegalArgumentException("not implemented by Eclipse Milo 1.1.8");
+                throw new IllegalArgumentException("not offered by this adapter");
         }
     }
 

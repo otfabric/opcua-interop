@@ -9,15 +9,15 @@
 # Docker Hub serves exactly the same images; CI uses one to stay clear of
 # Docker Hub's pull rate limit (see the Makefile).
 ARG BASE_REGISTRY=docker.io/library
-ARG DEBIAN_DIGEST=sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+ARG DEBIAN_DIGEST=sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c
 FROM ${BASE_REGISTRY}/debian:bookworm-slim@${DEBIAN_DIGEST} AS open62541-build
 
-ARG OPEN62541_COMMIT=v1.5.10
+ARG OPEN62541_COMMIT=v1.5.11
 # The commit of that tag (versions.yaml tag_commit; scripts/check-versions.sh
 # compares the two): the build stops when the tag names another commit. An
 # upstream candidate (scripts/candidate.sh) is a tag under evaluation, not a pin,
 # and passes it empty.
-ARG OPEN62541_SHA=93c3bdfc9ea4718b503c6cbf57876237addd0f2c
+ARG OPEN62541_SHA=0efcedd79fde32de822acac48d1fc38007cea9ea
 ARG OPEN62541_REPO=https://github.com/open62541/open62541
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
@@ -38,14 +38,14 @@ RUN git clone --depth 1 --branch "${OPEN62541_COMMIT}" "${OPEN62541_REPO}" open6
     && git submodule update --init --depth 1
 
 # Source preparation before the amalgamation is generated (both scripts only
-# touch the exact v1.5.10 code and print a warning for anything else):
+# touch the exact v1.5.11 code and print a warning for anything else):
 #  * inline_mqtt.py — MQTT (UA_ENABLE_MQTT) pulls the MQTT-C submodule into
 #    arch/common/eventloop_mqtt.c with two quoted #include lines, which
 #    tools/amalgamate.py drops; inline them so the amalgamation is complete.
-#  * backport_json_reader.py — v1.5.10 DataSetReaders reject every JSON
+#  * backport_json_reader.py — v1.5.11 DataSetReaders reject every JSON
 #    NetworkMessage (an unimplemented TODO in UA_DataSetReader_checkIdentifier);
 #    apply the PublisherId / DataSetWriterId matching of upstream master.
-#  * backport_mqtt_teardown.py — v1.5.10 double-frees an MQTT topic connection
+#  * backport_mqtt_teardown.py — v1.5.11 double-frees an MQTT topic connection
 #    whose broker connection drops while it is already shutting down (a
 #    refused or lost broker while a WriterGroup goes to Error); apply the
 #    delayed-removal fix of upstream master.
@@ -63,7 +63,7 @@ RUN python3 /src/prepare/inline_mqtt.py /src/open62541 \
 
 # Only the amalgamation target is built: the adapter compiles open62541.c itself,
 # and with UA_ENABLE_AMALGAMATION + mDNS (mdnsd) the non-amalgamated object
-# library of v1.5.10 does not compile (ua_discovery_mdns.c skips the xht.h /
+# library of v1.5.11 does not compile (ua_discovery_mdns.c skips the xht.h /
 # sdtxt.h includes under UA_ENABLE_AMALGAMATION).
 #
 # PubSub (Part 14): UADP + JSON NetworkMessages over opc.udp:// and mqtt://
@@ -71,9 +71,9 @@ RUN python3 /src/prepare/inline_mqtt.py /src/open62541 \
 # Security Key Service (GetSecurityKeys / SetSecurityKeys, SKS pull client;
 # AddSecurityGroup is bound by the adapter) and the PubSubConfiguration file
 # loader. ServerConfiguration push certificate management (Part 12 §7,
-# UA_ENABLE_GDS_PUSHMANAGEMENT). Alarms & Conditions (Part 9, EXPERIMENTAL in v1.5.10; needs the full
+# UA_ENABLE_GDS_PUSHMANAGEMENT). Alarms & Conditions (Part 9, EXPERIMENTAL in v1.5.11; needs the full
 # namespace zero, which the adapter builds anyway) for the Alarms fixture. The PubSub-Aes128/256-CTR message
-# security policies of v1.5.10 only exist for mbedTLS; the adapter carries an
+# security policies of v1.5.11 only exist for mbedTLS; the adapter carries an
 # OpenSSL implementation of them (src/pubsub_security.c).
 WORKDIR /src/open62541/build
 RUN cmake .. \

@@ -1,6 +1,6 @@
 [package]
 name = "opcua-interop-async-opcua"
-version = "0.27.1"
+version = "0.27.2"
 edition = "2021"
 publish = false
 description = "opcua-interop adapter for the async-opcua (Rust) OPC UA stack"
@@ -13,7 +13,7 @@ path = "src/main.rs"
 [dependencies]
 # The stack under test. Pinned exactly: the adapter reports this version in
 # print-capabilities and Diagnostics.StackVersion.
-async-opcua = { version = "=0.19.0", features = ["server", "client", "json", "xml"] }
+async-opcua = { version = "=0.20.1", features = ["server", "client", "json", "xml"] }
 async-trait = "0.1"
 base64 = "0.23"
 chrono = "0.4"

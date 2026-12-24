@@ -42,12 +42,12 @@ import static org.eclipse.milo.opcua.stack.core.types.builtin.unsigned.Unsigned.
  * {@code client push} (docs/CONTAINER_CONTRACT.md §1 "push flags", §4 {@code push}, §15) and
  * {@code client gds-pull} (§16.2).
  *
- * <p>Eclipse Milo 1.1.8 has neither a push certificate management client nor a GDS client, so
- * both commands are plain Call requests: on the standard NodeIds of ServerConfiguration (Part 12
+ * <p>Eclipse Milo 1.2.0 has no push certificate management client, and its GDS pull client is not
+ * used here: both commands are plain Call requests: on the standard NodeIds of ServerConfiguration (Part 12
  * §7.10) and of the GDS Directory (Part 12 §6.6, namespace http://opcfoundation.org/UA/GDS/), and
  * on the FileType methods of a TrustList object found with TranslateBrowsePaths. The TrustList
- * file is decoded with Milo's TrustListDataType codec; the GDS ApplicationRecordDataType, which
- * Milo does not define, is encoded by hand.
+ * file is decoded with Milo's TrustListDataType codec; the GDS ApplicationRecordDataType is encoded
+ * by hand.
  *
  * <p>ByteStrings in the results are plain Base64 strings (contract §7).
  */
@@ -612,7 +612,7 @@ final class PushCommand {
 
     /**
      * ApplicationRecordDataType (Part 12 §6.6.4) in the binary encoding, with a null ApplicationId
-     * (RegisterApplication assigns it). Milo 1.1.8 does not define the GDS types.
+     * (RegisterApplication assigns it). Encoded by hand, not with Milo's codec.
      */
     static ExtensionObject encodeApplicationRecord(EncodingContext ctx, int ns, GdsPullOptions o) {
         boolean client = o.appType.equals("Client");

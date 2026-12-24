@@ -229,7 +229,7 @@ namespace OpcUaInterop
         /// <summary>
         /// The X.509 user identity: the certificate and its key go into a directory store of their own,
         /// from which the stack's X509IdentityTokenHandler loads the key when it signs the token
-        /// (UserIdentity.CreateAsync of UA-.NETStandard 2.0.3). A certificate or key the adapter or the
+        /// (UserIdentity.CreateAsync of UA-.NETStandard 2.0.4). A certificate or key the adapter or the
         /// stack cannot use is exit 6.
         /// </summary>
         private static async Task<IUserIdentity> UserCertificateIdentityAsync(ApplicationConfiguration config, string store, string certFile, string keyFile)
@@ -361,7 +361,7 @@ namespace OpcUaInterop
                     // selected from (the availableEndpoints of the Session constructor), and the stack
                     // compares the endpoints of the channel's transport profile: SecurityMode,
                     // SecurityPolicyUri, TransportProfileUri, SecurityLevel and UserIdentityTokens, not
-                    // the URL (Session.ValidateServerEndpoints, 2.0.3). A difference is
+                    // the URL (Session.ValidateServerEndpoints, 2.0.4). A difference is
                     // BadSecurityChecksFailed. Without the flag the adapter configures its security
                     // options itself and the list is ignored, as §5.7.2.2 allows.
                     ITransportChannel channel = await factory.CreateChannelAsync(Config, null, configured, false, false, cts.Token).ConfigureAwait(false);

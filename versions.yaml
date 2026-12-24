@@ -5,7 +5,7 @@
 # No source archive hash is recorded: package registries and the open62541
 # tag are the pins; the open62541 build checks that the tag is tag_commit.
 
-interop_version: "0.27.1"
+interop_version: "0.27.2"
 contract_version: "1.2"        # docs/CONTAINER_CONTRACT.md, schemaVersion of every document
 fixture_schema: "1.0"          # fixtures/schema/opcua-fixture.schema.json
 
@@ -19,8 +19,8 @@ implementations:
     status: published
     upstream: "open62541"
     repository: "https://github.com/open62541/open62541"
-    version: "v1.5.10"
-    tag_commit: "93c3bdfc9ea4718b503c6cbf57876237addd0f2c"   # the commit of the tag: ARG OPEN62541_SHA of the Dockerfile, which stops on another
+    version: "v1.5.11"
+    tag_commit: "0efcedd79fde32de822acac48d1fc38007cea9ea"   # the commit of the tag: ARG OPEN62541_SHA of the Dockerfile, which stops on another
     license: "MPL-2.0"
     language: "C"
     independent_engine: true
@@ -32,7 +32,7 @@ implementations:
     status: published
     upstream: "Eclipse Milo"
     repository: "https://github.com/eclipse-milo/milo"
-    version: "1.1.8"
+    version: "1.2.0"
     license: "EPL-2.0"
     language: "Java"
     independent_engine: true
@@ -44,7 +44,7 @@ implementations:
     status: published
     upstream: "async-opcua"
     repository: "https://github.com/FreeOpcUa/async-opcua"
-    version: "0.19.0"
+    version: "0.20.1"
     license: "MPL-2.0"
     language: "Rust"
     independent_engine: true
@@ -56,7 +56,7 @@ implementations:
     status: published
     upstream: "OPC Foundation UA-.NETStandard"
     repository: "https://github.com/OPCFoundation/UA-.NETStandard"
-    version: "2.0.3"
+    version: "2.0.4"
     license: "LicenseRef-OPC-Foundation-MIT-1.00"
     language: "C#"
     independent_engine: true
@@ -68,7 +68,7 @@ implementations:
     status: published
     upstream: "OPC Foundation UA-.NETStandard GDS"
     repository: "https://github.com/OPCFoundation/UA-.NETStandard"
-    version: "2.0.3"
+    version: "2.0.4"
     license: "LicenseRef-OPC-Foundation-MIT-1.00"
     language: "C#"
     # Independent of OT Fabric's stack; the engine of the dotnet adapter.
@@ -82,7 +82,7 @@ implementations:
     status: published
     upstream: "node-opcua"
     repository: "https://github.com/node-opcua/node-opcua"
-    version: "2.192.0"
+    version: "2.198.5"
     license: "MIT"
     language: "TypeScript"
     independent_engine: true
@@ -94,7 +94,7 @@ implementations:
     status: published
     upstream: "opcua-asyncio (PyPI asyncua)"
     repository: "https://github.com/FreeOpcUa/opcua-asyncio"
-    version: "2.2.0"
+    version: "3.0.1"
     license: "LGPL-3.0-or-later"
     language: "Python"
     independent_engine: true
@@ -106,12 +106,12 @@ implementations:
     status: published
     upstream: "o6-python (o6 Automation GmbH), AGPL edition"
     repository: "https://github.com/o6-automation/o6-python-agpl"
-    version: "3.1.1"
-    tag_commit: "4d34812d5a3fd020a146d3bda60fa6e03a26d311"    # ARG O6_COMMIT; built from source, never the commercial PyPI wheel "o6"
+    version: "3.1.2"
+    tag_commit: "f3fbe147e2ef9eab85a9c38e7239ba8e931435b5"    # ARG O6_COMMIT; built from source, never the commercial PyPI wheel "o6"
     # The submodules the o6 commit records (ARGs of the Dockerfile, checked by its build):
-    open62541_commit: "c100bd57e35fb262d0cdbc661bf9a40cb2606c9b"   # deps/open62541: the OPC UA core o6 bundles
+    open62541_commit: "7a932c1dfbe477757d8b596626f021ed0038ecab"   # deps/open62541: the OPC UA core o6 bundles
     ua_nodeset_commit: "6338cced8e6cc2fa2c3816bc6b3bad5daee3f101"  # deps/UA-Nodeset
-    mdnsd_commit: "3b1ac21b9b3a9f672793fc34f6c292d528df8ff7"       # deps/open62541/deps/mdnsd
+    mdnsd_commit: "18b20c25777d518ac2ec6e7235932f12019866cc"       # deps/open62541/deps/mdnsd
     mqttc_commit: "102e59c14dd0e01770b357a462bd462c83de62e2"       # deps/open62541/deps/mqtt-c
     license: "AGPL-3.0-or-later"   # o6; bundled open62541 MPL-2.0. Corresponding Source in the image: THIRD_PARTY_NOTICES.md
     language: "Python"
@@ -124,15 +124,15 @@ implementations:
       - adapters/o6-python/Dockerfile
 
 base_images:
-  debian: "docker.io/library/debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e"
+  debian: "docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c"
   debian_dated: "docker.io/library/debian:bookworm-20261005-slim@sha256:7c7b2c966bc9ee8cedfeef67e0e279108992c77681fa595db4a9d65c06ccc587"
   rust: "docker.io/library/rust:1.99.0-slim-bookworm@sha256:2c3a22f0a5533ea2dd5a16627bc841228151faa2d4de2644ac9987e4a2f1f2fa"
   maven: "docker.io/library/maven:3.9.16-eclipse-temurin-25@sha256:93b8a14ea2f412782e4e842651273b4d903e35cc496284f178fbbe2d67d00976"
-  temurin_jre: "docker.io/library/eclipse-temurin:25-jre-jammy@sha256:1c6798886da1ae157e6c751cedb80eacf15d883e651ffe9acdcc534c19f482de"
+  temurin_jre: "docker.io/library/eclipse-temurin:25-jre-jammy@sha256:61902da0fe68cdaaf5f17c467b2caefad3fe5c82c8de7bc5a994b6d3cb32c9d0"
   dotnet_sdk: "mcr.microsoft.com/dotnet/sdk:10.0.402-noble@sha256:747cbade5bfd918a175ac32f8f1d931edec2c7d0d5397a3de72eaef1ac1f66d2"
   dotnet_runtime: "mcr.microsoft.com/dotnet/runtime:10.0.13-alpine3.24@sha256:6a97a629f6c44e7263b41175e79cb9aeb1df631d3714e74e80a4ddd016258646"
   dotnet_aspnet: "mcr.microsoft.com/dotnet/aspnet:10.0.13-alpine3.24@sha256:ecf8dcbaab8ebc4bdfb2322d6fe4217bbb118894310ebb6d53c580874ab4b27d"
-  golang: "docker.io/library/golang:1.27.2-trixie@sha256:47667934874913a449b96faa7ef4777fa285d9ec29126ee80ed61c45b7cccf0e"
+  golang: "docker.io/library/golang:1.27.5-trixie@sha256:9e90ede802d84ae4c908cea5ebd9751386bd5c925d94e51c45b38844341e4e50"
   node: "docker.io/library/node:24.22.1-alpine3.24@sha256:06d7adf3e0ef61a13f1d28682726366f97a15aa1888c934d3ecec86c33918b53"
   python: "docker.io/library/python:3.15.0-slim-trixie@sha256:f5b92f2a669a4c347044f29367f31983280b648250ca94dea66f98c53bc87e58"
   mosquitto: "docker.io/library/eclipse-mosquitto:2.0.22@sha256:81a6193ae693942a3231cd3ac52875b02b7e3a19da671b2fb4b55cc874c5b279"

@@ -1,4 +1,4 @@
-# open62541 adapter (open62541 v1.5.10)
+# open62541 adapter (open62541 v1.5.11)
 
 The adapter contract is docs/CONTAINER_CONTRACT.md; this file lists what is
 specific to the open62541 adapter.
@@ -9,7 +9,7 @@ open62541's client selects an Endpoint before any service when it has none
 configured: it reads the server's Endpoints and keeps those of its own
 SecurityPolicies, None alone for a discovery client. Against a server that
 offers no None Endpoint it stops with `Bad_IdentityTokenRejected` ("No suitable
-endpoint found", `ua_client_connect.c`, v1.5.10) before GetEndpoints returns.
+endpoint found", `ua_client_connect.c`, v1.5.11) before GetEndpoints returns.
 The adapter's discovery client (`client endpoints`, `client find-servers`,
 `client find-servers-on-network` and `client register-server` without
 `--security-policy`, and the endpoint check before every other client command)
@@ -25,7 +25,7 @@ channel and the client does not select an Endpoint: `client endpoints` and
 
 - Sent with the raw `UA_Client_Service_historyRead` / `UA_Client_Service_historyUpdate`
   (ReadEventDetails, UpdateEventDetails, DeleteEventDetails built from the flags).
-  `UA_Client_HistoryRead_events` of v1.5.10 is not used: it follows continuation
+  `UA_Client_HistoryRead_events` of v1.5.11 is not used: it follows continuation
   points by itself and stops on any status other than Good, `GoodNoData` included,
   so `--num-values`, `--continuation-point` and `--scenario continue` could not be
   honoured with it.
@@ -47,7 +47,7 @@ channel and the client does not select an Endpoint: `client endpoints` and
   without `"type"` is a String (JSON string), Boolean, Double (JSON number) or
   LocalizedText (`{"text"}`); typed values use the §12 literal parser, plus
   `{"locale","text"}` for LocalizedText and `{"ns","name"}` for QualifiedName.
-- The open62541 server has no event store (v1.5.10 ships none), so the adapter's
+- The open62541 server has no event store (v1.5.11 ships none), so the adapter's
   server serves no `History.Events` fixture and does not advertise the
   `history-events` server features.
 - `opcua-interop-open62541 test` runs the unit tests of the select-path, filter,

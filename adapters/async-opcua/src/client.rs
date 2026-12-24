@@ -169,7 +169,7 @@ pub fn policy_from_name(name: &str) -> Result<SecurityPolicy, Failure> {
         "Aes256_Sha256_RsaPss" => SecurityPolicy::Aes256Sha256RsaPss,
         n if n.starts_with("ECC_") => {
             return Err(Failure::input(format!(
-                "security policy {n} is not supported: async-opcua 0.19 implements no ECC security policies"
+                "security policy {n} is not supported: async-opcua 0.20.1 implements no ECC security policies"
             )))
         }
         n => return Err(Failure::input(format!("unknown security policy '{n}'"))),

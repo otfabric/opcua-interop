@@ -88,11 +88,11 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await node("Array.Int32").read_value(), [1, 2, 3])
 
             # Access.WriteOnly: written values are accepted, reads are refused.
-            await node("Access.WriteOnly").write_value(ua.Variant(7, ua.VariantType.Int32))
+            await node("Access.WriteOnly").write_value(7, ua.VariantType.Int32)
             dv = await node("Access.WriteOnly").read_attribute(ua.AttributeIds.Value, raise_on_bad_status=False)
             self.assertEqual(dv.StatusCode.value, ua.StatusCodes.BadNotReadable)
 
-            eu = await node("Analog.Level").get_child([ua.QualifiedName("EURange", 0)])
+            eu = await node("Analog.Level").get_child_from_string("0:EURange")
             rng = await eu.read_value()
             self.assertEqual((rng.Low, rng.High), (0.0, 100.0))
 
@@ -112,9 +112,9 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
 
             methods = node("Methods")
             add = node("Methods.Add")
-            self.assertEqual(await methods.call_method(add, ua.Variant(10, ua.VariantType.Int32), ua.Variant(20, ua.VariantType.Int32)), 30)
+            self.assertEqual(await methods.call_method(add.nodeid, ua.Int32(10), ua.Int32(20)), [30])
             with self.assertRaises(ua.UaStatusCodeError) as ctx:
-                await methods.call_method(add, ua.Variant(10, ua.VariantType.Int32))
+                await methods.call_method(add.nodeid, ua.Int32(10))
             self.assertEqual(ctx.exception.code, ua.StatusCodes.BadArgumentsMissing)
 
     async def check_adapter_client(self, endpoint):

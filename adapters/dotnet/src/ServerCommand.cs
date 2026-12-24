@@ -30,7 +30,7 @@ namespace OpcUaInterop
 
         public InteropNodeManager Interop { get; private set; }
 
-        // UA-.NETStandard 2.0.3 hosts application node managers only through the
+        // UA-.NETStandard 2.0.4 hosts application node managers only through the
         // MasterNodeManager's InitialFactories; a preconstructed manager stops the
         // server from starting.
         protected override IMasterNodeManager CreateMasterNodeManager(IServerInternal server, ApplicationConfiguration configuration)
@@ -67,7 +67,7 @@ namespace OpcUaInterop
                 // X509IdentityToken (Part 4 §7.40.5): the stack's X509Authenticator validates the
                 // user certificate against the Users trust list (TrustedUserCertificates /
                 // UserIssuerCertificates), never auto-accepted, and checks the token signature;
-                // a rejected certificate is Bad_IdentityTokenRejected (2.0.3). The identity has no
+                // a rejected certificate is Bad_IdentityTokenRejected (2.0.4). The identity has no
                 // roles beyond those the stack grants every authenticated user.
                 ICertificateValidatorEx users = CertificateManager;
                 if (users != null)
