@@ -104,6 +104,7 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 - `schemas/client-result.schema.json` and `schemas/capabilities.schema.json` accept the new operation, members and features. The contract stays at 1.2: the flags and members are additive, and nothing changes without them.
 - Dependencies of the async-opcua adapter: tokio 1.55.1, async-trait 0.1.95.
 - Policy pin 1.12.
+- CI checks the two Go modules (`adapters/awcullen`, `own/go-opcua`) for known vulnerabilities; Dependabot covers the second one too.
 
 ### Fixed
 
