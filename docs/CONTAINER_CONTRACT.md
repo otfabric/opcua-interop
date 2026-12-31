@@ -34,8 +34,9 @@ this contract. Changes that break it require a major schema version bump.
 | `subscribe` | Create a subscription and collect a bounded number of data-change notifications |
 | `subscription-lifecycle` | Test subscription lifecycle scenarios (revise, publishing-mode, monitoring-mode, delete) |
 | `event-subscribe` | Create an event monitored item with a BaseEvent SelectClauses filter; collect N events |
-| `history-read` | HistoryRead with ReadRawModifiedDetails (raw only); optional continuation point |
+| `history-read` | HistoryRead with ReadRawModifiedDetails; optional continuation point. With the client feature `history-data` (adapter 0.29.0) also modified values, ReadAtTimeDetails and ReadProcessedDetails |
 | `history-read-events` | HistoryRead with ReadEventDetails (Part 11 §6.5.2): SelectClauses, an optional OfType / Severity WhereClause, continuation points (adapter 0.17.0, §17) |
+| `history-update-data` | HistoryUpdate with UpdateDataDetails insert / replace / update (Part 11 §6.9.2), DeleteRawModifiedDetails (§6.9.5) or DeleteAtTimeDetails (§6.9.6) (client feature `history-data`, adapter 0.29.0) |
 | `history-update-events` | HistoryUpdate with UpdateEventDetails insert / replace / update (Part 11 §6.9.4) or DeleteEventDetails (§6.9.7) (adapter 0.17.0, §17) |
 | `republish` | RepublishRequest for a subscription sequence number |
 | `transfer-subscriptions` | TransferSubscriptions for one or more subscription ids |
@@ -79,7 +80,7 @@ refused with exit 2 / `error.category = "input"` — never silently ignored.
 | `--reverse-server-uri <uri>` | Fail (exit 3, `BadServerUriInvalid`) unless the reverse-connected server's `ServerArray[0]` equals `<uri>` | — |
 
 Security policy names: `None`, `Basic128Rsa15`, `Basic256`, `Basic256Sha256`,
-`Aes128_Sha256_RsaOaep`, `Aes256_Sha256_RsaPss`, and — open62541 only — the ECC
+`Aes128_Sha256_RsaOaep`, `Aes256_Sha256_RsaPss`, and — open62541; Milo the last two — the ECC
 policies `ECC_nistP256`, `ECC_nistP384`, `ECC_brainpoolP256r1`,
 `ECC_brainpoolP384r1`, `ECC_curve25519`, `ECC_curve448`, `ECC_nistP256_AesGcm`,
 `ECC_nistP256_ChaChaPoly`. An unknown or unsupported policy name is an input
@@ -133,6 +134,7 @@ No additional flags. Emits one result object per `ApplicationDescription`.
 |------|-------------|
 | `--node <nodeId>` | NodeId to read (repeatable for batch) |
 | `--index-range <range>` | Optional NumericRange applied to every ReadValueId (e.g. `1:3`, `0,1`) |
+| `--timestamps <Source\|Server\|Both\|Neither>` | `TimestampsToReturn` (open62541: default `Source`, the others `Both`; awcullen has no such flag) |
 
 ### `write` flags
 
@@ -426,8 +428,20 @@ they do not affect `success`.
 | `--timestamps <Source\|Server\|Both\|Neither>` | `TimestampsToReturn` | `Both` |
 | `--scenario continue` | Single-session page → continue → release → reuse-after-release | — |
 
-Raw HistoryRead only (`IsReadModified = false`). Continuation points are
-Base64-encoded ByteStrings when present.
+Continuation points are Base64-encoded ByteStrings when present.
+
+An adapter with the client feature `history-data` (adapter 0.29.0) also has
+these; the three kinds of read exclude each other (exit 2):
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--modified <true\|false>` | `ReadRawModifiedDetails.IsReadModified` (Part 11 §6.5.3.3); each value then has a `modification` | `false` |
+| `--at-time <rfc3339>` | A time of ReadAtTimeDetails (Part 11 §6.5.5), repeatable, in order; `--start` and `--end` are not needed | — |
+| `--use-simple-bounds <true\|false>` | `ReadAtTimeDetails.UseSimpleBounds` | `false` |
+| `--aggregate <nodeId>` | `AggregateType` of ReadProcessedDetails (Part 11 §6.5.4), with the AggregateConfiguration of the server (`UseServerCapabilitiesDefaults`) | — |
+| `--processing-interval-ms <n>` | `ReadProcessedDetails.ProcessingInterval` | `0` |
+
+Without the feature the adapter reads raw values only (`IsReadModified = false`).
 
 With `--scenario continue`, one connected session pages with `--num-values`
 (default 2), follows continuation points, releases the last CP, then attempts
@@ -477,6 +491,32 @@ Exit codes (§5): 0 the service result is Good and no node result is Bad
 (`GoodNoData` included), 2 bad input (before connecting), 3 connect /
 transport, 4 a service fault or a Bad node result (`serviceResult` is the
 fault or the first Bad node status; the results are printed), 7 timeout.
+
+### `history-update-data` flags
+
+HistoryUpdate of the values of one node (client feature `history-data`, adapter
+0.29.0).
+
+```
+<image> client history-update-data --endpoint <url> --node <nodeId>
+        --perform insert|replace|update [--type <type>] --value <literal>@<rfc3339> [--value ...]...
+<image> client history-update-data --endpoint <url> --node <nodeId>
+        --perform delete --start <rfc3339> --end <rfc3339> [--modified true]
+<image> client history-update-data --endpoint <url> --node <nodeId>
+        --perform delete --at-time <rfc3339> [--at-time <rfc3339>]...
+```
+
+| Flag | Description | Default |
+|------|-------------|---------|
+| `--node <nodeId>` | The historizing variable | required |
+| `--perform <op>` | `insert`, `replace`, `update` (UpdateDataDetails, Part 11 §6.9.2) or `delete` | required |
+| `--type <type>` | Type of the values (§12) | `Double` |
+| `--value <literal>@<rfc3339>` | A value and its SourceTimestamp, split at the last `@` (repeatable, in order); no ServerTimestamp is sent | required, not for `delete` |
+| `--start`, `--end` | The range of DeleteRawModifiedDetails (§6.9.5) | required for `delete` without `--at-time` |
+| `--modified <true\|false>` | `IsDeleteModified` | `false` |
+| `--at-time <rfc3339>` | A time of DeleteAtTimeDetails (§6.9.6), repeatable | — |
+
+Exit codes as for `history-update-events`.
 
 ### `history-update-events` flags
 
@@ -772,7 +812,8 @@ with `--trust-list`.
     "dataType":        "Int32",
     "builtInType":     6,
     "value":           -123456789,
-    "sourceTimestamp": "2024-01-01T00:00:00.000Z"
+    "sourceTimestamp": "2024-01-01T00:00:00.000Z",
+    "serverTimestamp": "2024-01-01T00:00:00.000Z"
   }
 ]
 ```
@@ -782,7 +823,9 @@ with `--trust-list`.
 `builtInType` is the built-in type integer (1=Boolean … 25=DiagnosticInfo). An item
 with no value, such as one with a Bad `statusCode`, has `dataType` `Null`, `builtInType`
 0 and `value` null.
-`sourceTimestamp` is RFC 3339 UTC; omitted when zero/null.
+`sourceTimestamp` and `serverTimestamp` are RFC 3339 UTC, each omitted when the server
+did not send it or it is zero (open62541, Milo and dotnet report `serverTimestamp` since
+adapter 0.29.0).
 
 ### `write`
 
@@ -1172,6 +1215,14 @@ QueryNext's. `queryNext` has one entry per QueryNext request.
 `null`. Timestamps omitted when absent. Fixture baseline returns five Doubles
 `20`…`24` at 5s steps from `2026-07-24T10:00:00Z`.
 
+With `--modified true` each value also has the ModificationInfo of it (Part 11
+§6.6.3); `updateType` is the HistoryUpdateType (1 Insert, 2 Replace, 3 Update,
+4 Delete):
+
+```json
+"modification": { "modificationTime": "2026-07-24T10:01:00Z", "updateType": 2, "userName": "" }
+```
+
 ### `history-read-events`
 
 ```json
@@ -1229,6 +1280,11 @@ returned, `reuseAfterReleaseStatusCode` that of reading with it once more;
 both are `null` when the server returned no continuation point. When the
 pages run out normally, that last continuation point has already been
 consumed by the next request.
+
+### `history-update-data`
+
+As `history-update-events` below, with one of the `operationResults` per
+`--value` / `--at-time`; DeleteRawModifiedDetails has none.
 
 ### `history-update-events`
 
@@ -1799,7 +1855,7 @@ supplied. The server must exit with code 6.
 | `--pki-dir <path>` | PKI directory for certificate stores | `/run/opcua-interop/pki` |
 | `--certificate <path>` | Server application certificate (PEM or DER file) | — |
 | `--private-key <path>` | Server private key (PEM or DER file) | — |
-| `--ecc-dir <dir>` | open62541: directory with ECC application certificates `ecc-<curve>/cert.crt` + `cert.key` (an identity directory of the test PKI). Each ECC `securityProfile` of the fixture whose certificate exists gets an endpoint. Milo: accepted and ignored with a warning | — (no ECC endpoints) |
+| `--ecc-dir <dir>` | open62541: directory with ECC application certificates `ecc-<curve>/cert.crt` + `cert.key` (an identity directory of the test PKI). Each ECC `securityProfile` of the fixture whose certificate exists gets an endpoint. Milo (adapter 0.29.0): the same for `ECC_nistP256_AesGcm` and `ECC_nistP256_ChaChaPoly` | — (no ECC endpoints) |
 | `--no-none-endpoint` | open62541 (adapter 0.27.0, `serverFeatures` `no-none-endpoint`, a presence flag, needs `--certificate` / `--private-key`): no Endpoint with SecurityPolicy None. The None SecurityPolicy stays loaded for discovery: a None SecureChannel serves GetEndpoints, FindServers and FindServersOnNetwork only (Part 4 §5.5.1, §5.5.4); any other service on it, CreateSession included, is answered with `Bad_SecurityPolicyRejected` (the stack's `securityPolicyNoneDiscoveryOnly`). Without a certificate: exit 2. Other adapters: unknown flag | off (a None endpoint) |
 | `--reverse-connect <url>` | open62541: dial `opc.tcp://<client-host>:<port>` and send ReverseHello; repeatable. Retried until the client is there and again after every disconnect. asyncua (adapter 0.25.0): the same, with asyncua's ReverseConnectManager; a URL that is not `opc.tcp://<host>[:<port>]` is exit 2. async-opcua, node-opcua and o6-python (`serverFeatures` `reverse-connect`): the same with their stack's reverse connect. Milo: refused (exit 2) | — |
 | `--reverse-connect-interval-ms <n>` | Retry interval of `--reverse-connect` | 1000 |
@@ -1837,7 +1893,8 @@ The `--pki-dir` directory layout must follow the OPC UA PKI store convention:
 <pki-dir>/
 ├── trusted/certs/    # Trusted CA certs and explicitly trusted client certs
 ├── trusted/crl/      # Certificate revocation lists
-├── issuers/certs/    # Intermediate CA certs
+├── issuers/certs/    # Issuer CA certs that complete a chain (not trusted by themselves)
+├── issuers/crl/      # Certificate revocation lists of the issuers
 └── rejected/         # Auto-populated by the server when an untrusted cert connects
 ```
 

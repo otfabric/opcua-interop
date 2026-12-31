@@ -31,7 +31,7 @@ Feature support differs per stack and is declared by `print-capabilities`:
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | DataChangeFilter (absolute / percent deadband, trigger) — client and server | ✓ | ✓ | ✓ | ✓ | ✓ | client ✓; server absolute deadband / trigger ✓ (since asyncua 2.2.0), percent — (accepted but not applied) | client ✓; server absolute deadband / trigger ✓, percent on AnalogItems with EURange ✓ (adapter 0.29.0) | client ✓; server absolute deadband / trigger ✓, percent — (accepted but not applied) |
 | Reverse connect (server `--reverse-connect`, client `--reverse-listen`) | ✓ | — (no ReverseHello in Milo 1.2.0) | ✓ | — (not wired in the adapter) | ✓ | server ✓ (asyncua 3.0.1); client — (not wired in the adapter) | ✓ | ✓ |
-| ECC security policies | ✓ | — (Milo 1.2.0 has them, the adapter does not offer them yet) | — (none in async-opcua 0.20.1) | — (2.0.4 refuses the test PKI's ECC certificates issued by the RSA CA) | — (experimental in node-opcua 2.198.5, not offered by the adapter) | — (RSA policies only) | — (not configured by the adapter) | — (none in awcullen/opcua v1.5.0) |
+| ECC security policies | ✓ | `ECC_nistP256_AesGcm`, `ECC_nistP256_ChaChaPoly` (Milo 1.2.0 has the policies that name their cipher, not those of 1.05; the two are those of the fixture) | — (none in async-opcua 0.20.1) | — (2.0.4 refuses the test PKI's ECC certificates issued by the RSA CA) | — (experimental in node-opcua 2.198.5, not offered by the adapter) | — (RSA policies only) | — (not configured by the adapter) | — (none in awcullen/opcua v1.5.0) |
 | LDS server (`--lds`), mDNS | ✓ | — (Milo answers `Bad_ServiceUnsupported`) | — (stubs answer `BadServiceUnsupported`) | — (not an LDS) | — (the stack's LDS is a separate server, not run) | — (not an LDS) | — (not wired into the adapter) | — (not wired into the adapter) |
 | `--register-with`, `register-server`, `find-servers-on-network` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | AddNodes / DeleteNodes served (`node-management`) | ✓ | — | ✓ | ✓ | — (`BadServiceUnsupported`) | — (`BadUserAccessDenied`) | ✓ | — (`BadServiceUnsupported`) |
@@ -82,6 +82,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 | `transport-wss-json` | client | — | — | — | ✓ | — | — | — | — | `--endpoint opc.wss://… --transport-encoding json`: the wss-uajson endpoint (§9) |
 | `transport-https-json` | client | — | — | — | ✓ | — | — | — | — | `--endpoint opc.https://… --transport-encoding json`: the https-uajson endpoint (§9) |
 | `verify-server-endpoints` | client | — | — | — | ✓ | — | — | — | — | `--verify-server-endpoints` (adapter 0.26.0): the stack compares the GetEndpoints list with the serverEndpoints of CreateSession (Part 4 §5.7.2.2, contract §9); scenarios `verify-endpoints.*` |
+| `history-data` | client | — | ✓ | — | — | — | — | — | ✓ | `history-read --modified` / `--at-time` / `--aggregate` and the operation `history-update-data` (adapter 0.29.0). The other stacks have these services too; their adapters do not expose them yet |
 | `transfer-recovery` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | `transfer-subscriptions --republish-available` / `--notifications` (adapter 0.29.0): Republish of the available messages, then Publish, in the session that took the subscription over (contract §1). o6-python: the binding has no TransferSubscriptions or Republish call |
 | `push-management` | server | ✓ | — | — | ✓ | ✓ | — | ✓ | — | ServerConfiguration push certificate management (Part 12 §7, §15) with `--certificate` / `--private-key` / `--pki-dir`; fixture users get the well-known roles of their `roles` (SecurityAdmin) |
 | `gds-pull` | server | — | — | — | — | — | — | — | — | `dotnet-gds` only (§16): the server is a Global Discovery Server (Directory, DefaultApplicationGroup, pull certificate management) |
@@ -125,6 +126,7 @@ adapters below:
 | `query` (adapter 0.15.0) | — | — | ✓ | — | ✓ | — | — | — |
 | `gds-pull` (§16; `dotnet-gds` since adapter 0.14.0, the others since 0.15.0) | ✓ | ✓ | ✓ | ✓ (`dotnet-gds` ✓) | — | ✓ | — | — |
 | `history-read-events` (adapter 0.17.0, §17) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
+| `history-update-data` (adapter 0.29.0) | — | ✓ | — | — | — | — | — | ✓ |
 | `history-update-events` (adapter 0.17.0, §17) | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ |
 
 **Alarm servers** (all three give `success: true` for

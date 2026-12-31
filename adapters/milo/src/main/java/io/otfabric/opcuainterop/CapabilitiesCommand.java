@@ -23,6 +23,8 @@ public class CapabilitiesCommand {
                 {"Basic256Sha256",        "SignAndEncrypt"},
                 {"Aes128_Sha256_RsaOaep", "SignAndEncrypt"},
                 {"Aes256_Sha256_RsaPss",  "SignAndEncrypt"},
+                {"ECC_nistP256_AesGcm",     "SignAndEncrypt"},
+                {"ECC_nistP256_ChaChaPoly", "SignAndEncrypt"},
         }) {
             Map<String, String> sp = new LinkedHashMap<>();
             sp.put("policy", entry[0]);
@@ -41,7 +43,7 @@ public class CapabilitiesCommand {
         out.put("clientOperations",      Arrays.asList(
                 "endpoints", "find-servers", "read", "write", "browse", "translate",
                 "call", "subscribe", "subscription-lifecycle", "event-subscribe", "alarms",
-                "history-read", "history-read-events", "history-update-events", "republish", "transfer-subscriptions",
+                "history-read", "history-read-events", "history-update-data", "history-update-events", "republish", "transfer-subscriptions",
                 "register-nodes", "node-management",
                 "find-servers-on-network", "register-server", "codec",
                 // Push certificate management (§15) and the GDS pull model (§16.2), built
@@ -50,10 +52,12 @@ public class CapabilitiesCommand {
         // What this adapter can do beyond the plain operations. Eclipse Milo
         // 1.2.0 has no reverse connect (no ReverseHello in its transports) and its
         // server answers RegisterServer(2) / FindServersOnNetwork with
-        // Bad_ServiceUnsupported: none of those is listed. Nor is ECC: Milo 1.2.0
-        // has the policies, this adapter does not offer them yet.
+        // Bad_ServiceUnsupported: none of those is listed. Of the ECC policies
+        // Milo 1.2.0 has those that name their cipher (Part 7: _AesGcm,
+        // _ChaChaPoly) and not those of 1.05; the adapter offers the two the
+        // fixture lists.
         out.put("clientFeatures",        Arrays.asList(
-                "channel-lifetime", "deadband", "register-server2",
+                "channel-lifetime", "deadband", "history-data", "register-server2",
                 "codec-json", "codec-xml", "codec-json-verbose",
                 "push-groups", "push-certificates", "push-transaction-diagnostics",
                 "structured-values",

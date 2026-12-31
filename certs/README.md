@@ -32,9 +32,10 @@ certs/
 
 ### ECC certificates
 
-`open62541-server`, `open62541-client`, `consumer` and `go-server` additionally
-hold one ECC application certificate per curve (the `milo-*` identities do not:
-the Milo adapter does not offer the ECC security policies):
+`open62541-server`, `open62541-client`, `milo-server`, `milo-client`, `consumer`
+and `go-server` additionally
+hold one ECC application certificate per curve (the Milo adapter uses that of
+`ecc-nistp256`):
 
 ```
 <identity>/

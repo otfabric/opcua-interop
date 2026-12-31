@@ -68,10 +68,11 @@ public class ClientCommand {
         public InputException(String msg) { super(msg); }
     }
 
-    /** Security policy names this adapter accepts (not the ECC policies of Milo 1.2.0). */
+    /** Security policy names this adapter accepts: of the ECC policies those of the fixture that Milo 1.2.0 has. */
     private static final Set<String> KNOWN_POLICIES = Set.of(
         "None", "Basic128Rsa15", "Basic256", "Basic256Sha256",
-        "Aes128_Sha256_RsaOaep", "Aes256_Sha256_RsaPss");
+        "Aes128_Sha256_RsaOaep", "Aes256_Sha256_RsaPss",
+        "ECC_nistP256_AesGcm", "ECC_nistP256_ChaChaPoly");
 
     /** Reject features this adapter does not support instead of ignoring the flag. */
     private static void rejectUnsupported(String[] args) throws InputException {
@@ -88,7 +89,7 @@ public class ClientCommand {
         if (policy != null && !KNOWN_POLICIES.contains(policy)) {
             throw new InputException("--security-policy " + policy
                 + " is not supported by the Milo adapter"
-                + (policy.startsWith("ECC_") ? " (it does not offer the ECC security policies)" : ""));
+                + (policy.startsWith("ECC_") ? " (of the ECC policies it has ECC_nistP256_AesGcm and ECC_nistP256_ChaChaPoly)" : ""));
         }
     }
 
@@ -96,7 +97,7 @@ public class ClientCommand {
         if (args.length < 1) {
             System.err.println("usage: client <endpoints|find-servers|read|write|browse|translate|"
                 + "call|subscribe|subscription-lifecycle|event-subscribe|alarms|history-read|"
-                + "history-read-events|history-update-events|"
+                + "history-read-events|history-update-data|history-update-events|"
                 + "republish|transfer-subscriptions|register-nodes|node-management|"
                 + "find-servers-on-network|register-server|push|gds-pull|codec> ...");
             return 1;
@@ -120,6 +121,7 @@ public class ClientCommand {
                 case "alarms":                 return cmdAlarms(rest);
                 case "history-read":           return cmdHistoryRead(rest);
                 case "history-read-events":    return HistoryEventsCommand.cmdRead(rest);
+                case "history-update-data":    return HistoryDataCommand.cmdUpdate(rest);
                 case "history-update-events":  return HistoryEventsCommand.cmdUpdate(rest);
                 case "republish":              return cmdRepublish(rest);
                 case "transfer-subscriptions": return cmdTransferSubscriptions(rest);
@@ -163,7 +165,9 @@ public class ClientCommand {
             return 3;
         } catch (Exception e) {
             LOG.error("client op {} failed", op, e);
-            System.out.println(new ResultBuilder(op).error("internal", e.getMessage()).toJson());
+            // A TimeoutException has no message.
+            System.out.println(new ResultBuilder(op).error("internal",
+                e.getMessage() != null ? e.getMessage() : e.toString()).toJson());
             return 6;
         }
     }
@@ -279,8 +283,12 @@ public class ClientCommand {
                 result.put("builtInType", ResultBuilder.builtInTypeId(typeName));
                 result.put("value",       ResultBuilder.encodeVariantValue(dv.getValue()));
                 if (dv.getSourceTime() != null && dv.getSourceTime().getJavaInstant() != null
-                        && dv.getSourceTime().getJavaTime() != 0) {
+                        && dv.getSourceTime().getUtcTime() != 0) {
                     result.put("sourceTimestamp", dv.getSourceTime().getJavaInstant().toString());
+                }
+                if (dv.getServerTime() != null && dv.getServerTime().getJavaInstant() != null
+                        && dv.getServerTime().getUtcTime() != 0) {
+                    result.put("serverTimestamp", dv.getServerTime().getJavaInstant().toString());
                 }
                 rb.addResult(result);
                 if (!dv.getStatusCode().isGood()) anyBad = true;
@@ -702,11 +710,11 @@ public class ClientCommand {
                     StatusCode dvSc = dv.getStatusCode() != null
                         ? dv.getStatusCode() : StatusCode.GOOD;
                     n.put("statusCode",  ResultBuilder.statusCodeJson(dvSc));
-                    if (dv.getSourceTime() != null && dv.getSourceTime().getJavaTime() != 0) {
+                    if (dv.getSourceTime() != null && dv.getSourceTime().getUtcTime() != 0) {
                         n.put("sourceTimestamp",
                             dv.getSourceTime().getJavaInstant().toString());
                     }
-                    if (dv.getServerTime() != null && dv.getServerTime().getJavaTime() != 0) {
+                    if (dv.getServerTime() != null && dv.getServerTime().getUtcTime() != 0) {
                         n.put("serverTimestamp",
                             dv.getServerTime().getJavaInstant().toString());
                     }
@@ -1667,7 +1675,8 @@ public class ClientCommand {
         String nodeStr     = findArg(args, "--node");
         String startStr    = findArg(args, "--start");
         String endStr      = findArg(args, "--end");
-        if (endpointUrl == null || nodeStr == null || startStr == null || endStr == null) {
+        boolean atTime = !findAllArgs(args, "--at-time").isEmpty();
+        if (endpointUrl == null || nodeStr == null || !atTime && (startStr == null || endStr == null)) {
             System.out.println(new ResultBuilder("history-read")
                 .error("input", "missing --endpoint, --node, --start, or --end"
                     + " [--scenario continue]").toJson());
@@ -1682,12 +1691,13 @@ public class ClientCommand {
         boolean retBounds  = hasFlagValue(args, "--return-bounds", "true");
         String scenario    = findArg(args, "--scenario");
         TimestampsToReturn ts = parseTimestamps(args);
+        HistoryDataCommand.validateRead(args);
 
         OpcUaClient client = connectClient(endpointUrl, cto, rto, args);
         try {
             NodeId nodeId = NodeIdParser.resolveWithClient(nodeStr, client, rto);
-            DateTime startTime = instantToDateTime(Instant.parse(startStr));
-            DateTime endTime   = instantToDateTime(Instant.parse(endStr));
+            DateTime startTime = startStr != null ? instantToDateTime(Instant.parse(startStr)) : DateTime.NULL_VALUE;
+            DateTime endTime   = endStr   != null ? instantToDateTime(Instant.parse(endStr))   : DateTime.NULL_VALUE;
 
             if ("continue".equals(scenario)) {
                 return historyReadContinueScenario(
@@ -1695,8 +1705,9 @@ public class ClientCommand {
             }
 
             HistoryPage page = historyReadOnce(
-                client, rto, nodeId, startTime, endTime, numValues, retBounds, ts,
-                cpStr, releaseCp);
+                client, rto, nodeId,
+                HistoryDataCommand.readDetails(args, client, rto, startTime, endTime, numValues, retBounds),
+                ts, cpStr, releaseCp);
 
             Map<String, Object> resultItem = new LinkedHashMap<>();
             resultItem.put("nodeId",            ResultBuilder.nodeIdToString(nodeId));
@@ -1726,12 +1737,9 @@ public class ClientCommand {
     }
 
     private static HistoryPage historyReadOnce(
-            OpcUaClient client, long rto, NodeId nodeId,
-            DateTime startTime, DateTime endTime, int numValues, boolean retBounds,
+            OpcUaClient client, long rto, NodeId nodeId, HistoryReadDetails readDetails,
             TimestampsToReturn ts, String cpStr, boolean releaseCp) throws Exception {
 
-        ReadRawModifiedDetails readDetails = new ReadRawModifiedDetails(
-            false, startTime, endTime, UInteger.valueOf(Math.max(0, numValues)), retBounds);
         ExtensionObject histDetails = ExtensionObject.encode(
             client.getStaticEncodingContext(), readDetails);
 
@@ -1765,8 +1773,11 @@ public class ClientCommand {
             if (histDataEO != null && !histDataEO.isNull()) {
                 try {
                     Object decoded = histDataEO.decode(client.getStaticEncodingContext());
+                    // HistoryModifiedData is a HistoryData with a ModificationInfo per value.
                     if (decoded instanceof HistoryData) {
                         DataValue[] dvs = ((HistoryData) decoded).getDataValues();
+                        ModificationInfo[] infos = decoded instanceof HistoryModifiedData
+                            ? ((HistoryModifiedData) decoded).getModificationInfos() : null;
                         if (dvs != null) {
                             for (DataValue dv : dvs) {
                                 Map<String, Object> v = new LinkedHashMap<>();
@@ -1776,13 +1787,16 @@ public class ClientCommand {
                                 v.put("builtInType", ResultBuilder.builtInTypeId(typeName));
                                 v.put("statusCode",  ResultBuilder.statusCodeJson(
                                     dv.getStatusCode() != null ? dv.getStatusCode() : StatusCode.GOOD));
-                                if (dv.getSourceTime() != null && dv.getSourceTime().getJavaTime() != 0) {
+                                if (dv.getSourceTime() != null && dv.getSourceTime().getUtcTime() != 0) {
                                     v.put("sourceTimestamp",
                                         dv.getSourceTime().getJavaInstant().toString());
                                 }
-                                if (dv.getServerTime() != null && dv.getServerTime().getJavaTime() != 0) {
+                                if (dv.getServerTime() != null && dv.getServerTime().getUtcTime() != 0) {
                                     v.put("serverTimestamp",
                                         dv.getServerTime().getJavaInstant().toString());
+                                }
+                                if (infos != null && valuesList.size() < infos.length) {
+                                    v.put("modification", HistoryDataCommand.modification(infos[valuesList.size()]));
                                 }
                                 valuesList.add(v);
                             }
@@ -1807,6 +1821,8 @@ public class ClientCommand {
             TimestampsToReturn ts) throws Exception {
 
         if (numValues <= 0) numValues = 2;
+        ReadRawModifiedDetails readDetails = new ReadRawModifiedDetails(
+            false, startTime, endTime, UInteger.valueOf(numValues), retBounds);
 
         List<Map<String, Object>> pages = new ArrayList<>();
         String cp = null;
@@ -1816,7 +1832,7 @@ public class ClientCommand {
         // First page + follow continuation until cleared (cap pages for safety).
         for (int i = 0; i < 8; i++) {
             HistoryPage page = historyReadOnce(
-                client, rto, nodeId, startTime, endTime, numValues, retBounds, ts,
+                client, rto, nodeId, readDetails, ts,
                 cp, false);
             lastSvc = page.svcSc;
             lastItem = page.itemSc;
@@ -1834,18 +1850,18 @@ public class ClientCommand {
         StatusCode reuseSc = StatusCode.GOOD;
         if (cp != null && !cp.isEmpty()) {
             HistoryPage released = historyReadOnce(
-                client, rto, nodeId, startTime, endTime, numValues, retBounds, ts,
+                client, rto, nodeId, readDetails, ts,
                 cp, true);
             releaseSc = released.svcSc.isGood() ? released.itemSc : released.svcSc;
 
             HistoryPage reuse = historyReadOnce(
-                client, rto, nodeId, startTime, endTime, numValues, retBounds, ts,
+                client, rto, nodeId, readDetails, ts,
                 cp, false);
             reuseSc = reuse.svcSc.isGood() ? reuse.itemSc : reuse.svcSc;
         } else if (!pages.isEmpty()) {
             // Final page already cleared CP; release of empty CP should still be Good/no-op.
             HistoryPage released = historyReadOnce(
-                client, rto, nodeId, startTime, endTime, numValues, retBounds, ts,
+                client, rto, nodeId, readDetails, ts,
                 null, true);
             releaseSc = released.svcSc.isGood() ? released.itemSc : released.svcSc;
             // Reuse of a cleared/empty CP: attempt with last non-null CP from earlier pages.
@@ -1856,7 +1872,7 @@ public class ClientCommand {
             }
             if (lastCp != null) {
                 HistoryPage reuse = historyReadOnce(
-                    client, rto, nodeId, startTime, endTime, numValues, retBounds, ts,
+                    client, rto, nodeId, readDetails, ts,
                     lastCp, false);
                 reuseSc = reuse.svcSc.isGood() ? reuse.itemSc : reuse.svcSc;
             }
@@ -2237,7 +2253,7 @@ public class ClientCommand {
         if (certFile != null && keyFile != null && reqMode != MessageSecurityMode.None) {
             try {
                 X509Certificate clientCert = loadCertificate(certFile);
-                PrivateKey      clientKey  = loadPrivateKey(keyFile);
+                PrivateKey      clientKey  = loadPrivateKey(keyFile, clientCert);
                 cfgBuilder.setCertificateIdentity(
                         new KeyPair(clientCert.getPublicKey(), clientKey),
                         new X509Certificate[]{clientCert});
@@ -2749,7 +2765,7 @@ public class ClientCommand {
         PrivateKey key;
         try {
             cert = loadCertificate(certFile);
-            key  = loadPrivateKey(keyFile);
+            key  = loadPrivateKey(keyFile, cert);
         } catch (Exception e) {
             throw new TransportException("failed to load client certificate/key: " + e.getMessage());
         }
@@ -2772,7 +2788,7 @@ public class ClientCommand {
                 .generateCertificate(new ByteArrayInputStream(raw));
     }
 
-    private static PrivateKey loadPrivateKey(String path) throws Exception {
+    private static PrivateKey loadPrivateKey(String path, X509Certificate certificate) throws Exception {
         byte[] raw = Files.readAllBytes(Paths.get(path));
         String pem = new String(raw).trim();
         if (pem.contains("BEGIN PRIVATE KEY")) {
@@ -2780,7 +2796,7 @@ public class ClientCommand {
                     .replaceAll("-----BEGIN PRIVATE KEY-----", "")
                     .replaceAll("-----END PRIVATE KEY-----", "")
                     .replaceAll("\\s+", "");
-            return KeyFactory.getInstance("RSA").generatePrivate(
+            return KeyFactory.getInstance(certificate.getPublicKey().getAlgorithm()).generatePrivate(
                     new PKCS8EncodedKeySpec(java.util.Base64.getDecoder().decode(b64)));
         }
         if (pem.contains("BEGIN RSA PRIVATE KEY")) {
@@ -2833,6 +2849,8 @@ public class ClientCommand {
             case "Basic256Sha256":        return SecurityPolicy.Basic256Sha256;
             case "Aes128_Sha256_RsaOaep": return SecurityPolicy.Aes128_Sha256_RsaOaep;
             case "Aes256_Sha256_RsaPss":  return SecurityPolicy.Aes256_Sha256_RsaPss;
+            case "ECC_nistP256_AesGcm":     return SecurityPolicy.ECC_nistP256_AesGcm;
+            case "ECC_nistP256_ChaChaPoly": return SecurityPolicy.ECC_nistP256_ChaChaPoly;
             default:                      return SecurityPolicy.None;
         }
     }

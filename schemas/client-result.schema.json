@@ -24,7 +24,7 @@
         "register-nodes", "node-management",
         "find-servers-on-network", "register-server", "codec", "pubsub-discover",
         "alarms", "push", "query", "gds-pull",
-        "history-read-events", "history-update-events"
+        "history-read-events", "history-update-events", "history-update-data"
       ]
     },
     "success": {
@@ -457,7 +457,18 @@
               "builtInType":     { "type": "integer" },
               "statusCode":      { "$ref": "#/$defs/statusCode" },
               "sourceTimestamp": { "type": "string" },
-              "serverTimestamp": { "type": "string" }
+              "serverTimestamp": { "type": "string" },
+              "modification": {
+                "type": "object",
+                "description": "The ModificationInfo of a modified value (history-read --modified, adapter 0.29.0).",
+                "required": ["modificationTime", "updateType", "userName"],
+                "additionalProperties": false,
+                "properties": {
+                  "modificationTime": { "type": ["string", "null"] },
+                  "updateType":       { "type": ["integer", "null"] },
+                  "userName":         { "type": "string" }
+                }
+              }
             }
           }
         }
@@ -517,7 +528,7 @@
       }
     },
     "historyUpdateEventsResult": {
-      "description": "history-update-events (adapter 0.17.0): the HistoryUpdateResult of the node.",
+      "description": "history-update-events (adapter 0.17.0) and history-update-data (adapter 0.29.0): the HistoryUpdateResult of the node.",
       "type": "object",
       "required": ["nodeId", "performUpdateType", "statusCode", "operationResults"],
       "additionalProperties": false,

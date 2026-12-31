@@ -273,6 +273,10 @@ namespace OpcUaInterop
                 {
                     item["sourceTimestamp"] = Canonical.Time(dv.SourceTimestamp);
                 }
+                if (Canonical.HasTime(dv.ServerTimestamp))
+                {
+                    item["serverTimestamp"] = Canonical.Time(dv.ServerTimestamp);
+                }
                 r.Add(item);
                 if (!StatusCode.IsGood(dv.StatusCode))
                 {

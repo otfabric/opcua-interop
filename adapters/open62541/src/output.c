@@ -695,7 +695,8 @@ void output_error(const char *category, const char *message) {
 
 void output_read_result_item(const char *nodeId, UA_StatusCode sc,
                               const char *dataType, int builtInType,
-                              const UA_Variant *val, UA_DateTime sourceTs) {
+                              const UA_Variant *val, UA_DateTime sourceTs,
+                              UA_DateTime serverTs) {
     printf("{\"nodeId\":");
     print_json_string(nodeId);
     printf(",\"statusCode\":{\"name\":\"%s\",\"code\":%" PRIu32 ",\"severity\":\"%s\"}",
@@ -710,6 +711,11 @@ void output_read_result_item(const char *nodeId, UA_StatusCode sc,
         output_timestamp(sourceTs, tsbuf, sizeof(tsbuf));
         if (tsbuf[0]) printf(",\"sourceTimestamp\":\"%s\"", tsbuf);
     }
+    if (serverTs != 0) {
+        char tsbuf[64];
+        output_timestamp(serverTs, tsbuf, sizeof(tsbuf));
+        if (tsbuf[0]) printf(",\"serverTimestamp\":\"%s\"", tsbuf);
+    }
     printf("}");
 }
 
@@ -717,7 +723,7 @@ void output_read_result(const char *nodeId, UA_StatusCode sc,
                         const char *dataType, int builtInType,
                         const UA_Variant *val, UA_DateTime sourceTs) {
     output_open_results();
-    output_read_result_item(nodeId, sc, dataType, builtInType, val, sourceTs);
+    output_read_result_item(nodeId, sc, dataType, builtInType, val, sourceTs, 0);
     output_close_results();
     output_null_error();
 }

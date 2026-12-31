@@ -1618,7 +1618,8 @@ static int cmd_read(int argc, char **argv) {
             UA_DateTime src_ts = dv->hasSourceTimestamp ? dv->sourceTimestamp : 0;
             if (i > 0) printf(",");
             output_read_result_item(nodes[i], dv->status, dt_name, bi,
-                                    dv->hasValue ? &dv->value : NULL, src_ts);
+                                    dv->hasValue ? &dv->value : NULL, src_ts,
+                                    dv->hasServerTimestamp ? dv->serverTimestamp : 0);
         }
     }
 

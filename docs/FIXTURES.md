@@ -320,9 +320,9 @@ These credentials are for isolated test environments only.
 `ECC_brainpoolP384r1`, `ECC_curve25519`, `ECC_curve448`, `ECC_nistP256_AesGcm`,
 `ECC_nistP256_ChaChaPoly` (SignAndEncrypt).
 
-The ECC entries only take effect on the open62541 server and only when it is
-started with `--ecc-dir`; the Milo server skips them (the adapter does
-not offer the ECC policies of Milo 1.2.0). The open62541 server advertises every RSA policy its stack enables
+The ECC entries only take effect on a server that is started with `--ecc-dir`:
+open62541 offers all of them, Milo `ECC_nistP256_AesGcm` and
+`ECC_nistP256_ChaChaPoly`. The other servers skip them. The open62541 server advertises every RSA policy its stack enables
 in both modes regardless of this list (unchanged behaviour).
 
 ## Schema version
