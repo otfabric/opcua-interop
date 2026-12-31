@@ -74,9 +74,9 @@ docker run --rm ghcr.io/otfabric/opcua-interop-awcullen:dev \
   `find-servers-on-network`, `register-server`; `opc.https` / `opc.wss`
   transports; the ECC policies and ECC user tokens; `--application-uri` (the
   client has no option to set the ApplicationUri). On a reverse connection
-  (`--reverse-listen`) the stack serves no discovery, so `endpoints` is refused
-  and a secured reverse read (which needs the server certificate from
-  GetEndpoints) is refused — see deviations below.
+  (`--reverse-listen`) the stack serves no discovery, so `endpoints` is refused,
+  and so is `--trust-list` (the server certificate cannot be checked against
+  it); a secured reverse read without it runs — see deviations below.
 - **Server:** node management (AddNodes / DeleteNodes — `BadServiceUnsupported`),
   HistoryUpdate, TransferSubscriptions, `--lds` / mDNS, `--pubsub-config`,
   `--https-port` / `--wss-port`, push management, GDS. `percent-deadband` is not

@@ -270,7 +270,7 @@ are Anonymous, UserName and X509; its security profiles are the RSA policies
 Aes256_Sha256_RsaPss SignAndEncrypt) — no ECC. Refused (exit 2): on the client
 `codec`, `push`, `gds-pull`, `query`, `find-servers-on-network`,
 `register-server`, `--application-uri`, opc.https / opc.wss, the ECC policies and
-ECC user tokens, and `endpoints` or a secured read over a reverse connection
+ECC user tokens, and `endpoints` or `--trust-list` over a reverse connection
 (the stack serves no discovery there); on the server AddNodes / DeleteNodes
 (`BadServiceUnsupported`), HistoryUpdate, `--lds` / mDNS, `--pubsub-config`,
 `--https-port` / `--wss-port`, push management and GDS. The server does not
