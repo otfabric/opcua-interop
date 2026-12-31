@@ -12,11 +12,12 @@ The repository's own adapters, fixtures, scripts and documentation are MIT ([LIC
 | `opcua-interop-node-opcua` | node-opcua | 2.198.5 | MIT | https://github.com/node-opcua/node-opcua |
 | `opcua-interop-asyncua` | opcua-asyncio (PyPI `asyncua`) | 3.0.1 | LGPL-3.0-or-later | https://github.com/FreeOpcUa/opcua-asyncio |
 | `opcua-interop-o6-python` | o6-python (o6 Automation GmbH), AGPL edition, built from source | 3.1.2, commit `f3fbe147e2ef9eab85a9c38e7239ba8e931435b5` | AGPL-3.0-or-later (the image as a whole; bundled components below) | https://github.com/o6-automation/o6-python-agpl |
+| `opcua-interop-awcullen` | awcullen/opcua (independent Go OPC UA stack) | v1.5.0, commit `e3c6e300c58bb8dd84d7fa7aff16237c65cb6b29` | MIT | https://github.com/awcullen/opcua |
 | `opcua-interop-otfabric` | go-opcua (OT Fabric's own stack, not in a harness release) | latest release when built | MIT | https://github.com/otfabric/go-opcua |
 
-The PubSub smoke test runs `eclipse-mosquitto:2.0.22` (EPL-2.0 OR BSD-3-Clause), pulled from Docker Hub by digest and not redistributed here. Transitive dependencies are locked per adapter and keep their own licences; those of `opcua-interop-otfabric` and the Go standard library (1.27.5, BSD-3-Clause) are in the image under `/licenses`.
+The PubSub smoke test runs `eclipse-mosquitto:2.0.22` (EPL-2.0 OR BSD-3-Clause), pulled from Docker Hub by digest and not redistributed here. Transitive dependencies are locked per adapter and keep their own licences; those of `opcua-interop-otfabric` and `opcua-interop-awcullen` (awcullen/opcua and the Go standard library, 1.27.5, BSD-3-Clause) are in those images under `/licenses`.
 
-Redistributing an image means keeping the upstream notices and meeting the source obligations of its licence. The images other than `opcua-interop-o6-python` and `opcua-interop-otfabric` do not yet carry licence texts under `/licenses/`.
+Redistributing an image means keeping the upstream notices and meeting the source obligations of its licence. The images other than `opcua-interop-o6-python`, `opcua-interop-otfabric` and `opcua-interop-awcullen` do not yet carry licence texts under `/licenses/`.
 
 ## o6-python (AGPL)
 

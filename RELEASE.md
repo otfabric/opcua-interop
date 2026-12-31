@@ -85,6 +85,37 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.28.0
+
+**Date:** 2026-12-31
+**Previous release:** v0.27.3
+
+### Added
+
+- A new reference stack, **awcullen** ([awcullen/opcua](https://github.com/awcullen/opcua) **v1.5.0**, commit `e3c6e300c58bb8dd84d7fa7aff16237c65cb6b29`, MIT), client and server, image `ghcr.io/otfabric/opcua-interop-awcullen` ([adapters/awcullen/README.md](adapters/awcullen/README.md)). awcullen/opcua is an independent Go implementation of OPC UA — its own secure-channel, session, subscription and address-space code, not a fork of gopcua/opcua or of any other stack here — so it is a real independent peer (`versions.yaml` `independent_engine: true`, no `engine:` key). The base image is pinned by digest; the image builds natively for linux/amd64 and linux/arm64.
+- What it offers: the RSA policies (None; Basic256Sha256 Sign and SignAndEncrypt; Aes128_Sha256_RsaOaep and Aes256_Sha256_RsaPss SignAndEncrypt); Anonymous, UserName and **X.509 user tokens** on both sides; read, write, browse, translate, call, register-nodes, node management (as a client), subscriptions and their lifecycle, `republish`, `transfer-subscriptions`, events, deadband (absolute), history read of data and of events on its server (`history-events`, read only — awcullen has no HistoryUpdate), find-servers, and **reverse connect** in both directions. Refused with exit 2 and a reason (never faked): `codec`, `push`, `gds-pull`, `query`, `find-servers-on-network`, `register-server`; opc.https / opc.wss; the ECC policies and ECC user tokens; `--application-uri`; `node-management`, HistoryUpdate, `--lds` / mDNS, PubSub, push management and GDS on the server. On a reverse connection its client does no discovery: `endpoints` is refused there, and so is a secured read with `--trust-list`; without a trust list the secured read runs.
+- Test PKI: the `awcullen-server` / `awcullen-client` identities (`certs/generate.sh --add-awcullen`; `scripts/lib.sh` adds them to an older PKI).
+- `tests/secure-cases.tsv`: awcullen as server (references and the own stack as clients, X.509 user tokens from the own client, untrusted and bad-CA certificates) and as client (against open62541, Milo, async-opcua, node-opcua, asyncua, o6-python and the own server; X.509 user tokens, method call, wrong password, untrusted certificate).
+- `scripts/features.sh`: the `reverse` scenarios run for awcullen in both directions; its client runs the secured read over a reverse connection without `--trust-list`.
+- Release workflow, `manifest.json` (`upstream."awcullen-opcua"`, `images.awcullen`), the Upstream workflow (`scripts/latest-upstream.py`: the module proxy's `@latest`; `make candidate-awcullen` points go.mod at the candidate and verifies the module's origin commit), the own-stack workflow's references, Dependabot (gomod and docker for `adapters/awcullen`), `scripts/check-versions.sh` and `scripts/check-release.sh`.
+
+### Changed
+
+- Dependencies of the adapters: logback 1.6.10, jackson-databind 2.23.1 and maven-surefire 3.7.0 (milo), tokio 1.55.0 (async-opcua), typescript 7.1.2 (node-opcua). The pins of the other stacks are those of v0.27.3.
+
+### Known deviations
+
+- `awcullen-percent-deadband`: a percent deadband on a node without EURange is accepted Good and then every change is reported (the server does not compute the band); a percent deadband "applies only to AnalogItems with an EURange Property" (OPC 10000-8 v1.05 §7.2). The server therefore does not declare `percent-deadband`.
+- `awcullen-event-whereclause-equals-oftype-only`: the event-filter WhereClause supports only Equals and OfType; combining OfType with a severity bound (`GreaterThanOrEqual`) selects nothing, so `events.of-type-and-severity` delivers no event against the awcullen server.
+- `awcullen-reverse-no-discovery`: on a reverse connection the stack serves no GetEndpoints, so `reverse.endpoints` is refused (exit 2), and a secured reverse read cannot check the server certificate against a trust list: it is refused with `--trust-list` and runs without.
+- `awcullen-thumbprint-of-certificate-chain`: the ReceiverCertificateThumbprint of the server's OpenSecureChannel response is the hash of the whole SenderCertificate of the request. A client that sends its certificate followed by its issuer, as UA-.NETStandard does by default, refuses the response, because the thumbprint is that of the client certificate alone (OPC 10000-6 v1.05 §6.7.2.3). `verify-endpoints.tcp-basic256sha256-signandencrypt-read` with the dotnet client shows it.
+
+The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged; the contract lists `"awcullen"` as an adapter name.
+
+Every adapter reports version 0.28.0 (`make check-release VERSION=v0.28.0`).
+
+---
+
 ## v0.27.3
 
 **Date:** 2026-12-24

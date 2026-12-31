@@ -286,9 +286,16 @@ run_reverse() {
     check_known reverse.subscribe "${c}" "${s}" '.success == true and (.results[0].notifications | length) == 2' "${out}"
     out=$(CLIENT_NAME="${rclient}" run_client "${c}" endpoints --endpoint "${nowhere}" "${listen[@]}")
     check_known reverse.endpoints "${c}" "${s}" '.success == true and (.results | length) > 1' "${out}"
+    # awcullen serves no discovery on a reverse connection, so its client cannot
+    # fetch the server's endpoints to validate the server certificate against a
+    # trust list there (a documented special case, like async-opcua's above):
+    # the secured reverse read runs without --trust-list, and reverse.endpoints
+    # is a known difference (tests/known-bugs.tsv awcullen-reverse-no-discovery).
+    local reverse_trust=(--trust-list /pki/ca/ca.crt)
+    if [[ "${c}" == awcullen ]]; then reverse_trust=(); fi
     out=$(CLIENT_NAME="${rclient}" run_client "${c}" read --endpoint "${nowhere}" --node "${node}" "${listen[@]}" \
             --security-policy Basic256Sha256 --security-mode SignAndEncrypt \
-            --certificate "/pki/${me}/cert.crt" --private-key "/pki/${me}/cert.key" --trust-list /pki/ca/ca.crt)
+            --certificate "/pki/${me}/cert.crt" --private-key "/pki/${me}/cert.key" "${reverse_trust[@]}")
     check_known reverse.basic256sha256-signandencrypt-read "${c}" "${s}" "${READ_OK}" "${out}"
     if is_own "${c}"; then
         out=$(CLIENT_NAME="${rclient}" run_client "${c}" read --endpoint "${nowhere}" --node "${node}" "${listen[@]}" --reverse-server-uri urn:not:this:server); rc=$?

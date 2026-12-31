@@ -214,6 +214,41 @@ services:
       retries: 15
       start_period: 5s
 
+  # awcullen/opcua (independent Go stack). Host port 4848.
+  awcullen:
+    image: ghcr.io/otfabric/opcua-interop-awcullen:${OPCUA_COMPAT_VERSION:-dev}
+    command:
+      - server
+      - --fixture
+      - /fixtures/baseline/fixture.json
+      - --bind-address
+      - 0.0.0.0
+      - --bind-port
+      - "4840"
+      - --advertised-host
+      - awcullen
+      - --endpoint-path
+      - /opcua-interop
+      - --certificate
+      - /pki/awcullen-server/cert.crt
+      - --private-key
+      - /pki/awcullen-server/cert.key
+      - --pki-dir
+      - /pki/awcullen-server/pki
+      - --ready-file
+      - /run/opcua-interop/ready
+    ports:
+      - "127.0.0.1:4848:4840"
+    volumes:
+      - ./fixtures:/fixtures:ro
+      - ./certs/test-pki:/pki:ro
+    healthcheck:
+      test: ["CMD", "test", "-f", "/run/opcua-interop/ready"]
+      interval: 2s
+      timeout: 5s
+      retries: 15
+      start_period: 5s
+
   # Global Discovery Server (Part 12 pull model, docs/CONTAINER_CONTRACT.md §16) of
   # UA-.NETStandard 2.0.1 with the dotnet-server identity of the test PKI.
   # Host port 4846 (4845 is asyncua).

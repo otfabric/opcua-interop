@@ -1,6 +1,6 @@
 {
   "name": "opcua-interop-node-opcua",
-  "version": "0.27.3",
+  "version": "0.28.0",
   "private": true,
   "description": "opcua-interop adapter for node-opcua (client + server, CONTAINER_CONTRACT v1.1)",
   "license": "MIT",
@@ -26,6 +26,6 @@
   },
   "devDependencies": {
     "@types/node": "24.19.5",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   }
 }

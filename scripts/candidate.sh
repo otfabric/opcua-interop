@@ -7,7 +7,7 @@
 # release (scripts/latest-upstream.py).
 #
 # Usage:
-#   candidate.sh <open62541|milo|async-opcua|dotnet|dotnet-gds|node-opcua|asyncua|o6-python> <version>
+#   candidate.sh <open62541|milo|async-opcua|dotnet|dotnet-gds|node-opcua|asyncua|o6-python|awcullen> <version>
 #
 # The image is tagged ghcr.io/otfabric/opcua-interop-<adapter>:candidate. Pins are not changed:
 # async-opcua, node-opcua and asyncua pin exactly and build from a lock file,
@@ -167,8 +167,22 @@ case "${ADAPTER}" in
             --build-arg "MDNSD_COMMIT=${mdnsd_commit}" --build-arg "MQTTC_COMMIT=${mqttc_commit}"
         self_test
         ;;
+    awcullen)
+        # A Go module pinned by version in adapters/awcullen/go.mod. The candidate
+        # points it at the new release; the Dockerfile verifies the module's
+        # origin commit is UPSTREAM_SHA, so a candidate tag passes the commit the
+        # proxy records for it. gen-tables.sh is re-run for the new StatusCode set.
+        edit adapters/awcullen/go.mod adapters/awcullen/go.sum adapters/awcullen/tables.go
+        (cd adapters/awcullen && GOFLAGS=-mod=mod go get "github.com/awcullen/opcua@v${UPSTREAM}" && go mod tidy && ./gen-tables.sh)
+        sha=$(cd adapters/awcullen && go mod download -json "github.com/awcullen/opcua@v${UPSTREAM}" \
+            | sed -nE 's/^[[:space:]]*"Hash": "([0-9a-f]{40})".*/\1/p')
+        log "awcullen v${UPSTREAM}: ${sha}"
+        git diff --stat -- adapters/awcullen
+        build --build-arg "UPSTREAM_VERSION=v${UPSTREAM}" --build-arg "UPSTREAM_SHA=${sha}"
+        self_test
+        ;;
     *)
-        echo "Unknown adapter: ${ADAPTER}. Use open62541, milo, async-opcua, dotnet, dotnet-gds, node-opcua, asyncua or o6-python." >&2
+        echo "Unknown adapter: ${ADAPTER}. Use open62541, milo, async-opcua, dotnet, dotnet-gds, node-opcua, asyncua, o6-python or awcullen." >&2
         exit 1
         ;;
 esac

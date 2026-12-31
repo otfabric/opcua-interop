@@ -55,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        adapter: [open62541, milo, async-opcua, dotnet, dotnet-gds, node-opcua, asyncua, o6-python]
+        adapter: [open62541, milo, async-opcua, dotnet, dotnet-gds, node-opcua, asyncua, o6-python, awcullen]
     steps:
       - uses: actions/checkout@v7
 
@@ -131,6 +131,10 @@ jobs:
             - **o6-python:** `ARG O6_VERSION` and `ARG O6_COMMIT` (the commit of the AGPL tag) in
               `adapters/o6-python/Dockerfile`, and the submodule pins beside them (`make candidate-o6-python`
               logs the commits the tag records); `tag_commit` and the submodule commits in `versions.yaml`.
+            - **awcullen:** `github.com/awcullen/opcua vX.Y.Z` in `adapters/awcullen/go.mod` (`go get`
+              then `go mod tidy`), `./adapters/awcullen/gen-tables.sh`, and `ARG UPSTREAM_VERSION` /
+              `ARG UPSTREAM_SHA` (the module's origin commit) in `adapters/awcullen/Dockerfile`;
+              `version` and `tag_commit` in `versions.yaml`.
             - **Base image:** replace the digest in every file that pins it.
             - Mirror the pin in `versions.yaml` (`scripts/check-versions.sh` checks it). Reproduce a
               candidate with `make candidate-<adapter> CANDIDATE=<version>`; a `failure` needs the

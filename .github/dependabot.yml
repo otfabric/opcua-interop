@@ -152,3 +152,24 @@ updates:
       day: "monday"
     labels:
       - "dependencies"
+
+  # awcullen/opcua itself is pinned in adapters/awcullen/go.mod (verified by the
+  # Dockerfile against its origin commit) and bumped by the daily Upstream
+  # workflow; Dependabot keeps the adapter's other Go modules current.
+  - package-ecosystem: "gomod"
+    directory: "/adapters/awcullen"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"
+    ignore:
+      - dependency-name: "github.com/awcullen/opcua"
+
+  - package-ecosystem: "docker"
+    directory: "/adapters/awcullen"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"

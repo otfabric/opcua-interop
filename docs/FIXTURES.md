@@ -274,8 +274,8 @@ Gate-compliant raw samples only (no DB, no update/delete, no aggregates/interpol
 
 Event history (OPC UA Part 11) fixture, since adapter 0.17.0. Only the
 servers that declare `"history-events"` in `print-capabilities` →
-`serverFeatures` build it: UA-.NETStandard (also `"history-events-update"`)
-and asyncua. Like the alarm fixture, the nodes are **not** in `fixture.json`;
+`serverFeatures` build it: UA-.NETStandard (also `"history-events-update"`),
+asyncua and awcullen (read only, like asyncua). Like the alarm fixture, the nodes are **not** in `fixture.json`;
 they are created in code (CONTAINER_CONTRACT §17).
 
 ```

@@ -8,7 +8,7 @@ If you discover a security vulnerability in `opcua-interop`, please report it re
 
 Instead, please email **security@otfabric.io**, or open a private advisory on GitHub (the [Security](https://github.com/otfabric/opcua-interop/security) tab → **Advisories** → **Report a vulnerability**), with a description, steps to reproduce and the affected image tag or digest.
 
-Vulnerabilities in the bundled implementations themselves (open62541, Eclipse Milo, async-opcua, UA-.NETStandard, node-opcua, opcua-asyncio, o6-python) belong upstream; report them there, and tell us so that the pin can be moved.
+Vulnerabilities in the bundled implementations themselves (open62541, Eclipse Milo, async-opcua, UA-.NETStandard, node-opcua, opcua-asyncio, o6-python, awcullen/opcua) belong upstream; report them there, and tell us so that the pin can be moved.
 
 ## Supported Versions
 
