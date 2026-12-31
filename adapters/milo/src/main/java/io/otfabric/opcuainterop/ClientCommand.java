@@ -1987,6 +1987,9 @@ public class ClientCommand {
         long    rto          = requestTimeoutMs(args);
         long    dto          = disconnectTimeoutMs(args);
         boolean sendInitial  = hasFlagValue(args, "--send-initial-values", "true");
+        boolean republish    = hasFlagValue(args, "--republish-available", "true");
+        int     want         = (int) longArg(args, "--notifications", 0);
+        long    timeoutMs    = longArg(args, "--timeout-ms", 10000);
 
         UInteger[] subIds = subIdStrs.stream()
             .map(s -> uint((int) Long.parseLong(s)))
@@ -2004,6 +2007,7 @@ public class ClientCommand {
             TransferResult[] results = resp.getResults();
 
             List<Map<String, Object>> resultList = new ArrayList<>();
+            Map<UInteger, List<Map<String, Object>>> transferred = new LinkedHashMap<>();
             if (sc.isGood() && results != null) {
                 for (int i = 0; i < results.length; i++) {
                     TransferResult r = results[i];
@@ -2023,17 +2027,142 @@ public class ClientCommand {
                     m.put("statusCode",               ResultBuilder.statusCodeJson(rSc));
                     m.put("availableSequenceNumbers", seqNums);
                     resultList.add(m);
+                    if (!rSc.isGood()) continue;
+                    if (republish) {
+                        List<Map<String, Object>> republished = new ArrayList<>();
+                        StatusCode bad = republishAll(client, rto, subIds[i],
+                            r.getAvailableSequenceNumbers(), republished);
+                        m.put("republished", republished);
+                        if (!bad.isGood()) {
+                            ok = false;
+                            sc = bad;
+                        }
+                    }
+                    if (want > 0) {
+                        List<Map<String, Object>> notifications = new ArrayList<>();
+                        m.put("notifications", notifications);
+                        transferred.put(subIds[i], notifications);
+                    }
+                }
+            }
+
+            boolean timedOut = false;
+            if (!transferred.isEmpty()) {
+                StatusCode end = collectTransferred(client, rto, transferred, want, timeoutMs);
+                timedOut = end.getValue() == BAD_TIMEOUT;
+                if (!end.isGood()) {
+                    ok = false;
+                    sc = end;
                 }
             }
 
             ResultBuilder rb = new ResultBuilder("transfer-subscriptions")
                 .success(ok).serviceResult(sc);
             for (Map<String, Object> r : resultList) rb.addResult(r);
+            if (timedOut) {
+                rb.error("timeout",
+                    "timeout waiting for notifications of the transferred subscriptions");
+            }
             System.out.println(rb.toJson());
-            return ok ? 0 : 4;
+            return timedOut ? 7 : (ok ? 0 : 4);
         } finally {
             safeDisconnect(client, dto);
         }
+    }
+
+    private static long longArg(String[] args, String flag, long def) {
+        String v = findArg(args, flag);
+        return v == null ? def : Long.parseLong(v);
+    }
+
+    /** A NotificationMessage as Milo decoded it: its data changes in order. */
+    private static Map<String, Object> messageJson(OpcUaClient client, NotificationMessage nm) {
+        List<Map<String, Object>> values = new ArrayList<>();
+        if (nm.getNotificationData() != null) {
+            for (ExtensionObject eo : nm.getNotificationData()) {
+                Object decoded = eo.decode(client.getStaticEncodingContext());
+                if (!(decoded instanceof DataChangeNotification)) continue;
+                MonitoredItemNotification[] items = ((DataChangeNotification) decoded).getMonitoredItems();
+                if (items == null) continue;
+                for (MonitoredItemNotification mi : items) {
+                    Map<String, Object> v = new LinkedHashMap<>();
+                    v.put("clientHandle", mi.getClientHandle().longValue());
+                    v.put("dataValue", Canonical.dataValue(mi.getValue()));
+                    values.add(v);
+                }
+            }
+        }
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("sequenceNumber", nm.getSequenceNumber() != null ? nm.getSequenceNumber().longValue() : 0L);
+        if (nm.getPublishTime() != null && nm.getPublishTime().getJavaTime() != 0) {
+            m.put("publishTime", nm.getPublishTime().getJavaInstant().toString());
+        }
+        m.put("values", values);
+        return m;
+    }
+
+    /** Republish of every sequence number; returns the first status that is not Good. */
+    private static StatusCode republishAll(OpcUaClient client, long rto, UInteger subId,
+                                           UInteger[] numbers, List<Map<String, Object>> out)
+            throws Exception {
+        StatusCode bad = StatusCode.GOOD;
+        if (numbers == null) return bad;
+        for (UInteger n : numbers) {
+            StatusCode sc;
+            Map<String, Object> entry = new LinkedHashMap<>();
+            try {
+                RepublishResponse resp = (RepublishResponse) client.sendRequest(
+                    new RepublishRequest(newRequestHeader(client, rto), subId, n));
+                sc = resp.getResponseHeader().getServiceResult();
+                if (sc.isGood() && resp.getNotificationMessage() != null) {
+                    entry = messageJson(client, resp.getNotificationMessage());
+                }
+            } catch (UaException e) {
+                sc = e.getStatusCode();
+            }
+            entry.put("retransmitSequenceNumber", n.longValue());
+            entry.put("statusCode", ResultBuilder.statusCodeJson(sc));
+            out.add(entry);
+            if (bad.isGood()) bad = sc;
+        }
+        return bad;
+    }
+
+    /**
+     * Publishes in the session that took the subscriptions over until {@code want} values
+     * have arrived. Good, Bad_Timeout, or the status of the Publish that failed.
+     */
+    private static StatusCode collectTransferred(OpcUaClient client, long rto,
+                                                 Map<UInteger, List<Map<String, Object>>> transferred,
+                                                 int want, long timeoutMs) throws Exception {
+        long deadline = System.currentTimeMillis() + timeoutMs;
+        SubscriptionAcknowledgement[] acks = new SubscriptionAcknowledgement[0];
+        int got = 0;
+        while (got < want) {
+            long remaining = deadline - System.currentTimeMillis();
+            if (remaining <= 0) return new StatusCode(BAD_TIMEOUT);
+            PublishResponse resp;
+            try {
+                resp = (PublishResponse) client.sendRequest(new PublishRequest(
+                    newRequestHeader(client, Math.min(remaining + 2000, rto + 2000)), acks));
+            } catch (UaException e) {
+                return System.currentTimeMillis() >= deadline ? new StatusCode(BAD_TIMEOUT) : e.getStatusCode();
+            }
+            acks = new SubscriptionAcknowledgement[0];
+            NotificationMessage nm = resp.getNotificationMessage();
+            if (nm == null || nm.getNotificationData() == null || nm.getNotificationData().length == 0) {
+                continue; // keep-alive
+            }
+            acks = new SubscriptionAcknowledgement[]{
+                new SubscriptionAcknowledgement(resp.getSubscriptionId(), nm.getSequenceNumber())};
+            List<Map<String, Object>> notifications = transferred.get(resp.getSubscriptionId());
+            if (notifications != null) {
+                Map<String, Object> message = messageJson(client, nm);
+                notifications.add(message);
+                got += ((List<?>) message.get("values")).size();
+            }
+        }
+        return StatusCode.GOOD;
     }
 
     // -------------------------------------------------------------------------

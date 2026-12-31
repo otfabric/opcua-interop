@@ -550,6 +550,48 @@
         "availableSequenceNumbers": {
           "type": "array",
           "items": { "type": "integer", "minimum": 0 }
+        },
+        "republished": {
+          "description": "With --republish-available true (transfer-recovery, adapter 0.29.0): one entry per available sequence number.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["retransmitSequenceNumber", "statusCode"],
+            "additionalProperties": false,
+            "properties": {
+              "retransmitSequenceNumber": { "type": "integer", "minimum": 0 },
+              "statusCode":     { "$ref": "#/$defs/statusCode" },
+              "sequenceNumber": { "type": "integer", "minimum": 0 },
+              "publishTime":    { "type": "string" },
+              "values":         { "$ref": "#/$defs/messageValues" }
+            }
+          }
+        },
+        "notifications": {
+          "description": "With --notifications (transfer-recovery, adapter 0.29.0): the messages Publish delivered to the session that took the subscription over.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["sequenceNumber", "values"],
+            "additionalProperties": false,
+            "properties": {
+              "sequenceNumber": { "type": "integer", "minimum": 0 },
+              "publishTime":    { "type": "string" },
+              "values":         { "$ref": "#/$defs/messageValues" }
+            }
+          }
+        }
+      }
+    },
+    "messageValues": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["clientHandle", "dataValue"],
+        "additionalProperties": false,
+        "properties": {
+          "clientHandle": { "type": "integer", "minimum": 0 },
+          "dataValue":    { "type": "object" }
         }
       }
     },

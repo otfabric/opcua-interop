@@ -10,7 +10,7 @@ public class CapabilitiesCommand {
     public static void run() throws Exception {
         Map<String, Object> adapter = new LinkedHashMap<>();
         adapter.put("name",    "milo");
-        adapter.put("version", "0.28.0");
+        adapter.put("version", "0.29.0");
 
         Map<String, Object> stack = new LinkedHashMap<>();
         stack.put("name",    "eclipse-milo");
@@ -56,7 +56,9 @@ public class CapabilitiesCommand {
                 "channel-lifetime", "deadband", "register-server2",
                 "codec-json", "codec-xml", "codec-json-verbose",
                 "push-groups", "push-certificates", "push-transaction-diagnostics",
-                "structured-values"));
+                "structured-values",
+                // transfer-subscriptions --republish-available / --notifications (§1)
+                "transfer-recovery"));
         out.put("serverFeatures",        Arrays.asList(
                 "deadband", "percent-deadband", "register-with"));
         Map<String, Object> codec = new LinkedHashMap<>();

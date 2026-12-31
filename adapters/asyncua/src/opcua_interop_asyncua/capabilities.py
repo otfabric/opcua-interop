@@ -40,6 +40,8 @@ def capabilities() -> dict:
         # Calls / Reads on the standard ServerConfiguration NodeIds.
         # structured-values: "structure" of an ExtensionObject (§7.1), from the
         # dataclass asyncua decoded.
+        # transfer-recovery: `transfer-subscriptions` goes on in the new session with
+        # Republish and Publish (--republish-available, --notifications).
         # Not listed: reverse-listen (no ReverseHello), ECC (no ECC policies),
         # codec-* (no JSON / XML DataEncoding).
         "clientFeatures": [
@@ -51,6 +53,7 @@ def capabilities() -> dict:
             "push-certificates",
             "push-transaction-diagnostics",
             "structured-values",
+            "transfer-recovery",
         ],
         # register-with: Server.register_to_discovery (RegisterServer).
         # deadband: the absolute deadband, compared with the last reported value

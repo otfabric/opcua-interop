@@ -101,7 +101,7 @@ static void print_pubsub_capabilities(void) {
 static int cmd_print_capabilities(void) {
     printf("{\n");
     printf("  \"schemaVersion\": \"1.2\",\n");
-    printf("  \"adapter\": {\"name\": \"open62541\", \"version\": \"0.28.0\"},\n");
+    printf("  \"adapter\": {\"name\": \"open62541\", \"version\": \"0.29.0\"},\n");
     printf("  \"stack\": {\"name\": \"open62541\", \"version\": \"1.5.11\"},\n");
     printf("  \"fixtureSchemaVersions\": [\"1.0\"],\n");
     printf("  \"roles\": [\"client\", \"server\"],\n");
@@ -149,6 +149,8 @@ static int cmd_print_capabilities(void) {
     /* "structure" of an ExtensionObject (CONTAINER_CONTRACT §7.1) */
     printf("    \"structured-values\",\n");
 #endif
+    /* transfer-subscriptions --republish-available / --notifications (§1) */
+    printf("    \"transfer-recovery\",\n");
     /* The `client push` flags of adapter 0.15.0 (CONTAINER_CONTRACT §1 "push flags") */
     printf("    \"push-groups\",\n");
     printf("    \"push-certificates\",\n");

@@ -846,6 +846,105 @@ namespace OpcUaInterop
             return ok ? 0 : 4;
         }
 
+        /// <summary>A NotificationMessage as the stack decoded it: its data changes in order.</summary>
+        private static JsonObject MessageJson(NotificationMessage nm, out int count)
+        {
+            var values = new JsonArray();
+            foreach (ExtensionObject eo in nm.NotificationData)
+            {
+                if (eo.TryGetValue(out IEncodeable body, Codec.Context) && body is DataChangeNotification dcn)
+                {
+                    foreach (MonitoredItemNotification mi in dcn.MonitoredItems)
+                    {
+                        values.Add(new JsonObject { ["clientHandle"] = mi.ClientHandle, ["dataValue"] = Canonical.DataValueJson(mi.Value) });
+                    }
+                }
+            }
+            count = values.Count;
+            var o = new JsonObject { ["sequenceNumber"] = nm.SequenceNumber, ["values"] = values };
+            if (Canonical.HasTime(nm.PublishTime))
+            {
+                o["publishTime"] = Canonical.Time(nm.PublishTime);
+            }
+            return o;
+        }
+
+        /// <summary>Republish of every sequence number, and the first status that is not Good.</summary>
+        private static async Task<(JsonArray Entries, StatusCode Bad)> RepublishAllAsync(ClientContext c, uint subId, List<uint> numbers)
+        {
+            var entries = new JsonArray();
+            StatusCode bad = StatusCodes.Good;
+            foreach (uint n in numbers)
+            {
+                var entry = new JsonObject();
+                StatusCode sc;
+                try
+                {
+                    RepublishResponse resp = await c.Session.RepublishAsync(c.Header(), subId, n, CancellationToken.None).ConfigureAwait(false);
+                    sc = resp.ResponseHeader.ServiceResult;
+                    if (StatusCode.IsGood(sc) && resp.NotificationMessage != null)
+                    {
+                        entry = MessageJson(resp.NotificationMessage, out _);
+                    }
+                }
+                catch (ServiceResultException e)
+                {
+                    sc = e.StatusCode;
+                }
+                entry["retransmitSequenceNumber"] = n;
+                entry["statusCode"] = StatusNames.Json(sc);
+                entries.Add(entry);
+                if (StatusCode.IsGood(bad))
+                {
+                    bad = sc;
+                }
+            }
+            return (entries, bad);
+        }
+
+        /// <summary>
+        /// Publishes in the session that took the subscriptions over until <paramref name="want"/> values
+        /// have arrived. Good, BadTimeout, or the status of the Publish that failed.
+        /// </summary>
+        private static async Task<StatusCode> CollectTransferredAsync(ClientContext c, Dictionary<uint, JsonArray> transferred, long want, long timeoutMs)
+        {
+            using var cts = new CancellationTokenSource(TimeSpan.FromMilliseconds(timeoutMs));
+            SubscriptionAcknowledgement[] acks = [];
+            for (long got = 0; got < want;)
+            {
+                PublishResponse resp;
+                try
+                {
+                    resp = await c.Session.PublishAsync(c.Header((int)timeoutMs), new ArrayOf<SubscriptionAcknowledgement>(acks), cts.Token).ConfigureAwait(false);
+                }
+                catch (OperationCanceledException)
+                {
+                    return StatusCodes.BadTimeout;
+                }
+                catch (ServiceResultException) when (cts.IsCancellationRequested)
+                {
+                    return StatusCodes.BadTimeout;
+                }
+                catch (ServiceResultException e)
+                {
+                    return e.StatusCode;
+                }
+                acks = [];
+                NotificationMessage nm = resp.NotificationMessage;
+                if (nm == null || nm.NotificationData.Count == 0)
+                {
+                    continue; // keep-alive
+                }
+                acks = [new SubscriptionAcknowledgement { SubscriptionId = resp.SubscriptionId, SequenceNumber = nm.SequenceNumber }];
+                if (transferred.TryGetValue(resp.SubscriptionId, out JsonArray list))
+                {
+                    list.Add(MessageJson(nm, out int count));
+                    got += count;
+                }
+            }
+            return StatusCodes.Good;
+        }
+
         private static async Task<int> TransferAsync(ClientContext c)
         {
             List<string> subs = c.Args.All("--subscription-id");
@@ -855,6 +954,9 @@ namespace OpcUaInterop
             }
             uint[] ids = subs.Select(s => uint.TryParse(s, NumberStyles.Integer, Inv.C, out uint v) ? v : throw new InputException("invalid --subscription-id " + s)).ToArray();
             bool initial = c.Args.GetBool("--send-initial-values", false);
+            bool republish = c.Args.GetBool("--republish-available", false);
+            long want = c.Args.GetLong("--notifications", 0);
+            long timeoutMs = c.Args.GetLong("--timeout-ms", 10000);
             await c.ConnectAsync().ConfigureAwait(false);
             StatusCode sc;
             TransferSubscriptionsResponse resp = null;
@@ -869,26 +971,59 @@ namespace OpcUaInterop
             }
             bool ok = StatusCode.IsGood(sc);
             var r = new Result("transfer-subscriptions");
+            var transferred = new Dictionary<uint, JsonArray>();
             if (ok && resp != null)
             {
                 for (int i = 0; i < resp.Results.Count && i < ids.Length; i++)
                 {
                     TransferResult tr = resp.Results[i];
-                    if (!StatusCode.IsGood(tr.StatusCode))
-                    {
-                        ok = false;
-                    }
+                    var numbers = new List<uint>();
                     var seqs = new JsonArray();
                     foreach (uint s in tr.AvailableSequenceNumbers)
                     {
+                        numbers.Add(s);
                         seqs.Add(JsonValue.Create(s));
                     }
-                    r.Add(new JsonObject
+                    var item = new JsonObject
                     {
                         ["subscriptionId"] = ids[i],
                         ["statusCode"] = StatusNames.Json(tr.StatusCode),
                         ["availableSequenceNumbers"] = seqs
-                    });
+                    };
+                    r.Add(item);
+                    if (!StatusCode.IsGood(tr.StatusCode))
+                    {
+                        ok = false;
+                        continue;
+                    }
+                    if (republish)
+                    {
+                        (JsonArray entries, StatusCode bad) = await RepublishAllAsync(c, ids[i], numbers).ConfigureAwait(false);
+                        item["republished"] = entries;
+                        if (!StatusCode.IsGood(bad))
+                        {
+                            ok = false;
+                            sc = bad;
+                        }
+                    }
+                    if (want > 0)
+                    {
+                        var notifications = new JsonArray();
+                        item["notifications"] = notifications;
+                        transferred[ids[i]] = notifications;
+                    }
+                }
+            }
+            if (transferred.Count > 0)
+            {
+                StatusCode end = await CollectTransferredAsync(c, transferred, want, timeoutMs).ConfigureAwait(false);
+                if (!StatusCode.IsGood(end))
+                {
+                    bool timedOut = end == StatusCodes.BadTimeout;
+                    r.Success(false).ServiceResult(end).Error(timedOut ? "timeout" : "service",
+                        timedOut ? "timeout waiting for notifications of the transferred subscriptions" : "Publish failed");
+                    r.Print();
+                    return timedOut ? 7 : 4;
                 }
             }
             r.Success(ok).ServiceResult(sc);

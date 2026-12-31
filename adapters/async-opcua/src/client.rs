@@ -6,8 +6,8 @@ use std::sync::{Arc, Mutex as StdMutex};
 use std::time::{Duration, Instant};
 
 use opcua::client::services::{
-    CreateSubscription, DeleteMonitoredItems, DeleteSubscriptions, HistoryRead, Republish,
-    TransferSubscriptions,
+    CreateSubscription, DeleteMonitoredItems, DeleteSubscriptions, HistoryRead, Publish,
+    Republish, TransferSubscriptions,
 };
 use opcua::client::reverse_connect::{ReverseConnectionSource, TcpConnectorReceiver};
 use opcua::client::transport::ReverseTcpConnector;
@@ -2655,6 +2655,76 @@ async fn op_republish(opts: &Opts) -> Envelope {
     })
 }
 
+/// A NotificationMessage as the stack decoded it: its data changes in order.
+fn message_json(nm: &NotificationMessage) -> Value {
+    let values: Vec<Value> = data_changes(nm)
+        .iter()
+        .map(|(handle, dv)| {
+            obj(vec![
+                ("clientHandle", json!(handle)),
+                ("dataValue", crate::values::data_value_json(dv)),
+            ])
+        })
+        .collect();
+    obj(vec![
+        ("sequenceNumber", json!(nm.sequence_number)),
+        ("publishTime", json!(fmt_datetime(&nm.publish_time))),
+        ("values", Value::Array(values)),
+    ])
+}
+
+/// Republish of every sequence number, and the first status that is not Good.
+async fn republish_all(conn: &Conn, id: u32, numbers: &[u32]) -> (Vec<Value>, StatusCode) {
+    let mut entries = Vec::new();
+    let mut bad = StatusCode::Good;
+    for n in numbers {
+        let (mut entry, status) = match Republish::new(id, *n, &conn.session)
+            .send(conn.session.channel())
+            .await
+        {
+            Ok(resp) => (message_json(&resp.notification_message), StatusCode::Good),
+            Err(e) => (obj(vec![]), e.status()),
+        };
+        entry["retransmitSequenceNumber"] = json!(n);
+        entry["statusCode"] = status_json(status);
+        entries.push(entry);
+        if bad.is_good() {
+            bad = status;
+        }
+    }
+    (entries, bad)
+}
+
+/// Publishes in the session that took the subscriptions over until `wanted` values have
+/// arrived: the messages with their subscription, and Good, BadTimeout or the status of
+/// the Publish that failed.
+async fn collect_transferred(conn: &Conn, wanted: usize, timeout_ms: u64) -> (Vec<(u32, Value)>, StatusCode) {
+    let deadline = Instant::now() + Duration::from_millis(timeout_ms);
+    let mut messages = Vec::new();
+    let mut got = 0;
+    let mut ack: Option<(u32, u32)> = None;
+    while got < wanted {
+        let left = deadline.saturating_duration_since(Instant::now());
+        let mut request = Publish::new(&conn.session);
+        if let Some((id, n)) = ack.take() {
+            request = request.ack(id, n);
+        }
+        let resp = match tokio::time::timeout(left, request.send(conn.session.channel())).await {
+            Err(_) => return (messages, StatusCode::BadTimeout),
+            Ok(Err(e)) => return (messages, e.status()),
+            Ok(Ok(resp)) => resp,
+        };
+        let nm = &resp.notification_message;
+        if nm.notification_data.as_ref().map_or(true, |d| d.is_empty()) {
+            continue; // keep-alive
+        }
+        ack = Some((resp.subscription_id, nm.sequence_number));
+        got += data_changes(nm).len();
+        messages.push((resp.subscription_id, message_json(nm)));
+    }
+    (messages, StatusCode::Good)
+}
+
 async fn op_transfer(opts: &Opts) -> Envelope {
     let op = "transfer-subscriptions";
     let ids = opts.all("--subscription-id");
@@ -2673,6 +2743,17 @@ async fn op_transfer(opts: &Opts) -> Envelope {
         Ok(v) => v,
         Err(f) => return Envelope::new(op).fail(&f),
     };
+    let parsed = (|| -> Result<(bool, usize, u64), Failure> {
+        Ok((
+            opts.bool("--republish-available", false)?,
+            opts.num("--notifications", 0)?,
+            opts.num("--timeout-ms", 10000)?,
+        ))
+    })();
+    let (republish, wanted, timeout_ms) = match parsed {
+        Ok(v) => v,
+        Err(f) => return Envelope::new(op).fail(&f),
+    };
     with_conn!(op, opts, |conn| {
         let r = TransferSubscriptions::new(&conn.session)
             .subscription_ids(ids.clone())
@@ -2682,19 +2763,52 @@ async fn op_transfer(opts: &Opts) -> Envelope {
         let mut env = Envelope::new(op);
         match r {
             Ok(resp) => {
+                // The place of each transferred subscription in the results.
+                let mut transferred: Vec<(u32, usize)> = Vec::new();
                 for (i, tr) in resp.results.iter().flatten().enumerate() {
+                    let id = ids.get(i).copied().unwrap_or(0);
+                    let numbers = tr.available_sequence_numbers.clone().unwrap_or_default();
+                    let mut pairs = vec![
+                        ("subscriptionId", json!(id)),
+                        ("statusCode", status_json(tr.status_code)),
+                        ("availableSequenceNumbers", json!(numbers)),
+                    ];
                     if !tr.status_code.is_good() {
                         env.success = false;
                         env.service_result = tr.status_code;
+                    } else {
+                        transferred.push((id, env.results.len()));
+                        if republish {
+                            let (entries, bad) = republish_all(&conn, id, &numbers).await;
+                            pairs.push(("republished", Value::Array(entries)));
+                            if !bad.is_good() {
+                                env.success = false;
+                                env.service_result = bad;
+                            }
+                        }
                     }
-                    env.results.push(obj(vec![
-                        ("subscriptionId", json!(ids.get(i).copied().unwrap_or(0))),
-                        ("statusCode", status_json(tr.status_code)),
-                        (
-                            "availableSequenceNumbers",
-                            json!(tr.available_sequence_numbers.clone().unwrap_or_default()),
-                        ),
-                    ]));
+                    env.results.push(obj(pairs));
+                }
+                if wanted > 0 && !transferred.is_empty() {
+                    let (messages, end) = collect_transferred(&conn, wanted, timeout_ms).await;
+                    for (id, at) in &transferred {
+                        let own: Vec<Value> =
+                            messages.iter().filter(|(sid, _)| sid == id).map(|(_, m)| m.clone()).collect();
+                        env.results[*at]["notifications"] = Value::Array(own);
+                    }
+                    if end == StatusCode::BadTimeout {
+                        env.success = false;
+                        env.service_result = end;
+                        env.error = Some((
+                            Category::Timeout,
+                            "timeout waiting for notifications of the transferred subscriptions".into(),
+                        ));
+                        return Ok(env);
+                    }
+                    if !end.is_good() {
+                        env.success = false;
+                        env.service_result = end;
+                    }
                 }
                 if !env.success {
                     env.error = Some((Category::Service, "TransferSubscriptions failed".into()));

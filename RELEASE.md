@@ -85,6 +85,31 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.29.0
+
+**Date:** 2026-12-31
+**Previous release:** v0.28.0
+
+### Added
+
+- `transfer-subscriptions --republish-available true` and `--notifications <n>` (with `--timeout-ms <n>`), client feature `transfer-recovery`: in the session that took the subscription over, the stack calls Republish (OPC 10000-4 §5.14.6) for each sequence number that the TransferResult (§5.14.7) lists, then Publish until `n` values have arrived. The result has the messages as the stack decoded them (`republished`, `notifications`), so a consumer can compare a retransmitted message with the one that was sent and see that the subscription goes on delivering. open62541, Milo, async-opcua, UA-.NETStandard, node-opcua, asyncua and awcullen; the o6-python binding has no Republish or TransferSubscriptions call.
+- The o6-python server declares `percent-deadband`: the open62541 core that o6 3.1.2 bundles takes the band from the EURange Property.
+
+### Changed
+
+- `schemas/client-result.schema.json` and `schemas/capabilities.schema.json` accept the new members and the new feature. The contract stays at 1.2: the flags and members are additive, and nothing changes without them.
+- Dependencies of the async-opcua adapter: tokio 1.55.1, async-trait 0.1.95.
+- Policy pin 1.12.
+
+### Fixed
+
+- `adapters/async-opcua/README.md` no longer lists two deviations that async-opcua 0.20.1 does not have (a Write of a String to an Int32 variable, Browse of an unknown NodeId).
+- AGENTS.md names every reference stack; `scripts/check-versions.sh` compares the list with versions.yaml.
+
+The fixtures and the fixture schema (1.0) are unchanged. Every adapter reports version 0.29.0 (`make check-release VERSION=v0.29.0`).
+
+---
+
 ## v0.28.0
 
 **Date:** 2026-12-31

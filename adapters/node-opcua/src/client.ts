@@ -1796,6 +1796,63 @@ async function cmdRepublish(a: Args, r: Result): Promise<number> {
     }
 }
 
+/** A NotificationMessage as node-opcua decoded it: its data changes in order. */
+function messageJson(nm: PublishResponse["notificationMessage"]): { sequenceNumber: number; publishTime?: string; values: Record<string, unknown>[] } {
+    const values: Record<string, unknown>[] = [];
+    for (const nd of nm.notificationData ?? []) {
+        if (!(nd instanceof DataChangeNotification)) continue;
+        for (const mi of nd.monitoredItems ?? []) {
+            const { sequenceNumber: _, ...dataValue } = notificationJson({ sequenceNumber: 0, clientHandle: mi.clientHandle, value: mi.value }, 0);
+            values.push({ clientHandle: mi.clientHandle, dataValue });
+        }
+    }
+    const m: { sequenceNumber: number; publishTime?: string; values: Record<string, unknown>[] } = { sequenceNumber: nm.sequenceNumber, values };
+    if (nm.publishTime) m.publishTime = dateToString(nm.publishTime);
+    return m;
+}
+
+/** Republish of every sequence number, and the first status that is not Good. */
+async function republishAll(c: Conn, subscriptionId: number, numbers: number[]): Promise<{ entries: Record<string, unknown>[]; bad: number }> {
+    const entries: Record<string, unknown>[] = [];
+    let bad = 0;
+    for (const n of numbers) {
+        const { resp, status } = await tx(c, new RepublishRequest({ subscriptionId, retransmitSequenceNumber: n }));
+        const message = resp && isGood(status) && resp.notificationMessage ? messageJson(resp.notificationMessage) : {};
+        entries.push({ ...message, retransmitSequenceNumber: n, statusCode: statusJson(status) });
+        if (isGood(bad)) bad = status;
+    }
+    return { entries, bad };
+}
+
+/** Publishes in the session that took the subscriptions over until `want` values have arrived. */
+async function collectTransferred(c: Conn, transferred: Map<number, Record<string, unknown>>, want: number, timeoutMs: number): Promise<number> {
+    const messages = new Map<number, Record<string, unknown>[]>();
+    for (const [id, item] of transferred) {
+        const list: Record<string, unknown>[] = [];
+        messages.set(id, list);
+        item.notifications = list;
+    }
+    const deadline = Date.now() + timeoutMs;
+    let acks: { subscriptionId: number; sequenceNumber: number }[] = [];
+    for (let got = 0; got < want; ) {
+        const left = deadline - Date.now();
+        if (left <= 0) return StatusCodes.BadTimeout.value;
+        const { resp, status } = await tx<PublishResponse>(c, new PublishRequest({ subscriptionAcknowledgements: acks }), left);
+        if (!resp || !isGood(status)) return status;
+        acks = [];
+        const nm = resp.notificationMessage;
+        if (!nm?.notificationData?.length) continue; // keep-alive
+        acks = [{ subscriptionId: resp.subscriptionId, sequenceNumber: nm.sequenceNumber }];
+        const message = messageJson(nm);
+        const list = messages.get(resp.subscriptionId);
+        if (list) {
+            list.push(message);
+            got += message.values.length;
+        }
+    }
+    return 0;
+}
+
 async function cmdTransferSubscriptions(a: Args, r: Result): Promise<number> {
     const ids = a.all("--subscription-id");
     if (!a.get("--endpoint") || ids.length === 0) throw new InputError("missing --endpoint or --subscription-id");
@@ -1804,17 +1861,45 @@ async function cmdTransferSubscriptions(a: Args, r: Result): Promise<number> {
         return Number(s);
     });
     const sendInitial = a.bool("--send-initial-values", false);
+    const republish = a.bool("--republish-available", false);
+    const want = a.num("--notifications", 0);
+    const toMs = a.num("--timeout-ms", 10000);
     const c = await connect(a);
     try {
         const { resp, status } = await tx(c, new TransferSubscriptionsRequest({ subscriptionIds: subIds, sendInitialValues: sendInitial }));
         r.setService(status);
         let ok = isGood(status);
+        const transferred = new Map<number, Record<string, unknown>>();
         if (resp && isGood(status)) {
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            (resp.results ?? []).forEach((tr: any, i: number) => {
-                if (!isGood(tr.statusCode)) ok = false;
-                r.add({ subscriptionId: subIds[i], statusCode: statusJson(tr.statusCode), availableSequenceNumbers: [...(tr.availableSequenceNumbers ?? [])] });
-            });
+            for (const [i, tr] of (resp.results ?? []).entries()) {
+                const numbers: number[] = [...(tr.availableSequenceNumbers ?? [])];
+                const item: Record<string, unknown> = { subscriptionId: subIds[i], statusCode: statusJson(tr.statusCode), availableSequenceNumbers: numbers };
+                r.add(item);
+                if (!isGood(tr.statusCode)) {
+                    ok = false;
+                    continue;
+                }
+                transferred.set(subIds[i], item);
+                if (republish) {
+                    const re = await republishAll(c, subIds[i], numbers);
+                    item.republished = re.entries;
+                    if (!isGood(re.bad)) {
+                        ok = false;
+                        r.setService(re.bad);
+                    }
+                }
+            }
+        }
+        if (want > 0 && transferred.size > 0) {
+            const end = await collectTransferred(c, transferred, want, toMs);
+            if (end === StatusCodes.BadTimeout.value) {
+                r.setService(end).fail("timeout", "timeout waiting for notifications of the transferred subscriptions");
+                return EXIT_TIMEOUT;
+            }
+            if (!isGood(end)) {
+                r.setService(end).fail("service", "Publish failed");
+                return EXIT_SERVICE;
+            }
         }
         if (!ok) {
             r.fail("service", "TransferSubscriptions failed");

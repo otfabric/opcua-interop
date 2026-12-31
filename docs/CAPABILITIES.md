@@ -29,7 +29,7 @@ Feature support differs per stack and is declared by `print-capabilities`:
 
 | Feature | open62541 | Eclipse Milo | async-opcua | UA-.NETStandard | node-opcua | opcua-asyncio | o6-python | awcullen |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
-| DataChangeFilter (absolute / percent deadband, trigger) — client and server | ✓ | ✓ | ✓ | ✓ | ✓ | client ✓; server absolute deadband / trigger ✓ (since asyncua 2.2.0), percent — (accepted but not applied) | client ✓; server absolute deadband / trigger ✓, percent — (o6 builds open62541 without `UA_ENABLE_DA`: `BadMonitoredItemFilterUnsupported`) | client ✓; server absolute deadband / trigger ✓, percent — (accepted but not applied) |
+| DataChangeFilter (absolute / percent deadband, trigger) — client and server | ✓ | ✓ | ✓ | ✓ | ✓ | client ✓; server absolute deadband / trigger ✓ (since asyncua 2.2.0), percent — (accepted but not applied) | client ✓; server absolute deadband / trigger ✓, percent on AnalogItems with EURange ✓ (adapter 0.29.0) | client ✓; server absolute deadband / trigger ✓, percent — (accepted but not applied) |
 | Reverse connect (server `--reverse-connect`, client `--reverse-listen`) | ✓ | — (no ReverseHello in Milo 1.2.0) | ✓ | — (not wired in the adapter) | ✓ | server ✓ (asyncua 3.0.1); client — (not wired in the adapter) | ✓ | ✓ |
 | ECC security policies | ✓ | — (Milo 1.2.0 has them, the adapter does not offer them yet) | — (none in async-opcua 0.20.1) | — (2.0.4 refuses the test PKI's ECC certificates issued by the RSA CA) | — (experimental in node-opcua 2.198.5, not offered by the adapter) | — (RSA policies only) | — (not configured by the adapter) | — (none in awcullen/opcua v1.5.0) |
 | LDS server (`--lds`), mDNS | ✓ | — (Milo answers `Bad_ServiceUnsupported`) | — (stubs answer `BadServiceUnsupported`) | — (not an LDS) | — (the stack's LDS is a separate server, not run) | — (not an LDS) | — (not wired into the adapter) | — (not wired into the adapter) |
@@ -46,7 +46,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 
 | Field | Meaning |
 |-------|---------|
-| `adapter.version` | the release, e.g. `0.28.0` (the same for every adapter) |
+| `adapter.version` | the release, e.g. `0.29.0` (the same for every adapter) |
 | `clientOperations` | the `client` subcommands the image has |
 | `clientFeatures` | optional client-side features (strings below) |
 | `serverFeatures` | optional server-side features (strings below) |
@@ -69,7 +69,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 | `codec-json-verbose` | client | — | ✓ | — | ✓ | — | — | — | — | `codec --json-mode verbose` |
 | `codec-pubsub` | client | ✓ | — | — | ✓ | — | — | — | — | `codec pubsub-{uadp,json}-{encode,decode}` (§14.9) |
 | `deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | DataChangeFilter absolute deadband / trigger honoured |
-| `percent-deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | — | percent deadband on AnalogItems with EURange (`Analog.*`) |
+| `percent-deadband` | server | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | — | percent deadband on AnalogItems with EURange (`Analog.*`) |
 | `reverse-connect` | server | ✓ | — | ✓ | — | ✓ | ✓ | ✓ | ✓ | `--reverse-connect` |
 | `no-none-endpoint` | server | ✓ | — | — | — | — | — | — | — | `--no-none-endpoint`: no None endpoint; a None SecureChannel serves the discovery services only (Part 4 §5.5.1) |
 | `lds` | server | ✓ | — | — | — | — | — | — | — | `--lds` |
@@ -82,6 +82,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 | `transport-wss-json` | client | — | — | — | ✓ | — | — | — | — | `--endpoint opc.wss://… --transport-encoding json`: the wss-uajson endpoint (§9) |
 | `transport-https-json` | client | — | — | — | ✓ | — | — | — | — | `--endpoint opc.https://… --transport-encoding json`: the https-uajson endpoint (§9) |
 | `verify-server-endpoints` | client | — | — | — | ✓ | — | — | — | — | `--verify-server-endpoints` (adapter 0.26.0): the stack compares the GetEndpoints list with the serverEndpoints of CreateSession (Part 4 §5.7.2.2, contract §9); scenarios `verify-endpoints.*` |
+| `transfer-recovery` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | ✓ | `transfer-subscriptions --republish-available` / `--notifications` (adapter 0.29.0): Republish of the available messages, then Publish, in the session that took the subscription over (contract §1). o6-python: the binding has no TransferSubscriptions or Republish call |
 | `push-management` | server | ✓ | — | — | ✓ | ✓ | — | ✓ | — | ServerConfiguration push certificate management (Part 12 §7, §15) with `--certificate` / `--private-key` / `--pki-dir`; fixture users get the well-known roles of their `roles` (SecurityAdmin) |
 | `gds-pull` | server | — | — | — | — | — | — | — | — | `dotnet-gds` only (§16): the server is a Global Discovery Server (Directory, DefaultApplicationGroup, pull certificate management) |
 | `push-groups` | client | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — | — | `push --group`, `--certificate-type-id` (adapter 0.15.0, §1 "push flags") |
@@ -246,9 +247,7 @@ and `deadband`, `reverse-connect`, `register-with`, `node-management`,
 are Anonymous, UserName and X509. o6 runs open62541 underneath, so what the
 server does on the wire is mostly open62541's (a development commit of its
 master); the adapter builds the address space, users, roles and methods with
-o6's Python API. The server does not declare `percent-deadband`: o6 builds
-open62541 without `UA_ENABLE_DA`, which answers a percent deadband with
-`BadMonitoredItemFilterUnsupported`. Refused (exit 2): `--lds`, `--mdns-name`,
+o6's Python API. Refused (exit 2): `--lds`, `--mdns-name`,
 `--mdns-capability`, `--pubsub-config`, `--https-port`, `--wss-port`,
 `--auditing`; the client operations `codec`, `republish`,
 `transfer-subscriptions`, `history-read-events`, `history-update-events`,
@@ -388,7 +387,7 @@ client history-read --endpoint ... --node '...' --start <rfc3339> --end <rfc3339
                  [--num-values 0] [--timestamps Both] [--scenario continue]
 client republish --endpoint ... --subscription-id <n> --sequence-number <n>
 client transfer-subscriptions --endpoint ... --subscription-id <n> \
-                 [--send-initial-values false]
+                 [--send-initial-values false] [--republish-available true] [--notifications 2]
 client register-nodes --endpoint ... --node '...' [--node '...']
 client node-management --endpoint ... --parent '...' --node '...' \
                  [--browse-name Name] [--value 42]

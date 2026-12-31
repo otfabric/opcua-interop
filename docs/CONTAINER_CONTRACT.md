@@ -4,7 +4,7 @@ Version: **1.2**
 
 | Version | Change |
 |---------|--------|
-| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) `--verify-server-endpoints` (0.26.0) and the server flag `--no-none-endpoint` (0.27.2). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
+| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) `--verify-server-endpoints` (0.26.0) the server flag `--no-none-endpoint` (0.27.2) and the `transfer-subscriptions` flags of the client feature `transfer-recovery` (0.29.0). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
 | 1.1 | Additive, `schemaVersion` `"1.1"` in every document: an ExtensionObject that the stack decoded has the member `structure` (§7.1, clientFeatures `structured-values`), its `dataTypeName` comes from every adapter that decoded it, `typeId`, `encoding` and `body` are left out when they cannot be established, and `endpoints` reports `serverCertificate` (§4). The schemas accept `"1.0"` and `"1.1"`; a consumer that reads 1.0 documents reads 1.1 documents unchanged unless it compares `schemaVersion` or rejects unknown members. |
 | 1.0 | Only moved since it was published as `docs/CLIENT_CONTRACT.md`: section 13 is now [CAPABILITIES.md](CAPABILITIES.md), the other sections keep their numbers and text. No command, flag or JSON document changed, so the version stays 1.0.`schemas/client-result.schema.json` now accepts what the released images already send (`serverTimestamp` of a read, `securityLevel` and `userIdentityTokens` of an endpoint, the adapter `otfabric`, a subscribe result that fits two result shapes). |
 
@@ -527,6 +527,14 @@ some are Bad (tests assert them). 2 bad input (before connecting), 3 connect
 |------|-------------|---------|
 | `--subscription-id <n>` | Subscription id to transfer (repeatable) | required (≥1) |
 | `--send-initial-values <true\|false>` | `SendInitialValues` | `false` |
+| `--republish-available <true\|false>` | For each subscription that was transferred: Republish (Part 4 §5.14.6) for every number of its `availableSequenceNumbers`, in the session that took it over (client feature `transfer-recovery`, adapter 0.29.0) | `false` |
+| `--notifications <n>` | After that, Publish in the same session until `n` values have arrived (client feature `transfer-recovery`) | `0` |
+| `--timeout-ms <n>` | The time for `--notifications` | `10000` |
+
+Without `transfer-recovery` in the `clientFeatures` of an adapter these three flags are not
+offered. The operation exits 4 with the first Republish or Publish status that is not Good as its
+`serviceResult`, and 7 with `BadTimeout` when the values do not arrive in time; the results are
+reported in both cases.
 
 ### `register-nodes` flags
 
@@ -1275,6 +1283,37 @@ omitted or zeroed; `serviceResult` carries the fault.
 ```
 
 One result object per requested `--subscription-id`, in request order.
+
+With `--republish-available true` a transferred subscription has `republished`, one entry per
+available sequence number, and with `--notifications` it has `notifications`, the messages that
+Publish delivered to this session (adapter 0.29.0). Both hold NotificationMessages as the stack
+decoded them: `sequenceNumber`, `publishTime` and `values`, the data changes in order, each with
+its `clientHandle` and its `dataValue` (`dataType`, `builtInType`, `value`, and the status and
+timestamps when the server sent them). A Republish that was refused has only
+`retransmitSequenceNumber` and `statusCode`:
+
+```json
+"republished": [
+  {
+    "retransmitSequenceNumber": 2,
+    "statusCode":     { "name": "Good", "code": 0, "severity": "Good" },
+    "sequenceNumber": 2,
+    "publishTime":    "2024-01-01T00:00:00.000Z",
+    "values": [
+      { "clientHandle": 1, "dataValue": { "dataType": "Int32", "builtInType": 6, "value": 42 } }
+    ]
+  }
+],
+"notifications": [
+  {
+    "sequenceNumber": 4,
+    "publishTime":    "2024-01-01T00:00:01.000Z",
+    "values": [
+      { "clientHandle": 1, "dataValue": { "dataType": "Int32", "builtInType": 6, "value": 43 } }
+    ]
+  }
+]
+```
 
 ### `register-nodes`
 

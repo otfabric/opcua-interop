@@ -30,7 +30,9 @@ pub fn document() -> serde_json::Value {
         // push-*: the `client push` flags of adapter 0.15.0 (CONTAINER_CONTRACT §1 "push flags", §15).
         "clientFeatures": [
             "channel-lifetime", "deadband", "reverse-listen", "application-uri", "register-server2",
-            "push-groups", "push-certificates", "push-transaction-diagnostics"
+            "push-groups", "push-certificates", "push-transaction-diagnostics",
+            // transfer-subscriptions --republish-available / --notifications (CONTAINER_CONTRACT §1)
+            "transfer-recovery"
         ],
         "serverFeatures": ["deadband", "percent-deadband", "reverse-connect", "register-with", "node-management"],
         "pubsub": {
