@@ -1807,7 +1807,8 @@ function messageJson(nm: PublishResponse["notificationMessage"]): { sequenceNumb
         }
     }
     const m: { sequenceNumber: number; publishTime?: string; values: Record<string, unknown>[] } = { sequenceNumber: nm.sequenceNumber, values };
-    if (nm.publishTime) m.publishTime = dateToString(nm.publishTime);
+    const at = dateToString(nm.publishTime);
+    if (at) m.publishTime = at;
     return m;
 }
 
