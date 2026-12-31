@@ -12,6 +12,7 @@ Test OPC UA libraries against established implementations without integrating th
 | `node-opcua` | [node-opcua](https://github.com/node-opcua/node-opcua) 2.198.5 | TypeScript | yes | yes | `ghcr.io/otfabric/opcua-interop-node-opcua` |
 | `asyncua` | [opcua-asyncio](https://github.com/FreeOpcUa/opcua-asyncio) 3.0.1 | Python | yes | yes | `ghcr.io/otfabric/opcua-interop-asyncua` |
 | `o6-python` | [o6-python](https://github.com/o6-automation/o6-python-agpl) 3.1.2, AGPL edition built from source (open62541 core) | Python | yes | yes | `ghcr.io/otfabric/opcua-interop-o6-python` (AGPL-3.0-or-later) |
+| `awcullen` | [awcullen/opcua](https://github.com/awcullen/opcua) v1.5.0 | Go | yes | yes | `ghcr.io/otfabric/opcua-interop-awcullen` |
 | `dotnet-gds` | UA-.NETStandard 2.0.4, Global Discovery Server | C# | yes | yes | `ghcr.io/otfabric/opcua-interop-dotnet-gds` |
 
 The stacks do not all do the same: ECC policies, LDS and mDNS are served by
@@ -149,7 +150,8 @@ opcua-interop/
 │   ├── dotnet-gds/      C# adapter, Global Discovery Server: Dockerfile, csproj, src/
 │   ├── node-opcua/      TypeScript adapter: Dockerfile, package.json, src/
 │   ├── asyncua/         Python adapter: Dockerfile, hashed requirements, src/
-│   └── o6-python/       Python adapter on o6 (AGPL-3.0-or-later): Dockerfile, hashed requirements, src/
+│   ├── o6-python/       Python adapter on o6 (AGPL-3.0-or-later): Dockerfile, hashed requirements, src/
+│   └── awcullen/        Go adapter on awcullen/opcua (independent engine): Dockerfile, go.mod, *.go
 ├── certs/               test PKI: generate.sh, generated test-pki/ (git-ignored)
 ├── fixtures/
 │   ├── schema/          JSON Schema of the fixture format

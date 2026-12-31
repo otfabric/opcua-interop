@@ -675,7 +675,7 @@ when not applicable). `error` is always either `null` or an error object.
 
 ### `adapter`
 
-One of: `"open62541"`, `"milo"`, `"async-opcua"`, `"dotnet"`, `"node-opcua"`, `"asyncua"`, `"o6-python"` (adapter 0.24.0), and `"otfabric"` for the image of OT Fabric's own stack (`own/go-opcua/README.md`). Never abbreviated or versioned in this field.
+One of: `"open62541"`, `"milo"`, `"async-opcua"`, `"dotnet"`, `"node-opcua"`, `"asyncua"`, `"o6-python"` (adapter 0.24.0), `"awcullen"` (adapter 0.28.0), and `"otfabric"` for the image of OT Fabric's own stack (`own/go-opcua/README.md`). Never abbreviated or versioned in this field.
 
 ### `serviceResult`
 

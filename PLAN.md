@@ -1,12 +1,12 @@
 # Implementation Plan
 
-Delivery in phases, each with a gate. Status as of 2026-12-17 (v0.27.3); what each release changed is in [RELEASE.md](RELEASE.md).
+Delivery in phases, each with a gate. Status as of 2026-12-31 (v0.28.0); what each release changed is in [RELEASE.md](RELEASE.md).
 
 | Phase | Scope | Status |
 |-------|-------|--------|
 | 0–8 | Bootstrap, fixture format, open62541 and Milo, security, subscriptions, node services, filters, ECC, discovery, encodings | done: v0.1.0–v0.7.0 |
 | PubSub | OPC UA Part 14 on open62541, then UA-.NETStandard | done: v0.8.0, v0.10.0 |
-| Stacks | async-opcua, UA-.NETStandard, node-opcua, opcua-asyncio, GDS, o6-python | done: v0.9.0, v0.14.0, v0.24.0 |
+| Stacks | async-opcua, UA-.NETStandard, node-opcua, opcua-asyncio, GDS, o6-python, awcullen | done: v0.9.0, v0.14.0, v0.24.0, v0.28.0 |
 | Own image | go-opcua behind the contract (`own/go-opcua`) | done; a core subset |
 | Structure | Layout, scripts and documents as in the other interop repositories | done: see the last phase |
 | Own coverage | Wider coverage of the own adapter | done: [own/go-opcua/README.md](own/go-opcua/README.md), [COVERAGE.md](COVERAGE.md) |
@@ -395,10 +395,10 @@ Delta; the unicast destination host must resolve when the publisher starts.
 
 | Item | Status |
 |------|--------|
-| Latest released image tag | **v0.27.3** |
+| Latest released image tag | **v0.28.0** |
 | Publication model | Immutable tags: every adapter-surface change gets a new release (see `RELEASE.md`) |
-| Capabilities `adapter.version` | **0.27.3**, the same for every adapter |
-| Upstream stacks | the pins of `versions.yaml`: open62541 **v1.5.11**, Eclipse Milo **1.2.0**, async-opcua **0.20.1**, UA-.NETStandard **2.0.4**, node-opcua **2.198.5**, opcua-asyncio **3.0.1**, o6-python **3.1.2** |
+| Capabilities `adapter.version` | **0.28.0**, the same for every adapter |
+| Upstream stacks | the pins of `versions.yaml`: open62541 **v1.5.11**, Eclipse Milo **1.2.0**, async-opcua **0.20.1**, UA-.NETStandard **2.0.4**, node-opcua **2.198.5**, opcua-asyncio **3.0.1**, o6-python **3.1.2**, awcullen/opcua **v1.5.0** |
 | Client operations | the `clientOperations` of each image ([docs/CAPABILITIES.md](docs/CAPABILITIES.md)) |
 | Optional features | declared in `print-capabilities` (`clientFeatures`, `serverFeatures`, `codec`, `pubsub`) |
 | PubSub | open62541 and UA-.NETStandard (`--pubsub-config`, `codec pubsub-*`) |
