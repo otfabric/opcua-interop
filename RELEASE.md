@@ -108,6 +108,7 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 - `awcullen-percent-deadband`: a percent deadband on a node without EURange is accepted Good and then every change is reported (the server does not compute the band); a percent deadband "applies only to AnalogItems with an EURange Property" (OPC 10000-8 v1.05 §7.2). The server therefore does not declare `percent-deadband`.
 - `awcullen-event-whereclause-equals-oftype-only`: the event-filter WhereClause supports only Equals and OfType; combining OfType with a severity bound (`GreaterThanOrEqual`) selects nothing, so `events.of-type-and-severity` delivers no event against the awcullen server.
 - `awcullen-reverse-no-discovery`: on a reverse connection the stack serves no GetEndpoints, so `reverse.endpoints` is refused (exit 2), and a secured reverse read cannot check the server certificate against a trust list: it is refused with `--trust-list` and runs without.
+- `awcullen-thumbprint-of-certificate-chain`: the ReceiverCertificateThumbprint of the server's OpenSecureChannel response is the hash of the whole SenderCertificate of the request. A client that sends its certificate followed by its issuer, as UA-.NETStandard does by default, refuses the response, because the thumbprint is that of the client certificate alone (OPC 10000-6 v1.05 §6.7.2.3). `verify-endpoints.tcp-basic256sha256-signandencrypt-read` with the dotnet client shows it.
 
 The fixtures, the fixture schema (1.0) and the container contract (1.2) are unchanged; the contract lists `"awcullen"` as an adapter name.
 

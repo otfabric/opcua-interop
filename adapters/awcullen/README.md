@@ -99,7 +99,11 @@ pinned source evidence. They are peer deviations, not faked results.
    combines OfType with a severity bound selects nothing. The
    `events.of-type-and-severity` case is a known difference against the awcullen
    server (no event is delivered; the client times out).
-
-Robustness and specification notes observed in the source that are **not**
-exercised by the harness were reported privately to the maintainer, not filed
-upstream from here.
+3. **Thumbprint of a certificate chain (server).** The ReceiverCertificateThumbprint
+   of the OpenSecureChannel response is the SHA-1 of the whole SenderCertificate of
+   the request (`server/server_secure_channel.go`). When the client sends its
+   certificate followed by its issuer, as UA-.NETStandard does by default, that is
+   not the thumbprint of its certificate, which OPC 10000-6 v1.05 §6.7.2.3 asks for,
+   and the client ends the connection with `BadCertificateInvalid`. A client that
+   sends its certificate alone connects. `verify-endpoints.tcp-basic256sha256-signandencrypt-read`
+   with the dotnet client is a known difference.
