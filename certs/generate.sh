@@ -296,6 +296,8 @@ gen_untrusted_ecc_cert() {
 gen_all_ecc() {
     gen_ecc_certs "${PKI_DIR}/open62541-server" "open62541 Server" "${SERVER_APP_URI}"       "DNS:open62541"
     gen_ecc_certs "${PKI_DIR}/open62541-client" "open62541 Client" "${OPEN62541_CLIENT_URI}" "DNS:open62541"
+    gen_ecc_certs "${PKI_DIR}/milo-server"      "Milo Server"      "${SERVER_APP_URI}"       "DNS:milo"
+    gen_ecc_certs "${PKI_DIR}/milo-client"      "Milo Client"      "${MILO_CLIENT_URI}"      "DNS:milo"
     gen_ecc_certs "${PKI_DIR}/consumer"         "Consumer Client"  "${CONSUMER_CLIENT_URI}"  ""
     gen_ecc_certs "${PKI_DIR}/go-server"        "Go OPC UA Server" "${GO_SERVER_URI}"        "DNS:host.docker.internal"
     gen_untrusted_ecc_cert "${PKI_DIR}/untrusted/ecc-nistp256" "Untrusted Client"
@@ -680,8 +682,7 @@ gen_cert "${PKI_DIR}/go-server" \
 
 gen_untrusted_cert "${PKI_DIR}/untrusted" "Untrusted Client"
 
-# ECC application certificates (Milo implements no ECC SecurityPolicy, so the
-# milo-* identities stay RSA-only).
+# ECC application certificates
 gen_all_ecc
 
 populate_trust_dir "${PKI_DIR}/open62541-server/pki"

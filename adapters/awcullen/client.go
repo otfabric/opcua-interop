@@ -186,6 +186,7 @@ var commands = map[string]func(g *globals, fs *flag.FlagSet) command{
 	"alarms":                 func(_ *globals, fs *flag.FlagSet) command { return alarmsCommand(fs) },
 	"history-read":           func(_ *globals, fs *flag.FlagSet) command { return historyReadCommand(fs) },
 	"history-read-events":    func(_ *globals, fs *flag.FlagSet) command { return historyReadEventsCommand(fs) },
+	"history-update-data":    func(_ *globals, fs *flag.FlagSet) command { return historyUpdateDataCommand(fs) },
 	"history-update-events":  func(_ *globals, fs *flag.FlagSet) command { return historyUpdateEventsCommand(fs) },
 }
 
@@ -235,7 +236,7 @@ func presenceFlags(args []string) []string {
 	for i := 0; i < len(args); i++ {
 		out = append(out, args[i])
 		switch args[i] {
-		case "--acknowledge", "--confirm", "--add-comment", "--release-continuation-point", "--return-bounds", "--send-initial-values":
+		case "--acknowledge", "--confirm", "--add-comment", "--release-continuation-point", "--return-bounds", "--modified", "--use-simple-bounds", "--send-initial-values", "--republish-available":
 			if i+1 < len(args) {
 				switch args[i+1] {
 				case "true", "false", "1", "0":

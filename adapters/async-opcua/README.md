@@ -172,19 +172,17 @@ validate chains. The adapter maps the contract onto that:
 
 ## Stack deviations found by the go-opcua interop suite
 
-The go-opcua tests skip or log these with the reason; none is hidden.
+The go-opcua tests assert or log these with the reason; none is hidden.
 
 | # | Deviation (found up to async-opcua 0.19.0) | Where | go-opcua test |
 |---|---|---|---|
-| 1 | A Write of a String to an Int32 variable is accepted (`Good`, value replaced) instead of `BadTypeMismatch`: `validate_value_to_write` only rejects a mismatched scalar when it is a ByteString | `async-opcua-server/src/address_space/utils.rs` | `TestAsyncOpcuaServer_WriteTypeMismatch` (skip) |
-| 2 | Browse of an unknown NodeId returns `Good` with no references instead of `BadNodeIdUnknown` | server browse | `TestAsyncOpcuaServer_InvalidNodeId/Browse` (skip) |
-| 3 | No `EventQueueOverflowEventType` event when an event monitored item's queue overflows (oldest events are dropped silently) | `async-opcua-server/src/subscriptions/monitored_item.rs` | `TestAsyncOpcuaServer_EventQueueOverflow` (skip) |
-| 4 | Under trigger `StatusValueTimestamp` a SourceTimestamp change is reported even inside an absolute / percent deadband (open62541 and Milo apply the deadband); Part 4 §7.22.2 leaves the combination open | `ParsedDataChangeFilter::is_changed`, `async-opcua-types/src/data_change.rs` | `TestAsyncOpcuaServer_DataChangeFilter` (logged, not asserted) |
-| 5 | Percent deadband: a change of exactly the deadband is reported, because normalised values are subtracted (`0.56 - 0.46 = 0.10000000000000009 > 0.1`) | `Deadband::is_changed`, same file | `TestAsyncOpcuaServer_DataChangeFilter` percent subtest (logged) |
-| 6 | A Write with a SourceTimestamp in the DataValue is accepted (`Good`) instead of `BadWriteNotSupported` (same as Milo) | server write | `TestAsyncOpcuaServer_WriteEncodingMask` (qualification, logged) |
-| 7 | A percent deadband on a variable without EURange is rejected with `BadDeadbandFilterInvalid` (Part 4 names `BadMonitoredItemFilterUnsupported`; the suite accepts both) | `ParsedDataChangeFilter::parse` | `TestAsyncOpcuaServer_DataChangeFilter` |
-| 8 | Certificates are trusted by exact match only (no CA chains) | `async-opcua-crypto/src/certificate_store.rs` | PKI layout above |
-| 9 | Over SecurityPolicy None the ActivateSession response carries a null ServerNonce (`SecurityPolicy::random_nonce` returns null for None; Part 4 §5.6.3.2 asks for at least 32 bytes). The open62541 1.5.11 client rejects the session (`BadSecurityChecksFailed`); over a secured channel the nonce is 32 bytes and open62541 interoperates | `activate_session`, `async-opcua-server/src/session/manager.rs` | `tests/known-bugs.tsv`, `tests/secure-cases.tsv` |
+| 1 | No `EventQueueOverflowEventType` event when an event monitored item's queue overflows (oldest events are dropped silently) | `async-opcua-server/src/subscriptions/monitored_item.rs` | `TestAsyncOpcuaServer_EventQueueOverflow` (skip) |
+| 2 | Under trigger `StatusValueTimestamp` a SourceTimestamp change is reported even inside an absolute / percent deadband (open62541 and Milo apply the deadband); Part 4 §7.22.2 leaves the combination open | `ParsedDataChangeFilter::is_changed`, `async-opcua-types/src/data_change.rs` | `TestAsyncOpcuaServer_DataChangeFilter` (logged, not asserted) |
+| 3 | Percent deadband: a change of exactly the deadband is reported, because normalised values are subtracted (`0.56 - 0.46 = 0.10000000000000009 > 0.1`) | `Deadband::is_changed`, same file | `TestAsyncOpcuaServer_DataChangeFilter` percent subtest (logged) |
+| 4 | A Write with a SourceTimestamp in the DataValue is accepted (`Good`) instead of `BadWriteNotSupported` (same as Milo) | server write | `TestAsyncOpcuaServer_WriteEncodingMask` (qualification, logged) |
+| 5 | A percent deadband on a variable without EURange is rejected with `BadDeadbandFilterInvalid` (Part 4 names `BadMonitoredItemFilterUnsupported`; the suite accepts both) | `ParsedDataChangeFilter::parse` | `TestAsyncOpcuaServer_DataChangeFilter` |
+| 6 | Certificates are trusted by exact match only (no CA chains) | `async-opcua-crypto/src/certificate_store.rs` | PKI layout above |
+| 7 | Over SecurityPolicy None the ActivateSession response carries a null ServerNonce (`SecurityPolicy::random_nonce` returns null for None; Part 4 §5.6.3.2 asks for at least 32 bytes). The open62541 1.5.11 client rejects the session (`BadSecurityChecksFailed`); over a secured channel the nonce is 32 bytes and open62541 interoperates | `activate_session`, `async-opcua-server/src/session/manager.rs` | `tests/known-bugs.tsv`, `tests/secure-cases.tsv` |
 
 ## Testing
 

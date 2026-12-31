@@ -60,6 +60,8 @@ export const CLIENT_FEATURES = [
     "push-transaction-diagnostics",
     // "structure" of an ExtensionObject (§7.1), from the object node-opcua decoded
     "structured-values",
+    // `transfer-subscriptions` goes on in the new session with Republish and Publish
+    "transfer-recovery",
 ];
 
 export const SERVER_FEATURES = [

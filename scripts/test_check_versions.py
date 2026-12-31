@@ -73,6 +73,12 @@ class CheckVersions(unittest.TestCase):
         self.assertNotEqual(res.returncode, 0, res.stdout)
         self.assertIn("FROM ${RUNTIME_IMAGE} is not pinned by digest", res.stdout)
 
+    def test_a_stack_that_agents_md_does_not_name_fails(self):
+        self.replace("AGENTS.md", "o6-python, awcullen: the", "o6-python: the")
+        res = self.run_check()
+        self.assertNotEqual(res.returncode, 0, res.stdout)
+        self.assertIn("AGENTS.md names the stacks", res.stdout)
+
     def test_another_open62541_commit_fails(self):
         self.replace(OPEN62541, "ARG OPEN62541_SHA=0efcedd79fde32de822acac48d1fc38007cea9ea\n",
                      "ARG OPEN62541_SHA=0000000000000000000000000000000000000000\n")

@@ -57,7 +57,8 @@ void output_error(const char *category, const char *message);
  */
 void output_read_result_item(const char *nodeId, UA_StatusCode sc,
                               const char *dataType, int builtInType,
-                              const UA_Variant *val, UA_DateTime sourceTs);
+                              const UA_Variant *val, UA_DateTime sourceTs,
+                              UA_DateTime serverTs);
 
 /* Convenience: emit ,"results":[{single read result}],"error":null */
 void output_read_result(const char *nodeId, UA_StatusCode sc,

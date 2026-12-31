@@ -68,6 +68,30 @@ jobs:
             echo "::error::consumer-specific reference found"; exit 1
           fi
 
+  # The Go modules of this repository, outside their images: known
+  # vulnerabilities in what they link, and a tidy go.mod.
+  go-modules:
+    name: Go module (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [adapters/awcullen, own/go-opcua]
+    defaults:
+      run:
+        working-directory: ${{ matrix.module }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-go@v7
+        with:
+          go-version: "1.27"
+          cache-dependency-path: ${{ matrix.module }}/go.sum
+      - run: go vet ./...
+      - run: go mod tidy -diff
+      - run: go test ./...
+      - run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
   # Built and self-tested natively on both architectures: no emulation.
   selftest:
     name: Build, smoke, cross-stack (${{ matrix.arch }})

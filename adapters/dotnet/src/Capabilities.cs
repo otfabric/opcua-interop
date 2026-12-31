@@ -7,7 +7,7 @@ namespace OpcUaInterop
     /// <summary>print-capabilities (docs/CAPABILITIES.md, schemas/capabilities.schema.json).</summary>
     internal static class Capabilities
     {
-        public const string AdapterVersion = "0.28.0";
+        public const string AdapterVersion = "0.29.0";
 
         /// <summary>The UA-.NETStandard package version the adapter runs on.</summary>
         public static string StackVersion
@@ -68,7 +68,9 @@ namespace OpcUaInterop
                     "x509-user-token",
                     // --verify-server-endpoints: the stack compares the GetEndpoints list with the
                     // serverEndpoints of CreateSession (Part 4 §5.7.2.2, §9)
-                    "verify-server-endpoints"]),
+                    "verify-server-endpoints",
+                    // transfer-subscriptions --republish-available / --notifications (§1)
+                    "transfer-recovery"]),
                 // Not listed: reverse-connect, lds, mdns, ecc-security (see above).
                 // transport-https / transport-wss: --https-port / --wss-port (needs --certificate)
                 ["serverFeatures"] = Json.Strings(["deadband", "percent-deadband", "register-with", "node-management", "pubsub",

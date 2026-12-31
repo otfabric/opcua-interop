@@ -2,11 +2,11 @@
 
 ## What this is
 
-Independent OPC UA reference stacks (open62541, Eclipse Milo, async-opcua, UA-.NETStandard, node-opcua, opcua-asyncio) in containers behind one command-line contract, with deterministic fixtures, used as oracles by go-opcua and opcuactl. Nothing here depends on go-opcua, except `own/`, the one image of OT Fabric's own stack (`own/go-opcua/README.md`). Profile: **interoperability**.
+Independent OPC UA reference stacks (open62541, milo, async-opcua, dotnet, dotnet-gds, node-opcua, asyncua, o6-python, awcullen: the `implementations` of versions.yaml) in containers behind one command-line contract, with deterministic fixtures, used as oracles by go-opcua and opcuactl. Nothing here depends on go-opcua, except `own/`, the one image of OT Fabric's own stack (`own/go-opcua/README.md`). Profile: **interoperability**.
 
 ## Organisation standards
 
-This repository follows **otfabric/engineering policy 1.11**, profile **interoperability** (`.otfabric/policy.yaml`, mode `enforce`). Where this file and the organisation standards disagree, this file wins here — say so in your report.
+This repository follows **otfabric/engineering policy 1.12**, profile **interoperability** (`.otfabric/policy.yaml`, mode `enforce`). Where this file and the organisation standards disagree, this file wins here — say so in your report.
 
 ## Where the truth lives
 

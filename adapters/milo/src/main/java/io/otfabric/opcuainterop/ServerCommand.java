@@ -8,6 +8,7 @@ import org.eclipse.milo.opcua.sdk.server.EndpointConfig;
 import org.eclipse.milo.opcua.sdk.server.identity.AnonymousIdentityValidator;
 import org.eclipse.milo.opcua.sdk.server.identity.CompositeValidator;
 import org.eclipse.milo.opcua.sdk.server.identity.UsernameIdentityValidator;
+import org.eclipse.milo.opcua.stack.core.NodeIds;
 import org.eclipse.milo.opcua.stack.core.Stack;
 import org.eclipse.milo.opcua.stack.core.security.DefaultCertificateGroup;
 import org.eclipse.milo.opcua.stack.core.security.DefaultCertificateManager;
@@ -23,6 +24,7 @@ import org.eclipse.milo.opcua.stack.transport.server.tcp.OpcTcpServerTransport;
 import org.eclipse.milo.opcua.stack.transport.server.tcp.OpcTcpServerTransportConfig;
 import org.eclipse.milo.opcua.stack.core.types.builtin.DateTime;
 import org.eclipse.milo.opcua.stack.core.types.builtin.LocalizedText;
+import org.eclipse.milo.opcua.stack.core.types.builtin.NodeId;
 import org.eclipse.milo.opcua.stack.core.types.enumerated.MessageSecurityMode;
 import org.eclipse.milo.opcua.stack.core.types.enumerated.UserTokenType;
 import org.eclipse.milo.opcua.stack.core.types.enumerated.ApplicationType;
@@ -75,6 +77,7 @@ public class ServerCommand {
         String endpointPath   = null;
         String readyFile      = getenv("OPCUA_READY_FILE", "/run/opcua-interop/ready");
         String pkiDir         = "/run/opcua-interop/pki";
+        String eccDir         = null;
         String certFile       = null;
         String keyFile        = null;
         boolean readyFileExplicit = false;
@@ -111,9 +114,7 @@ public class ServerCommand {
                 case "--register-with":    registerWith = args[i + 1]; break;
                 case "--register-interval-ms":
                     registerIntervalMs = Math.max(500, Long.parseLong(args[i + 1])); break;
-                case "--ecc-dir":
-                    System.err.println("[milo] warn: --ecc-dir ignored: this adapter does not offer the ECC"
-                        + " security policies"); break;
+                case "--ecc-dir":          eccDir = args[i + 1]; break;
                 case "--fixture":          fixturePath    = args[i + 1]; break;
                 case "--bind-address":     bindAddress    = args[i + 1]; break;
                 case "--bind-port":        bindPort       = Integer.parseInt(args[i + 1]); break;
@@ -149,11 +150,31 @@ public class ServerCommand {
         if (certFile != null && keyFile != null) {
             try {
                 serverCert    = loadCertificate(certFile);
-                serverKeyPair = new KeyPair(serverCert.getPublicKey(), loadPrivateKey(keyFile));
+                serverKeyPair = new KeyPair(serverCert.getPublicKey(), loadPrivateKey(keyFile, serverCert));
                 LOG.info("Server certificate loaded from {}", certFile);
             } catch (Exception e) {
                 LOG.error("FATAL: cannot load server certificate or key: {}", e.getMessage());
                 System.exit(6);
+            }
+        }
+
+        // The ECC application certificates, by SecurityPolicy name; Milo 1.2.0 has
+        // the policies of Part 7 that name their cipher (_AesGcm, _ChaChaPoly).
+        Map<String, EccIdentity> eccIdentities = new LinkedHashMap<>();
+        if (eccDir != null && serverCert != null) {
+            for (FixtureModel.SecurityProfileDef sp : fixture.securityProfiles) {
+                String curve = ECC_POLICIES.get(sp.securityPolicy);
+                if (curve == null) continue;
+                Path dir = Paths.get(eccDir, curve);
+                if (!Files.exists(dir.resolve("cert.crt"))) continue;
+                try {
+                    X509Certificate c = loadCertificate(dir.resolve("cert.crt").toString());
+                    PrivateKey      k = loadPrivateKey(dir.resolve("cert.key").toString(), c);
+                    eccIdentities.put(sp.securityPolicy, new EccIdentity(c, new KeyPair(c.getPublicKey(), k)));
+                } catch (Exception e) {
+                    LOG.error("FATAL: cannot load the ECC identity {}: {}", dir, e.getMessage());
+                    System.exit(6);
+                }
             }
         }
 
@@ -183,6 +204,10 @@ public class ServerCommand {
             Files.createDirectories(pkiPath.resolve("trusted/crl"));
             Files.createDirectories(pkiPath.resolve("issuers/certs"));
             Files.createDirectories(pkiPath.resolve("rejected/certs"));
+            // The issuer directory of the contract is issuers/, that of Milo's
+            // trust list issuer/.
+            copyFiles(pkiPath.resolve("issuers/certs"), pkiPath.resolve("issuer/certs"));
+            copyFiles(pkiPath.resolve("issuers/crl"), pkiPath.resolve("issuer/crl"));
 
             var certStore = KeyStoreCertificateStore.createAndInitialize(
                     new KeyStoreCertificateStore.Settings(
@@ -207,7 +232,17 @@ public class ServerCommand {
             var certValidator = new DefaultServerCertificateValidator(trustListMgr, quarantine);
             registrationSecurity = new DiscoveryOps.Security(SecurityPolicy.Basic256Sha256,
                     MessageSecurityMode.SignAndEncrypt, serverCert, serverKeyPair, certValidator);
-            var appGroup = new DefaultCertificateGroup(trustListMgr, certStore, quarantine, certValidator);
+            List<NodeId> certificateTypes = new ArrayList<>();
+            certificateTypes.add(NodeIds.RsaSha256ApplicationCertificateType);
+            if (!eccIdentities.isEmpty()) {
+                certificateTypes.add(NodeIds.EccNistP256ApplicationCertificateType);
+            }
+            var appGroup = new DefaultCertificateGroup(trustListMgr, certStore, quarantine, certValidator,
+                    certificateTypes);
+            for (EccIdentity id : eccIdentities.values()) {
+                appGroup.updateCertificate(NodeIds.EccNistP256ApplicationCertificateType, id.keyPair(),
+                        new X509Certificate[]{id.certificate()});
+            }
             certFactory.createMissingCertificates(appGroup);
             certManager = new DefaultCertificateManager(appGroup);
 
@@ -271,13 +306,34 @@ public class ServerCommand {
                     SecurityPolicy        policy = toMiloSecurityPolicy(sp.securityPolicy);
                     MessageSecurityMode   mode   = toMiloSecurityMode(sp.securityMode);
                     if (policy == SecurityPolicy.None || mode == MessageSecurityMode.None) continue;
+                    if (ECC_POLICIES.containsKey(sp.securityPolicy)) {
+                        EccIdentity id = eccIdentities.get(sp.securityPolicy);
+                        if (id == null) continue; // no --ecc-dir
+                        EndpointConfig.Builder eccBuilder = EndpointConfig.newBuilder()
+                                .setBindAddress(bindAddress)
+                                .setBindPort(bindPort)
+                                .setHostname(advertisedHost)
+                                .setPath(endpointPath)
+                                .setTransportProfile(TransportProfile.TCP_UASC_UABINARY)
+                                .setCertificate(id.certificate())
+                                .addTokenPolicy(OpcUaServerConfig.USER_TOKEN_POLICY_ANONYMOUS);
+                        if (!fixture.users.isEmpty()) {
+                            // No SecurityPolicyUri: that of the Endpoint (Part 4 §7.41), which
+                            // protects the password with an EccEncryptedSecret (§7.40.2.5).
+                            eccBuilder.addTokenPolicy(new UserTokenPolicy(
+                                    "username_ecc", UserTokenType.UserName, null, null, null));
+                        }
+                        endpointSet.add(eccBuilder.setSecurityPolicy(policy).setSecurityMode(mode).build());
+                        LOG.info("Registered secure endpoint: policy={} mode={}", sp.securityPolicy, sp.securityMode);
+                        continue;
+                    }
                     endpointSet.add(secBuilder
                             .setSecurityPolicy(policy)
                             .setSecurityMode(mode)
                             .build());
                     LOG.info("Registered secure endpoint: policy={} mode={}", sp.securityPolicy, sp.securityMode);
                 } catch (IllegalArgumentException e) {
-                    // e.g. the ECC_* profiles of the shared fixture, which this adapter does not offer.
+                    // e.g. the ECC_* profiles of 1.05 without a cipher in their name, which Milo does not know.
                     LOG.info("Skipping security profile {}/{}: {}", sp.securityPolicy, sp.securityMode, e.getMessage());
                 }
             }
@@ -309,7 +365,7 @@ public class ServerCommand {
                 fixture.server.productUri,
                 "OTFabric",
                 "opcua-interop-milo",
-                "0.28.0",
+                "0.29.0",
                 "1.2.0",
                 DateTime.now());
 
@@ -471,7 +527,7 @@ public class ServerCommand {
      * OpenSSL's -nodes flag produces PKCS#1 PEM; we convert via BouncyCastle if present,
      * or fall back to PKCS#8 parsing.
      */
-    private static PrivateKey loadPrivateKey(String path) throws Exception {
+    private static PrivateKey loadPrivateKey(String path, X509Certificate certificate) throws Exception {
         byte[] raw = Files.readAllBytes(Paths.get(path));
         String pem = new String(raw).trim();
 
@@ -482,7 +538,8 @@ public class ServerCommand {
                     .replaceAll("-----END PRIVATE KEY-----", "")
                     .replaceAll("\\s+", "");
             byte[] der = Base64.getDecoder().decode(b64);
-            return KeyFactory.getInstance("RSA").generatePrivate(new PKCS8EncodedKeySpec(der));
+            return KeyFactory.getInstance(certificate.getPublicKey().getAlgorithm())
+                    .generatePrivate(new PKCS8EncodedKeySpec(der));
         }
 
         // PKCS#1 RSA PEM — wrap in PKCS#8 envelope
@@ -555,6 +612,8 @@ public class ServerCommand {
             case "Aes128_Sha256_RsaOaep": return SecurityPolicy.Aes128_Sha256_RsaOaep;
             case "Aes256_Sha256_RsaPss":  return SecurityPolicy.Aes256_Sha256_RsaPss;
             case "None":               return SecurityPolicy.None;
+            case "ECC_nistP256_AesGcm":     return SecurityPolicy.ECC_nistP256_AesGcm;
+            case "ECC_nistP256_ChaChaPoly": return SecurityPolicy.ECC_nistP256_ChaChaPoly;
             default:
                 throw new IllegalArgumentException("not offered by this adapter");
         }
@@ -566,6 +625,24 @@ public class ServerCommand {
             case "Sign":            return MessageSecurityMode.Sign;
             case "SignAndEncrypt":  return MessageSecurityMode.SignAndEncrypt;
             default:                return MessageSecurityMode.None;
+        }
+    }
+
+    /** The ECC policies this adapter offers, with the directory of their certificate below --ecc-dir. */
+    private static final Map<String, String> ECC_POLICIES = Map.of(
+            "ECC_nistP256_AesGcm", "ecc-nistp256",
+            "ECC_nistP256_ChaChaPoly", "ecc-nistp256");
+
+    private record EccIdentity(X509Certificate certificate, KeyPair keyPair) {}
+
+    /** Copies the files of a directory, if there is one, to another one. */
+    private static void copyFiles(Path from, Path to) throws IOException {
+        Files.createDirectories(to);
+        if (!Files.isDirectory(from)) return;
+        try (var files = Files.list(from)) {
+            for (Path f : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
+                Files.copy(f, to.resolve(f.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+            }
         }
     }
 }

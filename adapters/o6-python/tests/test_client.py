@@ -65,7 +65,7 @@ class CapabilitiesTest(unittest.TestCase):
         self.assertEqual(caps["adapter"]["name"], "o6-python")
         self.assertFalse(caps["pubsub"]["supported"])
         self.assertNotIn("upstream", caps)  # an independent engine
-        for undeclared in ("percent-deadband", "history-events", "lds", "mdns", "ecc-security", "pubsub", "alarms"):
+        for undeclared in ("history-events", "lds", "mdns", "ecc-security", "pubsub", "alarms"):
             self.assertNotIn(undeclared, caps["serverFeatures"])
 
 

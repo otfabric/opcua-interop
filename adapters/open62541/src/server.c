@@ -791,7 +791,16 @@ static UA_ByteString load_cert_file(const char *path) {
 /* Load all *.crt / *.der files from a directory as DER byte-strings.
  * Returns a heap-allocated array via *out; caller must UA_ByteString_clear
  * each element and then free the array.  *count is set on success. */
-static UA_ByteString *load_trust_dir(const char *dir_path, size_t *count) {
+static UA_Boolean is_pki_file(const char *name, UA_Boolean crls) {
+    size_t l = strlen(name);
+    if (l <= 4) return UA_FALSE;
+    const char *ext = name + l - 4;
+    return crls ? strcmp(ext, ".crl") == 0
+                : strcmp(ext, ".crt") == 0 || strcmp(ext, ".der") == 0;
+}
+
+/* The certificates (*.crt, *.der) or revocation lists (*.crl) of a directory. */
+static UA_ByteString *load_pki_dir(const char *dir_path, UA_Boolean crls, size_t *count) {
     *count = 0;
     if (!dir_path || !*dir_path) return NULL;
 
@@ -803,9 +812,7 @@ static UA_ByteString *load_trust_dir(const char *dir_path, size_t *count) {
     struct dirent *ent;
     while ((ent = readdir(d)) != NULL) {
         const char *n = ent->d_name;
-        size_t l = strlen(n);
-        if (l > 4 && (strcmp(n + l - 4, ".crt") == 0 ||
-                       strcmp(n + l - 4, ".der") == 0))
+        if (is_pki_file(n, crls))
             cap++;
     }
 
@@ -819,13 +826,11 @@ static UA_ByteString *load_trust_dir(const char *dir_path, size_t *count) {
     char path_buf[1024];
     while ((ent = readdir(d)) != NULL && n_filled < cap) {
         const char *nm = ent->d_name;
-        size_t l = strlen(nm);
-        if (l > 4 && (strcmp(nm + l - 4, ".crt") == 0 ||
-                       strcmp(nm + l - 4, ".der") == 0)) {
+        if (is_pki_file(nm, crls)) {
             snprintf(path_buf, sizeof(path_buf), "%s/%s", dir_path, nm);
             arr[n_filled] = load_cert_file(path_buf);
             if (arr[n_filled].length > 0) {
-                fprintf(stderr, "[open62541] info: trust: loaded %s\n", path_buf);
+                fprintf(stderr, "[open62541] info: pki: loaded %s\n", path_buf);
                 n_filled++;
             }
         }
@@ -833,6 +838,39 @@ static UA_ByteString *load_trust_dir(const char *dir_path, size_t *count) {
     closedir(d);
     *count = n_filled;
     return arr;
+}
+
+static void free_pki_list(UA_ByteString *list, size_t count) {
+    for (size_t i = 0; i < count; i++)
+        UA_ByteString_clear(&list[i]);
+    free(list);
+}
+
+/* The issuer certificates and the revocation lists below --pki-dir: issuers/certs,
+ * trusted/crl and issuers/crl (CONTAINER_CONTRACT.md §11). */
+static void load_issuers_and_crls(const char *pki_dir, UA_ByteString **issuers, size_t *n_issuers,
+                                  UA_ByteString **crls, size_t *n_crls) {
+    char dir[1024];
+    snprintf(dir, sizeof(dir), "%s/issuers/certs", pki_dir);
+    *issuers = load_pki_dir(dir, UA_FALSE, n_issuers);
+    snprintf(dir, sizeof(dir), "%s/trusted/crl", pki_dir);
+    *crls = load_pki_dir(dir, UA_TRUE, n_crls);
+    size_t n_more = 0;
+    snprintf(dir, sizeof(dir), "%s/issuers/crl", pki_dir);
+    UA_ByteString *more = load_pki_dir(dir, UA_TRUE, &n_more);
+    if (n_more == 0) {
+        free(more);
+        return;
+    }
+    UA_ByteString *all = (UA_ByteString *)realloc(*crls, (*n_crls + n_more) * sizeof(UA_ByteString));
+    if (!all) {
+        free_pki_list(more, n_more);
+        return;
+    }
+    memcpy(all + *n_crls, more, n_more * sizeof(UA_ByteString));
+    free(more); /* the strings moved to all */
+    *crls = all;
+    *n_crls += n_more;
 }
 
 #endif /* UA_ENABLE_ENCRYPTION */
@@ -1462,14 +1500,20 @@ int server_run(const ServerArgs *args) {
                                ? args->pkiDir : "/run/opcua-interop/pki";
         snprintf(trust_dir, sizeof(trust_dir), "%s/trusted/certs", pki_dir);
         size_t trust_count = 0;
-        UA_ByteString *trust_list = load_trust_dir(trust_dir, &trust_count);
+        UA_ByteString *trust_list = load_pki_dir(trust_dir, UA_FALSE, &trust_count);
+
+        UA_ByteString *issuer_list = NULL, *crl_list = NULL;
+        size_t issuer_count = 0, crl_count = 0;
+        load_issuers_and_crls(pki_dir, &issuer_list, &issuer_count, &crl_list, &crl_count);
 
         UA_StatusCode cfgSc = UA_ServerConfig_setDefaultWithSecurityPolicies(
             &cfg_val, (UA_UInt16)bind_port,
             &cert, &key,
             trust_list, trust_count,
-            NULL, 0,
-            NULL, 0);
+            issuer_list, issuer_count,
+            crl_list, crl_count);
+        free_pki_list(issuer_list, issuer_count);
+        free_pki_list(crl_list, crl_count);
 
 #ifdef UA_ENABLE_DISCOVERY
         /* Kept for --register-with (registration_config). */

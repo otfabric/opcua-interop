@@ -1350,6 +1350,66 @@ async def cmd_republish(args: Args, r: Result) -> int:
         await conn.close()
 
 
+def _message_json(nm: ua.NotificationMessage) -> dict:
+    """A NotificationMessage as asyncua decoded it: its data changes in order."""
+    item: dict = {"sequenceNumber": int(nm.SequenceNumber or 0), "values": []}
+    if ts_present(nm.PublishTime):
+        item["publishTime"] = fmt_datetime(nm.PublishTime)
+    for nd in nm.NotificationData or []:
+        if isinstance(nd, ua.DataChangeNotification):
+            for mi in nd.MonitoredItems or []:
+                item["values"].append({"clientHandle": int(mi.ClientHandle), "dataValue": _dv_item(mi.Value)})
+    return item
+
+
+async def _republish_all(conn: Conn, sid: int, numbers: list[int]) -> tuple[list[dict], int]:
+    """Republish of every sequence number, and the first status that is not Good."""
+    out, bad = [], 0
+    for n in numbers:
+        item: dict = {}
+        code = 0
+        try:
+            item = _message_json(await conn.session.republish(sid, n))
+        except UaStatusCodeError as e:
+            code = e.code
+        item["retransmitSequenceNumber"] = n
+        item["statusCode"] = status_json(code)
+        out.append(item)
+        bad = bad or code
+    return out, bad
+
+
+async def _collect_transferred(conn: Conn, transferred: dict[int, dict], want: int, timeout_ms: int) -> bool:
+    """Publish in the session that took the subscriptions over until `want` values
+    have arrived; False when the time is up."""
+    for item in transferred.values():
+        item["notifications"] = []
+    deadline = time.monotonic() + timeout_ms / 1000.0
+    acks: list[ua.SubscriptionAcknowledgement] = []
+    got = 0
+    while got < want:
+        left = deadline - time.monotonic()
+        if left <= 0:
+            return False
+        try:
+            resp = await asyncio.wait_for(conn.session.publish(acks), left)
+        except asyncio.TimeoutError:
+            return False
+        resp.ResponseHeader.ServiceResult.check()
+        acks = []
+        res = resp.Parameters
+        nm = res.NotificationMessage
+        if not nm.NotificationData:
+            continue  # keep-alive
+        acks = [ua.SubscriptionAcknowledgement(SubscriptionId=res.SubscriptionId, SequenceNumber=nm.SequenceNumber)]
+        item = transferred.get(int(res.SubscriptionId))
+        if item is not None:
+            message = _message_json(nm)
+            item["notifications"].append(message)
+            got += len(message["values"])
+    return True
+
+
 async def cmd_transfer_subscriptions(args: Args, r: Result) -> int:
     ids = args.all("--subscription-id")
     if not ids:
@@ -1358,6 +1418,9 @@ async def cmd_transfer_subscriptions(args: Args, r: Result) -> int:
         sids = [int(s) for s in ids]
     except ValueError:
         raise InputError("--subscription-id must be an integer")
+    republish = args.bool("--republish-available", False)
+    want = args.int("--notifications", 0)
+    timeout_ms = args.int("--timeout-ms", 10000)
     conn = Conn(args)
     await conn.connect()
     try:
@@ -1371,11 +1434,28 @@ async def cmd_transfer_subscriptions(args: Args, r: Result) -> int:
             r.success = False
             return 4
         ok = True
+        transferred: dict[int, dict] = {}
         for sid, tr in zip(sids, res or []):
             sc = tr.StatusCode or ua.StatusCode()
+            item = {"subscriptionId": sid, "statusCode": status_json(sc), "availableSequenceNumbers": [int(x) for x in tr.AvailableSequenceNumbers or []]}
+            r.add(item)
             if not is_good(sc):
                 ok = False
-            r.add({"subscriptionId": sid, "statusCode": status_json(sc), "availableSequenceNumbers": [int(x) for x in tr.AvailableSequenceNumbers or []]})
+                continue
+            transferred[sid] = item
+            if republish:
+                item["republished"], bad = await _republish_all(conn, sid, item["availableSequenceNumbers"])
+                if bad:
+                    ok = False
+                    r.set_service(bad)
+        if want > 0 and transferred:
+            try:
+                if not await _collect_transferred(conn, transferred, want, timeout_ms):
+                    r.set_service(BAD_TIMEOUT).fail("timeout", "timeout waiting for notifications of the transferred subscriptions")
+                    return 7
+            except UaStatusCodeError as e:
+                r.set_service(e.code).fail("service", f"Publish: {e}")
+                return 4
         r.success = ok
         return 0 if ok else 4
     finally:

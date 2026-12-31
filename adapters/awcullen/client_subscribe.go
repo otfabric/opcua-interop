@@ -527,8 +527,12 @@ func transferCommand(fs *flag.FlagSet) command {
 	var args repeated
 	fs.Var(&args, "subscription-id", "subscription, repeatable")
 	initial := fs.Bool("send-initial-values", false, "SendInitialValues")
+	republish := fs.Bool("republish-available", false, "Republish every sequence number the TransferResult lists")
+	want := fs.Int("notifications", 0, "values to wait for after the transfer")
+	timeoutMS := fs.Int64("timeout-ms", 10000, "time for the values of --notifications")
 	var ids []uint32
 	return command{
+		budget: func() time.Duration { return millis(*timeoutMS) },
 		validate: func() error {
 			for _, arg := range args {
 				v, err := parseLiteral("UInt32", arg)
@@ -551,18 +555,101 @@ func transferCommand(fs *flag.FlagSet) command {
 				return countMismatch("TransferSubscriptions", len(resp.Results), len(ids))
 			}
 			results := make([]any, len(ids))
+			transferred := map[uint32]map[string]any{}
 			bad := ua.Good
 			for i, r := range resp.Results {
 				numbers := r.AvailableSequenceNumbers
 				if numbers == nil {
 					numbers = []uint32{}
 				}
-				results[i] = map[string]any{"subscriptionId": ids[i], "statusCode": statusOf(r.StatusCode), "availableSequenceNumbers": numbers}
+				result := map[string]any{"subscriptionId": ids[i], "statusCode": statusOf(r.StatusCode), "availableSequenceNumbers": numbers}
+				results[i] = result
+				status := r.StatusCode
+				if isGood(status) {
+					transferred[ids[i]] = result
+					if *republish {
+						result["republished"], status = republishAll(ctx, c, ids[i], numbers)
+					}
+				}
 				if isGood(bad) {
-					bad = r.StatusCode
+					bad = status
+				}
+			}
+			if *want > 0 && len(transferred) > 0 {
+				if err := collectTransferred(ctx, c, transferred, *want, millis(*timeoutMS)); err != nil {
+					if errors.Is(err, context.DeadlineExceeded) {
+						return withResults(failure(exitTimeout, "timeout", "timeout waiting for notifications of the transferred subscriptions", ua.BadTimeout), results)
+					}
+					return withResults(classify(err), results)
 				}
 			}
 			return itemsEnd(bad, results)
 		},
 	}
+}
+
+// messageJSON is a NotificationMessage as the stack decoded it.
+func messageJSON(m ua.NotificationMessage) map[string]any {
+	values := []any{}
+	for _, item := range dataChanges(m.NotificationData) {
+		values = append(values, map[string]any{"clientHandle": item.ClientHandle, "dataValue": dataValueJSON(item.Value)})
+	}
+	r := map[string]any{"sequenceNumber": m.SequenceNumber, "values": values}
+	if !isNullTime(m.PublishTime) {
+		r["publishTime"] = timeString(m.PublishTime)
+	}
+	return r
+}
+
+// republishAll asks for the messages the server kept, and returns the first status that
+// is not Good.
+func republishAll(ctx context.Context, c *client.Client, id uint32, numbers []uint32) ([]any, ua.StatusCode) {
+	out, bad := []any{}, ua.Good
+	for _, n := range numbers {
+		entry := map[string]any{}
+		status := ua.Good
+		resp, err := c.Republish(ctx, &ua.RepublishRequest{SubscriptionID: id, RetransmitSequenceNumber: n})
+		if err != nil {
+			status = classify(err).status
+		} else {
+			entry = messageJSON(resp.NotificationMessage)
+		}
+		entry["retransmitSequenceNumber"], entry["statusCode"] = n, statusOf(status)
+		out = append(out, entry)
+		if isGood(bad) {
+			bad = status
+		}
+	}
+	return out, bad
+}
+
+// collectTransferred publishes in the session that took the subscriptions over until want
+// values have arrived; each message is added to the result of its subscription.
+func collectTransferred(ctx context.Context, c *client.Client, transferred map[uint32]map[string]any, want int, timeout time.Duration) error {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	for _, r := range transferred {
+		r["notifications"] = []any{}
+	}
+	var acks []ua.SubscriptionAcknowledgement
+	for got := 0; got < want; {
+		resp, err := c.Publish(ctx, &ua.PublishRequest{RequestHeader: ua.RequestHeader{TimeoutHint: publishTimeoutHint}, SubscriptionAcknowledgements: acks})
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		if err != nil {
+			return err
+		}
+		acks = nil
+		m := resp.NotificationMessage
+		if len(m.NotificationData) == 0 {
+			continue // keep-alive
+		}
+		acks = []ua.SubscriptionAcknowledgement{{SubscriptionID: resp.SubscriptionID, SequenceNumber: m.SequenceNumber}}
+		if r, ok := transferred[resp.SubscriptionID]; ok {
+			r["notifications"] = append(r["notifications"].([]any), messageJSON(m))
+			got += len(dataChanges(m.NotificationData))
+		}
+	}
+	return nil
 }

@@ -48,9 +48,8 @@ def capabilities() -> dict:
             "register-server2",
             "x509-user-token",
         ],
-        # deadband: open62541's DataChangeFilter. Not percent-deadband: o6 builds
-        # open62541 without UA_ENABLE_DA, which answers a percent deadband with
-        # BadMonitoredItemFilterUnsupported.
+        # deadband, percent-deadband: open62541's DataChangeFilter. The bundled core takes
+        # the band from the EURange Property (src/server/ua_services_monitoreditem.c).
         # reverse-connect: Server.addReverseConnect. register-with: Server.registerDiscovery.
         # node-management: AddNodes / DeleteNodes of open62541 (permitted to every session).
         # push-management: Server.enablePushManagement (with --certificate).
@@ -59,6 +58,7 @@ def capabilities() -> dict:
         # history), ECC, transports other than opc.tcp.
         "serverFeatures": [
             "deadband",
+            "percent-deadband",
             "reverse-connect",
             "register-with",
             "node-management",

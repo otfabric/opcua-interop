@@ -76,7 +76,7 @@ prepare_pki() {
         log "Generating test PKI..."
         "${LIB_ROOT}/certs/generate.sh" >/dev/null 2>&1
     else
-        if [[ ! -f "${pki}/open62541-server/ecc-nistp256/cert.crt" ]]; then
+        if [[ ! -f "${pki}/milo-server/ecc-nistp256/cert.crt" ]]; then
             log "Adding ECC certificates to the test PKI..."
             "${LIB_ROOT}/certs/generate.sh" --add-ecc >/dev/null 2>&1
         fi

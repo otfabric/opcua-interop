@@ -144,14 +144,39 @@ func dataValues(data ua.ExtensionObject) ([]any, error) {
 	if data == nil {
 		return values, nil
 	}
-	history, ok := data.(ua.HistoryData)
-	if !ok {
+	switch history := data.(type) {
+	case ua.HistoryData:
+		for _, dv := range history.DataValues {
+			values = append(values, dataValueJSON(dv))
+		}
+	case ua.HistoryModifiedData:
+		if len(history.ModificationInfos) != len(history.DataValues) {
+			return nil, fmt.Errorf("HistoryModifiedData with %d values and %d ModificationInfos", len(history.DataValues), len(history.ModificationInfos))
+		}
+		for i, dv := range history.DataValues {
+			value, info := dataValueJSON(dv), history.ModificationInfos[i]
+			value["modification"] = map[string]any{
+				"modificationTime": timeString(info.ModificationTime), "updateType": int(info.UpdateType), "userName": info.UserName,
+			}
+			values = append(values, value)
+		}
+	default:
 		return nil, fmt.Errorf("HistoryData of type %T", data)
 	}
-	for _, dv := range history.DataValues {
-		values = append(values, dataValueJSON(dv))
-	}
 	return values, nil
+}
+
+// requestTimes are the --at-time flags.
+func requestTimes(flags []string) ([]time.Time, error) {
+	times := make([]time.Time, len(flags))
+	for i, s := range flags {
+		t, err := time.Parse(time.RFC3339Nano, s)
+		if err != nil {
+			return nil, fmt.Errorf("--at-time: %w", err)
+		}
+		times[i] = t
+	}
+	return times, nil
 }
 
 // historyFlags are the flags history-read and history-read-events share.
@@ -219,8 +244,15 @@ func (f *historyFlags) read(ctx context.Context, h *historyReader, maxPages int)
 func historyReadCommand(fs *flag.FlagSet) command {
 	node := fs.String("node", "", "node to read")
 	bounds := fs.Bool("return-bounds", false, "ReturnBounds")
+	modified := fs.Bool("modified", false, "IsReadModified")
+	simple := fs.Bool("use-simple-bounds", false, "UseSimpleBounds of --at-time")
+	aggregate := fs.String("aggregate", "", "AggregateType: ReadProcessedDetails")
+	interval := fs.Float64("processing-interval-ms", 0, "ProcessingInterval of --aggregate")
+	var atTimes repeated
+	fs.Var(&atTimes, "at-time", "a time of ReadAtTimeDetails, repeatable")
 	flags := defineHistoryFlags(fs)
-	var ref nodeRef
+	var ref, aggregateRef nodeRef
+	var times []time.Time
 	return command{
 		validate: func() (err error) {
 			if *flags.scenario == "continue" && *flags.numValues == 0 {
@@ -228,6 +260,23 @@ func historyReadCommand(fs *flag.FlagSet) command {
 			}
 			if err := flags.validate(); err != nil {
 				return err
+			}
+			kinds := 0
+			for _, set := range []bool{*modified, len(atTimes) > 0, *aggregate != ""} {
+				if set {
+					kinds++
+				}
+			}
+			if kinds > 1 {
+				return errors.New("--modified, --at-time and --aggregate exclude each other")
+			}
+			if times, err = requestTimes(atTimes); err != nil {
+				return err
+			}
+			if *aggregate != "" {
+				if aggregateRef, err = parseNodeRef(*aggregate); err != nil {
+					return err
+				}
 			}
 			ref, err = parseNodeRef(*node)
 			return err
@@ -237,7 +286,24 @@ func historyReadCommand(fs *flag.FlagSet) command {
 			if failed != nil {
 				return *failed
 			}
-			details := ua.ReadRawModifiedDetails{StartTime: flags.startTime, EndTime: flags.endTime, NumValuesPerNode: uint32(*flags.numValues), ReturnBounds: *bounds}
+			var details ua.ExtensionObject
+			switch {
+			case len(times) > 0:
+				details = ua.ReadAtTimeDetails{ReqTimes: times, UseSimpleBounds: *simple}
+			case *aggregate != "":
+				aggregateID, failed := resolve(ctx, c, aggregateRef)
+				if failed != nil {
+					return *failed
+				}
+				details = ua.ReadProcessedDetails{
+					StartTime: flags.startTime, EndTime: flags.endTime, ProcessingInterval: *interval, AggregateType: []ua.NodeID{aggregateID},
+					AggregateConfiguration: ua.AggregateConfiguration{UseServerCapabilitiesDefaults: true},
+				}
+			default:
+				details = ua.ReadRawModifiedDetails{
+					IsReadModified: *modified, StartTime: flags.startTime, EndTime: flags.endTime, NumValuesPerNode: uint32(*flags.numValues), ReturnBounds: *bounds,
+				}
+			}
 			result, status, err := flags.read(ctx, &historyReader{c: c, details: details, nodeID: nodeID, items: dataValues, itemsKey: "values"}, 64)
 			if err != nil {
 				return classify(err)
@@ -516,22 +582,113 @@ func historyUpdateEventsCommand(fs *flag.FlagSet) command {
 					NodeID: nodeID, PerformInsertReplace: performTypes[*perform], Filter: ua.EventFilter{SelectClauses: clauses}, EventData: data,
 				}
 			}
-			resp, err := c.HistoryUpdate(ctx, &ua.HistoryUpdateRequest{HistoryUpdateDetails: []ua.ExtensionObject{details}})
-			if err != nil {
-				return classify(err)
-			}
-			if len(resp.Results) != 1 {
-				return countMismatch("HistoryUpdate", len(resp.Results), 1)
-			}
-			r := resp.Results[0]
-			operations := make([]any, len(r.OperationResults))
-			for i, status := range r.OperationResults {
-				operations[i] = statusOf(status)
-			}
-			return historyEnd(r.StatusCode, []any{map[string]any{
-				"nodeId": nodeIDString(nodeID), "performUpdateType": strings.ToUpper((*perform)[:1]) + (*perform)[1:],
-				"statusCode": statusOf(r.StatusCode), "operationResults": operations,
-			}})
+			return historyUpdate(ctx, c, nodeID, *perform, details)
 		},
 	}
+}
+
+// historyValue is a --value of history-update-data: <literal>@<source timestamp>.
+func historyValue(typ, s string) (ua.DataValue, error) {
+	at := strings.LastIndex(s, "@")
+	if at < 0 {
+		return ua.DataValue{}, errors.New("--value: want <literal>@<source timestamp>")
+	}
+	t, err := time.Parse(time.RFC3339Nano, s[at+1:])
+	if err != nil {
+		return ua.DataValue{}, fmt.Errorf("--value: %w", err)
+	}
+	v, err := parseLiteral(typ, s[:at])
+	if err != nil {
+		return ua.DataValue{}, fmt.Errorf("--value: %w", err)
+	}
+	return ua.DataValue{Value: v, SourceTimestamp: t}, nil
+}
+
+func historyUpdateDataCommand(fs *flag.FlagSet) command {
+	node := fs.String("node", "", "historizing variable")
+	perform := fs.String("perform", "", "insert, replace, update or delete")
+	typ := fs.String("type", "Double", "type of the values")
+	start := fs.String("start", "", "StartTime of a delete")
+	end := fs.String("end", "", "EndTime of a delete")
+	modified := fs.Bool("modified", false, "IsDeleteModified")
+	var literals, atTimes repeated
+	fs.Var(&literals, "value", "<literal>@<source timestamp>, repeatable")
+	fs.Var(&atTimes, "at-time", "a time of DeleteAtTimeDetails, repeatable")
+	var ref nodeRef
+	var values []ua.DataValue
+	var times []time.Time
+	var startTime, endTime time.Time
+	return command{
+		validate: func() (err error) {
+			if ref, err = parseNodeRef(*node); err != nil {
+				return err
+			}
+			if *perform == "delete" {
+				if times, err = requestTimes(atTimes); err != nil || len(times) > 0 {
+					return err
+				}
+				if *start == "" || *end == "" {
+					return errors.New("--perform delete needs --at-time, or --start and --end")
+				}
+				if startTime, err = historyTime(*start); err != nil {
+					return fmt.Errorf("--start: %w", err)
+				}
+				if endTime, err = historyTime(*end); err != nil {
+					return fmt.Errorf("--end: %w", err)
+				}
+				return nil
+			}
+			if _, ok := performTypes[*perform]; !ok {
+				return errors.New("--perform: " + *perform)
+			}
+			if len(literals) == 0 {
+				return errors.New("--perform " + *perform + " needs --value")
+			}
+			for _, s := range literals {
+				v, err := historyValue(*typ, s)
+				if err != nil {
+					return err
+				}
+				values = append(values, v)
+			}
+			return nil
+		},
+		run: func(ctx context.Context, c *client.Client) outcome {
+			nodeID, failed := resolve(ctx, c, ref)
+			if failed != nil {
+				return *failed
+			}
+			var details ua.ExtensionObject
+			switch {
+			case *perform != "delete":
+				details = ua.UpdateDataDetails{NodeID: nodeID, PerformInsertReplace: performTypes[*perform], UpdateValues: values}
+			case len(times) > 0:
+				details = ua.DeleteAtTimeDetails{NodeID: nodeID, ReqTimes: times}
+			default:
+				details = ua.DeleteRawModifiedDetails{NodeID: nodeID, IsDeleteModified: *modified, StartTime: startTime, EndTime: endTime}
+			}
+			return historyUpdate(ctx, c, nodeID, *perform, details)
+		},
+	}
+}
+
+// historyUpdate sends one HistoryUpdateDetails; its result is that of
+// history-update-events and history-update-data (§4).
+func historyUpdate(ctx context.Context, c *client.Client, nodeID ua.NodeID, perform string, details ua.ExtensionObject) outcome {
+	resp, err := c.HistoryUpdate(ctx, &ua.HistoryUpdateRequest{HistoryUpdateDetails: []ua.ExtensionObject{details}})
+	if err != nil {
+		return classify(err)
+	}
+	if len(resp.Results) != 1 {
+		return countMismatch("HistoryUpdate", len(resp.Results), 1)
+	}
+	r := resp.Results[0]
+	operations := make([]any, len(r.OperationResults))
+	for i, status := range r.OperationResults {
+		operations[i] = statusOf(status)
+	}
+	return historyEnd(r.StatusCode, []any{map[string]any{
+		"nodeId": nodeIDString(nodeID), "performUpdateType": strings.ToUpper(perform[:1]) + perform[1:],
+		"statusCode": statusOf(r.StatusCode), "operationResults": operations,
+	}})
 }

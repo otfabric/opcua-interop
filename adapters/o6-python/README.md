@@ -2,7 +2,7 @@
 
 [o6-python](https://github.com/o6-automation/o6-python-agpl) by o6 Automation
 GmbH, **3.1.2**, AGPL edition, built from source, on CPython **3.15.0**
-(`python:3.15.0-slim-trixie`, pinned by digest). Adapter version **0.28.0**,
+(`python:3.15.0-slim-trixie`, pinned by digest). Adapter version **0.29.0**,
 image `ghcr.io/otfabric/opcua-interop-o6-python`. It implements the CLI
 contract of `docs/CONTAINER_CONTRACT.md` (`server`, `client <subcmd>`,
 `print-capabilities`, `validate-fixture`, `test`); result envelopes carry
@@ -161,7 +161,6 @@ has no timeout of its own.
 | `--lds`, `--lds-cleanup-timeout`, `--mdns-name`, `--mdns-capability` | the adapter does not run o6 as an LDS or announce it over mDNS |
 | `--auditing` | auditing is not turned on |
 | ECC policies; `--ecc-dir` (ignored with a warning) | the adapter configures the RSA policies only |
-| `percent-deadband` (server) | open62541 core: o6 builds open62541 without `UA_ENABLE_DA`, which answers a percent deadband with `BadMonitoredItemFilterUnsupported` |
 | `--reverse-connect-interval-ms` (accepted, warns) | o6 exposes no reconnect interval; open62541's default applies |
 
 ## Findings
@@ -177,7 +176,7 @@ layer**. Deviations that a harness case shows are in
 | 2 | `UA_ClientConfig_setAuthenticationCert` copies the user certificate into the X509IdentityToken as given but builds its authentication SecurityPolicies from the decoded certificate, then finds the policy for the token by comparing the two (`src/client/ua_client_connect.c`, `getAuthSecurityPolicy`). With a PEM file no policy matches and ActivateSession is never sent (`BadIdentityTokenRejected`, "SecurityPolicy … is not available") | open62541 core | the adapter passes DER |
 | 3 | The trust list given to the server is kept byte for byte: PEM files would come back as PEM in the push TrustList, which Part 12 defines as DER | open62541 core | the adapter passes DER |
 | 4 | The null ServerNonce of async-opcua's ActivateSession on a None/None channel is refused ("Session cannot be activated with a nonce that is too short"), as with the open62541 client | open62541 core (correct per Part 4; the deviation is async-opcua's) | known deviation `async-opcua-null-session-nonce-o6-python` |
-| 5 | Percent deadband: `BadMonitoredItemFilterUnsupported` | open62541 core (build option) | not declared |
+| 5 | Percent deadband: refused with `BadMonitoredItemFilterUnsupported` by the core of earlier o6 releases (build option `UA_ENABLE_DA`, off). The core at `7a932c1d` has no such option and takes the band from the EURange (`src/server/ua_services_monitoreditem.c`) | open62541 core | declared since adapter 0.29.0 |
 | 6 | The DisplayName is per locale (see above) | open62541 core | the adapter writes the empty locale |
 | 7 | `Client.startReverseConnect` blocks without a timeout | o6 Python layer | the adapter runs it in a thread |
 | 8 | `serverUrls` are both the listen sockets and the advertised URLs, and `applicationDescription` cannot be changed while the server runs | o6 Python layer | the adapter binds every interface and sets the advertised DiscoveryUrl before start |

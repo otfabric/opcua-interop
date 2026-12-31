@@ -173,3 +173,16 @@ updates:
       day: "monday"
     labels:
       - "dependencies"
+
+  # The version of go-opcua is the input of the own-go-opcua workflow, which
+  # builds the image after a release of go-opcua; Dependabot keeps the other Go
+  # modules of the program current.
+  - package-ecosystem: "gomod"
+    directory: "/own/go-opcua"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+    labels:
+      - "dependencies"
+    ignore:
+      - dependency-name: "github.com/otfabric/go-opcua"

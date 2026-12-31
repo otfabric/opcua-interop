@@ -517,38 +517,44 @@ final class HistoryEventsCommand {
                 EventFilter filter = new EventFilter(clauses, new ContentFilter(new ContentFilterElement[0]));
                 det = ExtensionObject.encode(enc, new UpdateEventDetails(id, perform, filter, data));
             }
-            HistoryUpdateResponse resp = (HistoryUpdateResponse) client.sendRequest(new HistoryUpdateRequest(
-                ClientCommand.newRequestHeader(client, rto), new ExtensionObject[]{ det }));
-            StatusCode svc = resp.getResponseHeader().getServiceResult();
-            StatusCode item = StatusCode.GOOD;
-            List<Map<String, Object>> opResults = new ArrayList<>();
-            HistoryUpdateResult[] rs = resp.getResults();
-            if (svc.isGood()) {
-                if (rs != null && rs.length > 0) {
-                    item = rs[0].getStatusCode() != null ? rs[0].getStatusCode() : StatusCode.GOOD;
-                    if (rs[0].getOperationResults() != null) {
-                        for (StatusCode sc : rs[0].getOperationResults()) opResults.add(ResultBuilder.statusCodeJson(sc));
-                    }
-                } else {
-                    item = new StatusCode(org.eclipse.milo.opcua.stack.core.StatusCodes.Bad_UnexpectedError);
-                }
-            }
-            boolean ok = svc.isGood() && item.isGood();
-            ResultBuilder rb = new ResultBuilder(op).success(ok).serviceResult(svc.isGood() ? item : svc);
-            if (svc.isGood()) {
-                // A service fault has no result item (results: []).
-                Map<String, Object> r = new LinkedHashMap<>();
-                r.put("nodeId", ResultBuilder.nodeIdToString(id));
-                r.put("performUpdateType", performName(perform));
-                r.put("statusCode", ResultBuilder.statusCodeJson(item));
-                r.put("operationResults", opResults);
-                rb.addResult(r);
-            }
-            if (!ok) rb.error("service", "HistoryUpdate returned a Bad status");
-            System.out.println(rb.toJson());
-            return ok ? 0 : 4;
+            return sendUpdate(op, client, rto, id, performName(perform), det);
         } finally {
             ClientCommand.safeDisconnect(client, dto);
         }
+    }
+
+    /** Sends one HistoryUpdateDetails and prints its HistoryUpdateResult (events and data). */
+    static int sendUpdate(String op, OpcUaClient client, long rto, NodeId id, String performed,
+                          ExtensionObject det) throws Exception {
+        HistoryUpdateResponse resp = (HistoryUpdateResponse) client.sendRequest(new HistoryUpdateRequest(
+            ClientCommand.newRequestHeader(client, rto), new ExtensionObject[]{ det }));
+        StatusCode svc = resp.getResponseHeader().getServiceResult();
+        StatusCode item = StatusCode.GOOD;
+        List<Map<String, Object>> opResults = new ArrayList<>();
+        HistoryUpdateResult[] rs = resp.getResults();
+        if (svc.isGood()) {
+            if (rs != null && rs.length > 0) {
+                item = rs[0].getStatusCode() != null ? rs[0].getStatusCode() : StatusCode.GOOD;
+                if (rs[0].getOperationResults() != null) {
+                    for (StatusCode sc : rs[0].getOperationResults()) opResults.add(ResultBuilder.statusCodeJson(sc));
+                }
+            } else {
+                item = new StatusCode(org.eclipse.milo.opcua.stack.core.StatusCodes.Bad_UnexpectedError);
+            }
+        }
+        boolean ok = svc.isGood() && item.isGood();
+        ResultBuilder rb = new ResultBuilder(op).success(ok).serviceResult(svc.isGood() ? item : svc);
+        if (svc.isGood()) {
+            // A service fault has no result item (results: []).
+            Map<String, Object> r = new LinkedHashMap<>();
+            r.put("nodeId", ResultBuilder.nodeIdToString(id));
+            r.put("performUpdateType", performed);
+            r.put("statusCode", ResultBuilder.statusCodeJson(item));
+            r.put("operationResults", opResults);
+            rb.addResult(r);
+        }
+        if (!ok) rb.error("service", "HistoryUpdate returned a Bad status");
+        System.out.println(rb.toJson());
+        return ok ? 0 : 4;
     }
 }

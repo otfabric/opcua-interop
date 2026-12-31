@@ -85,6 +85,37 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.29.0
+
+**Date:** 2026-12-31
+**Previous release:** v0.28.0
+
+### Added
+
+- `history-read --modified`, `--at-time`, `--aggregate` and the client operation `history-update-data` (insert, replace, update, delete of a range or of times), client feature `history-data`, in the Milo and awcullen adapters.
+- `transfer-subscriptions --republish-available true` and `--notifications <n>` (with `--timeout-ms <n>`), client feature `transfer-recovery`: in the session that took the subscription over, the stack calls Republish (OPC 10000-4 §5.14.6) for each sequence number that the TransferResult (§5.14.7) lists, then Publish until `n` values have arrived. The result has the messages as the stack decoded them (`republished`, `notifications`), so a consumer can compare a retransmitted message with the one that was sent and see that the subscription goes on delivering. open62541, Milo, async-opcua, UA-.NETStandard, node-opcua, asyncua and awcullen; the o6-python binding has no Republish or TransferSubscriptions call.
+- The o6-python server declares `percent-deadband`: the open62541 core that o6 3.1.2 bundles takes the band from the EURange Property.
+- The Milo adapter offers `ECC_nistP256_AesGcm` and `ECC_nistP256_ChaChaPoly` in both roles, the server with `--ecc-dir`; `certs/generate.sh` issues ECC certificates to `milo-server` and `milo-client`. Eclipse Milo 1.2.0 has the ECC policies that name their cipher and not those of 1.05 without one.
+- The open62541 and Milo servers use the issuer certificates and revocation lists of `--pki-dir` (`issuers/certs`, `issuers/crl`, and open62541 also `trusted/crl`), so that a certificate of an intermediate CA and a revoked one can be tested.
+- `read` of open62541, Milo and UA-.NETStandard reports the `serverTimestamp` it received, as the other adapters do; the contract documents `read --timestamps`.
+
+### Changed
+
+- `schemas/client-result.schema.json` and `schemas/capabilities.schema.json` accept the new operation, members and features. The contract stays at 1.2: the flags and members are additive, and nothing changes without them.
+- Dependencies of the async-opcua adapter: tokio 1.55.1, async-trait 0.1.95.
+- Policy pin 1.12.
+- CI checks the two Go modules (`adapters/awcullen`, `own/go-opcua`) for known vulnerabilities; Dependabot covers the second one too.
+
+### Fixed
+
+- The Milo adapter leaves out a timestamp that the server did not send; it reported 1601-01-01T00:00:00Z.
+- `adapters/async-opcua/README.md` no longer lists two deviations that async-opcua 0.20.1 does not have (a Write of a String to an Int32 variable, Browse of an unknown NodeId).
+- AGENTS.md names every reference stack; `scripts/check-versions.sh` compares the list with versions.yaml.
+
+The fixtures and the fixture schema (1.0) are unchanged. Every adapter reports version 0.29.0 (`make check-release VERSION=v0.29.0`).
+
+---
+
 ## v0.28.0
 
 **Date:** 2026-12-31

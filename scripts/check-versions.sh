@@ -41,6 +41,12 @@ done < <(awk '
     END { flush() }
 ' versions.yaml)
 
+# ---- AGENTS.md names every implementation (its list is read as the set of stacks) ----
+stacks=$(sed -nE 's/^Independent OPC UA reference stacks \(([^:)]+):.*/\1/p' AGENTS.md | tr -d ' ' | tr ',' '\n' | sort)
+implementations=$(awk '/^implementations:/ { on = 1; next } /^[a-z_]+:/ { on = 0 } on && /^  [a-z0-9-]+:$/ { sub(/:$/, "", $1); print $1 }' versions.yaml | sort)
+if [[ "${stacks}" == "${implementations}" ]]; then echo "ok   AGENTS.md names every implementation"
+else bad "AGENTS.md names the stacks $(tr '\n' ' ' <<<"${stacks}"), versions.yaml has $(tr '\n' ' ' <<<"${implementations}")"; fi
+
 # ---- every digest a build uses is listed, and every listed digest is used ----
 listed=$(sed -n '/^base_images:/,/^[a-z_]*:$/p' versions.yaml | grep -oE 'sha256:[0-9a-f]{64}' | sort -u)
 used=$(find adapters own -name Dockerfile -print0 | xargs -0 cat Makefile | grep -oE 'sha256:[0-9a-f]{64}' | sort -u)

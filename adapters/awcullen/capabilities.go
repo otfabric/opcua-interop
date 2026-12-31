@@ -36,7 +36,7 @@ func capabilities() map[string]any {
 		"transports":            []string{"opc.tcp"},
 		"encodings":             []string{"binary"},
 		"clientOperations":      slices.Sorted(maps.Keys(commands)),
-		"clientFeatures":        []string{"channel-lifetime", "deadband", "reverse-listen", "structured-values", "x509-user-token"},
+		"clientFeatures":        []string{"channel-lifetime", "deadband", "history-data", "reverse-listen", "structured-values", "transfer-recovery", "x509-user-token"},
 		// Not percent-deadband: the server accepts one without looking at an EURange and
 		// then reports every change.
 		"serverFeatures": []string{"deadband", "history-events", "reverse-connect", "x509-user-token"},

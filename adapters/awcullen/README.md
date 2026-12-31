@@ -2,7 +2,7 @@
 
 [awcullen/opcua](https://github.com/awcullen/opcua) **v1.5.0** (commit
 `e3c6e300c58bb8dd84d7fa7aff16237c65cb6b29`, MIT), built with the Go toolchain of
-`golang:1.27.5-trixie` (pinned by digest), adapter version **0.28.0** (the
+`golang:1.27.5-trixie` (pinned by digest), adapter version **0.29.0** (the
 release), image `ghcr.io/otfabric/opcua-interop-awcullen`. awcullen/opcua is an
 independent Go implementation of OPC UA — its own secure channel, session,
 subscription and address-space code, not a fork of gopcua/opcua or of any other
@@ -25,7 +25,7 @@ awcullen/
 ├── client_services.go  # read, write, browse, translate, call, register-nodes, node-management
 ├── client_subscribe.go # subscribe, subscription-lifecycle, republish, transfer-subscriptions
 ├── client_events.go    # event-subscribe, alarms, event filters
-├── client_history.go   # history-read, history-read-events, history-update-events
+├── client_history.go   # history-read, history-read-events, history-update-data, history-update-events
 ├── pki.go              # test PKI loading, chain / CRL validation on awcullen's validator
 ├── values.go           # NodeId / value encoding, literal parsing
 ├── structures.go       # ExtensionObject ↔ structure fields (contract §7.1)
@@ -61,8 +61,8 @@ docker run --rm ghcr.io/otfabric/opcua-interop-awcullen:dev \
 
 | | |
 |---|---|
-| `clientOperations` | `endpoints`, `find-servers`, `read`, `write`, `browse`, `translate`, `call`, `register-nodes`, `node-management`, `subscribe`, `subscription-lifecycle`, `event-subscribe`, `alarms`, `history-read`, `history-read-events`, `history-update-events`, `republish`, `transfer-subscriptions` |
-| `clientFeatures` | `channel-lifetime`, `deadband` (the client sends DataChangeFilters), `reverse-listen` (see below), `structured-values` (contract §7.1: the fields awcullen decoded of an ExtensionObject), `x509-user-token` (`--user-certificate` / `--user-private-key`) |
+| `clientOperations` | `endpoints`, `find-servers`, `read`, `write`, `browse`, `translate`, `call`, `register-nodes`, `node-management`, `subscribe`, `subscription-lifecycle`, `event-subscribe`, `alarms`, `history-read`, `history-read-events`, `history-update-data`, `history-update-events`, `republish`, `transfer-subscriptions` |
+| `clientFeatures` | `channel-lifetime`, `deadband` (the client sends DataChangeFilters), `history-data` (modified, at-time and processed reads, `history-update-data`), `reverse-listen` (see below), `structured-values` (contract §7.1: the fields awcullen decoded of an ExtensionObject), `transfer-recovery`, `x509-user-token` (`--user-certificate` / `--user-private-key`) |
 | `serverFeatures` | `deadband` (absolute deadband / trigger), `history-events` (`History.Events`, read only — awcullen has no HistoryUpdate, so not `history-events-update`), `reverse-connect` (`--reverse-connect`), `x509-user-token` (the server checks the user certificate against its trust list) |
 | `securityProfiles` | None; Basic256Sha256 Sign and SignAndEncrypt; Aes128_Sha256_RsaOaep and Aes256_Sha256_RsaPss SignAndEncrypt. No ECC policy |
 | `userTokenTypes` | Anonymous, UserName, X509 |

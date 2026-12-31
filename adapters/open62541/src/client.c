@@ -1618,7 +1618,8 @@ static int cmd_read(int argc, char **argv) {
             UA_DateTime src_ts = dv->hasSourceTimestamp ? dv->sourceTimestamp : 0;
             if (i > 0) printf(",");
             output_read_result_item(nodes[i], dv->status, dt_name, bi,
-                                    dv->hasValue ? &dv->value : NULL, src_ts);
+                                    dv->hasValue ? &dv->value : NULL, src_ts,
+                                    dv->hasServerTimestamp ? dv->serverTimestamp : 0);
         }
     }
 
@@ -3799,6 +3800,107 @@ static int cmd_republish(int argc, char **argv) {
  * transfer-subscriptions subcommand
  * ---------------------------------------------------------------------- */
 
+/* The values of a NotificationMessage (its data changes in order). */
+static size_t message_value_count(const UA_NotificationMessage *nm) {
+    size_t n = 0;
+    for (size_t i = 0; i < nm->notificationDataSize; i++) {
+        const UA_ExtensionObject *eo = &nm->notificationData[i];
+        if (eo->encoding == UA_EXTENSIONOBJECT_DECODED &&
+            eo->content.decoded.type == &UA_TYPES[UA_TYPES_DATACHANGENOTIFICATION])
+            n += ((const UA_DataChangeNotification *)eo->content.decoded.data)->monitoredItemsSize;
+    }
+    return n;
+}
+
+/* Prints the members of a NotificationMessage as the stack decoded it, without braces. */
+static void message_print_fields(const UA_NotificationMessage *nm) {
+    printf("\"sequenceNumber\":%" PRIu32, nm->sequenceNumber);
+    char tsbuf[64];
+    output_timestamp(nm->publishTime, tsbuf, sizeof(tsbuf));
+    if (tsbuf[0])
+        printf(",\"publishTime\":\"%s\"", tsbuf);
+    printf(",\"values\":[");
+    size_t n = 0;
+    for (size_t i = 0; i < nm->notificationDataSize; i++) {
+        const UA_ExtensionObject *eo = &nm->notificationData[i];
+        if (eo->encoding != UA_EXTENSIONOBJECT_DECODED ||
+            eo->content.decoded.type != &UA_TYPES[UA_TYPES_DATACHANGENOTIFICATION])
+            continue;
+        const UA_DataChangeNotification *dcn =
+            (const UA_DataChangeNotification *)eo->content.decoded.data;
+        for (size_t j = 0; j < dcn->monitoredItemsSize; j++) {
+            const UA_MonitoredItemNotification *mi = &dcn->monitoredItems[j];
+            printf("%s{\"clientHandle\":%" PRIu32 ",\"dataValue\":", n++ ? "," : "", mi->clientHandle);
+            output_ua_datavalue(&mi->value);
+            printf("}");
+        }
+    }
+    printf("]");
+}
+
+/* Republish of every sequence number a TransferResult lists; the responses, one per
+ * number, are the caller's. Returns the first status that is not Good. */
+static UA_StatusCode republish_all(UA_Client *client, UA_UInt32 subId, const UA_TransferResult *tr,
+                                   UA_RepublishResponse **out) {
+    UA_StatusCode bad = UA_STATUSCODE_GOOD;
+    size_t n = tr->availableSequenceNumbersSize;
+    *out = (UA_RepublishResponse *)calloc(n ? n : 1, sizeof(UA_RepublishResponse));
+    if (!*out) return UA_STATUSCODE_BADOUTOFMEMORY;
+    for (size_t i = 0; i < n; i++) {
+        UA_RepublishRequest req;
+        UA_RepublishRequest_init(&req);
+        req.subscriptionId           = subId;
+        req.retransmitSequenceNumber = tr->availableSequenceNumbers[i];
+        __UA_Client_Service(client, &req, &UA_TYPES[UA_TYPES_REPUBLISHREQUEST],
+                            &(*out)[i], &UA_TYPES[UA_TYPES_REPUBLISHRESPONSE]);
+        if (UA_StatusCode_isGood(bad)) bad = (*out)[i].responseHeader.serviceResult;
+    }
+    return bad;
+}
+
+#define MAX_TRANSFER_MESSAGES 256
+
+/* Publishes in the session that took the subscriptions over until `want` values
+ * have arrived or the time is up. The responses are kept, at most
+ * MAX_TRANSFER_MESSAGES. Good, BadTimeout, or the status of the Publish that
+ * failed. */
+static UA_StatusCode collect_transferred(UA_Client *client, int want, int timeoutMs,
+                                         UA_PublishResponse *messages, size_t *count) {
+    long long deadline = mono_ms() + timeoutMs;
+    UA_SubscriptionAcknowledgement ack;
+    UA_SubscriptionAcknowledgement_init(&ack);
+    size_t acks = 0, got = 0;
+    while (got < (size_t)want && *count < MAX_TRANSFER_MESSAGES) {
+        long long left = deadline - mono_ms();
+        if (left <= 0) return UA_STATUSCODE_BADTIMEOUT;
+        UA_Client_getConfig(client)->timeout = (UA_UInt32)left;
+        UA_PublishRequest req;
+        UA_PublishRequest_init(&req);
+        req.subscriptionAcknowledgements     = acks ? &ack : NULL;
+        req.subscriptionAcknowledgementsSize = acks;
+        UA_PublishResponse *resp = &messages[*count];
+        UA_PublishResponse_init(resp);
+        __UA_Client_Service(client, &req, &UA_TYPES[UA_TYPES_PUBLISHREQUEST],
+                            resp, &UA_TYPES[UA_TYPES_PUBLISHRESPONSE]);
+        UA_StatusCode sc = resp->responseHeader.serviceResult;
+        if (!UA_StatusCode_isGood(sc)) {
+            UA_PublishResponse_clear(resp);
+            return sc;
+        }
+        acks = 0;
+        if (resp->notificationMessage.notificationDataSize == 0) { /* keep-alive */
+            UA_PublishResponse_clear(resp);
+            continue;
+        }
+        ack.subscriptionId = resp->subscriptionId;
+        ack.sequenceNumber = resp->notificationMessage.sequenceNumber;
+        acks = 1;
+        got += message_value_count(&resp->notificationMessage);
+        (*count)++;
+    }
+    return UA_STATUSCODE_GOOD;
+}
+
 static int cmd_transfer_subscriptions(int argc, char **argv) {
     const char *endpoint = find_arg(argc, argv, "--endpoint");
     const char *sivsStr  = find_arg(argc, argv, "--send-initial-values");
@@ -3811,13 +3913,19 @@ static int cmd_transfer_subscriptions(int argc, char **argv) {
         output_error("input",
             "usage: transfer-subscriptions --endpoint <url>"
             " --subscription-id <n> [--subscription-id <n> ...]"
-            " [--send-initial-values true|false]");
+            " [--send-initial-values true|false] [--republish-available true|false]"
+            " [--notifications <n>] [--timeout-ms <n>]");
         output_end();
         return 2;
     }
 
     UA_Boolean sendInitial =
         (sivsStr && strcmp(sivsStr, "true") == 0) ? UA_TRUE : UA_FALSE;
+
+    const char *reStr = find_arg(argc, argv, "--republish-available");
+    int republish = reStr && strcmp(reStr, "true") == 0;
+    int want      = parse_int_flag(argc, argv, "--notifications", 0);
+    int toMs      = parse_int_flag(argc, argv, "--timeout-ms", 10000);
 
     if (subIdCount > MAX_NODES) subIdCount = MAX_NODES;
     UA_UInt32 subIds[MAX_NODES];
@@ -3859,35 +3967,94 @@ static int cmd_transfer_subscriptions(int argc, char **argv) {
         }
     }
 
+    /* The services come before the output, whose first members are the outcome. */
+    UA_RepublishResponse *republished[MAX_NODES] = {0};
+    static UA_PublishResponse messages[MAX_TRANSFER_MESSAGES];
+    size_t messageCount = 0;
+    size_t resultCount = UA_StatusCode_isGood(sc) ? resp.resultsSize : 0;
+    if (resultCount > (size_t)n) resultCount = (size_t)n;
+    int transferred = 0;
+    for (size_t i = 0; i < resultCount; i++) {
+        if (!UA_StatusCode_isGood(resp.results[i].statusCode)) continue;
+        transferred = 1;
+        if (!republish) continue;
+        UA_StatusCode bad = republish_all(client, subIds[i], &resp.results[i], &republished[i]);
+        if (!UA_StatusCode_isGood(bad)) { ok = 0; sc = bad; }
+    }
+    int timedOut = 0;
+    if (want > 0 && transferred) {
+        UA_StatusCode end = collect_transferred(client, want, toMs, messages, &messageCount);
+        if (!UA_StatusCode_isGood(end)) { ok = 0; sc = end; }
+        timedOut = end == UA_STATUSCODE_BADTIMEOUT;
+    }
+
     output_begin("open62541", "transfer-subscriptions");
     output_success(ok);
     output_service_result(sc);
     output_open_results();
 
-    if (UA_StatusCode_isGood(sc)) {
-        for (size_t i = 0; i < resp.resultsSize; i++) {
-            UA_TransferResult *r = &resp.results[i];
-            if (i > 0) printf(",");
-            printf("{");
-            printf("\"subscriptionId\":%" PRIu32, subIds[i]);
-            printf(",\"statusCode\":{\"name\":\"%s\",\"code\":%" PRIu32
-                   ",\"severity\":\"%s\"}",
-                   output_status_code_name(r->statusCode),
-                   (uint32_t)r->statusCode,
-                   output_severity(r->statusCode));
-            printf(",\"availableSequenceNumbers\":[");
-            for (size_t j = 0; j < r->availableSequenceNumbersSize; j++) {
-                if (j > 0) printf(",");
-                printf("%" PRIu32, r->availableSequenceNumbers[j]);
-            }
-            printf("]}");
+    for (size_t i = 0; i < resultCount; i++) {
+        UA_TransferResult *r = &resp.results[i];
+        if (i > 0) printf(",");
+        printf("{");
+        printf("\"subscriptionId\":%" PRIu32, subIds[i]);
+        printf(",\"statusCode\":{\"name\":\"%s\",\"code\":%" PRIu32
+               ",\"severity\":\"%s\"}",
+               output_status_code_name(r->statusCode),
+               (uint32_t)r->statusCode,
+               output_severity(r->statusCode));
+        printf(",\"availableSequenceNumbers\":[");
+        for (size_t j = 0; j < r->availableSequenceNumbersSize; j++) {
+            if (j > 0) printf(",");
+            printf("%" PRIu32, r->availableSequenceNumbers[j]);
         }
+        printf("]");
+        if (republished[i]) {
+            printf(",\"republished\":[");
+            for (size_t j = 0; j < r->availableSequenceNumbersSize; j++) {
+                UA_StatusCode rsc = republished[i][j].responseHeader.serviceResult;
+                printf("%s{\"retransmitSequenceNumber\":%" PRIu32
+                       ",\"statusCode\":{\"name\":\"%s\",\"code\":%" PRIu32 ",\"severity\":\"%s\"}",
+                       j ? "," : "", r->availableSequenceNumbers[j],
+                       output_status_code_name(rsc), (uint32_t)rsc, output_severity(rsc));
+                if (UA_StatusCode_isGood(rsc)) {
+                    printf(",");
+                    message_print_fields(&republished[i][j].notificationMessage);
+                }
+                printf("}");
+            }
+            printf("]");
+        }
+        if (want > 0 && UA_StatusCode_isGood(r->statusCode)) {
+            printf(",\"notifications\":[");
+            size_t printed = 0;
+            for (size_t j = 0; j < messageCount; j++) {
+                if (messages[j].subscriptionId != subIds[i]) continue;
+                printf("%s{", printed++ ? "," : "");
+                message_print_fields(&messages[j].notificationMessage);
+                printf("}");
+            }
+            printf("]");
+        }
+        printf("}");
     }
 
     output_close_results();
-    output_null_error();
+    if (timedOut)
+        printf(",\"error\":{\"category\":\"timeout\",\"message\":"
+               "\"timeout waiting for notifications of the transferred subscriptions\"}");
+    else
+        output_null_error();
     output_end();
 
+    for (size_t i = 0; i < resultCount; i++) {
+        if (!republished[i]) continue;
+        for (size_t j = 0; j < resp.results[i].availableSequenceNumbersSize; j++)
+            UA_RepublishResponse_clear(&republished[i][j]);
+        free(republished[i]);
+    }
+    for (size_t i = 0; i < messageCount; i++)
+        UA_PublishResponse_clear(&messages[i]);
     UA_TransferSubscriptionsResponse_clear(&resp);
     UA_Client_disconnect(client);
     UA_Client_delete(client);
