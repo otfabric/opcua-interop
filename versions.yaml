@@ -5,7 +5,7 @@
 # No source archive hash is recorded: package registries and the open62541
 # tag are the pins; the open62541 build checks that the tag is tag_commit.
 
-interop_version: "0.27.3"
+interop_version: "0.28.0"
 contract_version: "1.2"        # docs/CONTAINER_CONTRACT.md, schemaVersion of every document
 fixture_schema: "1.0"          # fixtures/schema/opcua-fixture.schema.json
 
@@ -122,6 +122,21 @@ implementations:
     roles: [server, client]
     pinned_in:
       - adapters/o6-python/Dockerfile
+  awcullen:
+    priority: P1
+    status: published
+    upstream: "awcullen/opcua"
+    repository: "https://github.com/awcullen/opcua"
+    version: "v1.5.0"
+    tag_commit: "e3c6e300c58bb8dd84d7fa7aff16237c65cb6b29"   # ARG UPSTREAM_SHA of the Dockerfile; the build checks the module's origin commit
+    license: "MIT"
+    language: "Go"
+    # An independent Go implementation of OPC UA (own channel/session/subscription
+    # and address-space code), not a fork of gopcua/opcua or another stack here.
+    independent_engine: true
+    roles: [server, client]
+    pinned_in:
+      - adapters/awcullen/go.mod
 
 base_images:
   debian: "docker.io/library/debian:bookworm-slim@sha256:8fc23199a66929a35c183c2592c022cd5a99f07fd512fc0e1b9cee4b7329fe2c"
@@ -160,6 +175,7 @@ images:
   node-opcua: "ghcr.io/otfabric/opcua-interop-node-opcua"
   asyncua: "ghcr.io/otfabric/opcua-interop-asyncua"
   o6-python: "ghcr.io/otfabric/opcua-interop-o6-python"
+  awcullen: "ghcr.io/otfabric/opcua-interop-awcullen"
   dotnet-gds: "ghcr.io/otfabric/opcua-interop-dotnet-gds"
 
 platforms:

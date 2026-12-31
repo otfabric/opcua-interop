@@ -84,6 +84,10 @@ prepare_pki() {
             log "Adding the o6-python identities to the test PKI..."
             "${LIB_ROOT}/certs/generate.sh" --add-o6-python >/dev/null 2>&1
         fi
+        if [[ ! -f "${pki}/awcullen-server/cert.crt" ]]; then
+            log "Adding the awcullen identities to the test PKI..."
+            "${LIB_ROOT}/certs/generate.sh" --add-awcullen >/dev/null 2>&1
+        fi
         # A PKI generated before v0.24.1: its untrusted certificates are self-signed CAs
         # without KeyUsage, and its Ed25519 / Ed448 certificates have keyAgreement.
         # generate.sh writes certs/test-pki, so only that one is refreshed.

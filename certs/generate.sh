@@ -25,6 +25,10 @@
 #                           keep the existing CA and identities untouched and only
 #                           (re)generate the o6-python-server / o6-python-client identities
 #                           (new in v0.24.0) and their trust list entries
+#   generate.sh --add-awcullen
+#                           keep the existing CA and identities untouched and only
+#                           (re)generate the awcullen-server / awcullen-client identities
+#                           (new in v0.28.0) and their trust list entries
 #   generate.sh --add-untrusted
 #                           keep the existing CA and identities untouched and only
 #                           (re)generate the untrusted/ certificates (RSA and ECC)
@@ -46,8 +50,9 @@ case "${1:-}" in
     --add-node-opcua) MODE="add-node-opcua" ;;
     --add-asyncua) MODE="add-asyncua" ;;
     --add-o6-python) MODE="add-o6-python" ;;
+    --add-awcullen) MODE="add-awcullen" ;;
     --add-untrusted) MODE="add-untrusted" ;;
-    *) echo "usage: generate.sh [--add-ecc | --add-async-opcua | --add-dotnet | --add-node-opcua | --add-asyncua | --add-o6-python | --add-untrusted]" >&2; exit 2 ;;
+    *) echo "usage: generate.sh [--add-ecc | --add-async-opcua | --add-dotnet | --add-node-opcua | --add-asyncua | --add-o6-python | --add-awcullen | --add-untrusted]" >&2; exit 2 ;;
 esac
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -65,6 +70,7 @@ DOTNET_CLIENT_URI="urn:otfabric:opcua-interop:client:dotnet"
 NODE_OPCUA_CLIENT_URI="urn:otfabric:opcua-interop:client:node-opcua"
 ASYNCUA_CLIENT_URI="urn:otfabric:opcua-interop:client:asyncua"
 O6_PYTHON_CLIENT_URI="urn:otfabric:opcua-interop:client:o6-python"
+AWCULLEN_CLIENT_URI="urn:otfabric:opcua-interop:client:awcullen"
 CONSUMER_CLIENT_URI="urn:otfabric:opcua-interop:client:consumer"
 
 log() { echo "[certs] $*" >&2; }
@@ -490,6 +496,43 @@ link_o6_python() {
             cp "${PKI_DIR}/o6-python-client/cert.crt" "${PKI_DIR}/${id}/pki/trusted/certs/o6-python-client.crt"
         fi
     done
+    link_awcullen
+}
+
+# awcullen (v0.28.0) identities, RSA only (awcullen/opcua has no ECC SecurityPolicy).
+# The awcullen server trusts the CA of its trust list and also lists the other client
+# certificates, as the asyncua server does; every other server trusts the awcullen
+# client certificate (async-opcua's by exact certificate).
+gen_awcullen() {
+    rm -rf "${PKI_DIR}/awcullen-server" "${PKI_DIR}/awcullen-client"
+    gen_cert "${PKI_DIR}/awcullen-server" \
+        "awcullen Server" \
+        "${SERVER_APP_URI}" \
+        "DNS:awcullen"
+    gen_cert "${PKI_DIR}/awcullen-client" \
+        "awcullen Client" \
+        "${AWCULLEN_CLIENT_URI}" \
+        "DNS:awcullen"
+    populate_trust_dir "${PKI_DIR}/awcullen-server/pki"
+    populate_trust_dir "${PKI_DIR}/awcullen-client/pki"
+    link_awcullen
+}
+
+# Cross trust of the awcullen identities with every other identity present,
+# whichever was generated last (link_o6_python calls it).
+link_awcullen() {
+    [[ -f "${PKI_DIR}/awcullen-client/cert.crt" && -d "${PKI_DIR}/awcullen-server/pki" ]] || return 0
+    local id
+    for id in consumer open62541-client milo-client async-opcua-client dotnet-client node-opcua-client asyncua-client o6-python-client awcullen-client; do
+        if [[ -f "${PKI_DIR}/${id}/cert.crt" ]]; then
+            cp "${PKI_DIR}/${id}/cert.crt" "${PKI_DIR}/awcullen-server/pki/trusted/certs/${id}.crt"
+        fi
+    done
+    for id in open62541-server milo-server go-server async-opcua-server dotnet-server node-opcua-server asyncua-server o6-python-server; do
+        if [[ -d "${PKI_DIR}/${id}/pki/trusted/certs" ]]; then
+            cp "${PKI_DIR}/awcullen-client/cert.crt" "${PKI_DIR}/${id}/pki/trusted/certs/awcullen-client.crt"
+        fi
+    done
 }
 
 # ── Main ──────────────────────────────────────────────────────────────────────
@@ -563,6 +606,18 @@ if [[ "${MODE}" == "add-o6-python" ]]; then
     gen_o6_python
     log ""
     log "o6-python identities generated (CA and the other certificates unchanged; o6-python-client.crt added to their trust lists)."
+    exit 0
+fi
+
+if [[ "${MODE}" == "add-awcullen" ]]; then
+    if [[ ! -f "${PKI_DIR}/ca/ca.crt" || ! -f "${PKI_DIR}/ca/ca.key" || ! -f "${PKI_DIR}/ca/ca.crl" ]]; then
+        echo "generate.sh --add-awcullen: no existing CA in ${PKI_DIR}/ca (run generate.sh first)" >&2
+        exit 1
+    fi
+    log "Adding the awcullen identities to the existing test PKI in ${PKI_DIR}"
+    gen_awcullen
+    log ""
+    log "awcullen identities generated (CA and the other certificates unchanged; awcullen-client.crt added to their trust lists)."
     exit 0
 fi
 
@@ -652,6 +707,8 @@ gen_dotnet
 gen_asyncua
 
 gen_o6_python
+
+gen_awcullen
 
 log ""
 log "Test PKI generated:"

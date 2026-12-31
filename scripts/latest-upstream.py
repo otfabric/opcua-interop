@@ -26,6 +26,7 @@ Pin locations and lookups:
                                                              (o6-automation/o6-python-agpl publishes
                                                              tags, no GitHub releases), never PyPI
                                                              (the commercial build)
+    awcullen     adapters/awcullen/go.mod (awcullen/opcua)            module proxy @latest (proxy.golang.org)
 
 Nothing is modified. GITHUB_TOKEN, when set, authenticates the GitHub API calls.
 """
@@ -145,6 +146,14 @@ def asyncua():
     return pin, fetch("https://pypi.org/pypi/asyncua/json")["info"]["version"], "PyPI"
 
 
+def awcullen():
+    # A Go module: the pin is in adapters/awcullen/go.mod; the latest version is
+    # what the module proxy serves as @latest (GOPROXY default proxy.golang.org).
+    pin = pinned("adapters/awcullen/go.mod", r"^\tgithub.com/awcullen/opcua v([0-9.]+)$")
+    info = fetch("https://proxy.golang.org/github.com/awcullen/opcua/@latest")
+    return pin, info["Version"].removeprefix("v"), "proxy.golang.org (awcullen/opcua @latest)"
+
+
 def o6_python():
     pin = pinned("adapters/o6-python/Dockerfile", r"^ARG O6_VERSION=(.+)$")
     latest, sha = newest_tag(github_tags("o6-automation/o6-python-agpl"))
@@ -160,6 +169,7 @@ RESOLVERS = {
     "node-opcua": node_opcua,
     "asyncua": asyncua,
     "o6-python": o6_python,
+    "awcullen": awcullen,
 }
 
 
