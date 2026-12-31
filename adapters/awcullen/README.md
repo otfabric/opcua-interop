@@ -90,9 +90,8 @@ pinned source evidence. They are peer deviations, not faked results.
 1. **Percent deadband accepted but not applied (server).** A MonitoredItem with
    `DeadbandType=Percent` is created Good without checking the node's EURange,
    and then every change is reported (the server does not compute the percentage
-   band). OPC 10000-8 (v1.05) §6.2 expects `Bad_MonitoringFilterUnsupported` /
-   `Bad_FilterNotAllowed` for a percent deadband on a node without EURange. The
-   server therefore does not declare `percent-deadband`; the `deadband.percent-no-eurange`
+   band). A percent deadband "applies only to AnalogItems with an EURange
+   Property" (OPC 10000-8 v1.05 §7.2). The server therefore does not declare `percent-deadband`; the `deadband.percent-no-eurange`
    case is a known difference. (`asyncua-percent-deadband` is the analogous entry
    for opcua-asyncio.)
 2. **Event WhereClause supports only Equals and OfType (server).** Other operators

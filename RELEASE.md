@@ -105,7 +105,7 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ### Known deviations
 
-- `awcullen-percent-deadband`: a percent deadband on a node without EURange is accepted Good and then every change is reported (the server does not compute the band); OPC 10000-8 (v1.05) §6.2 expects `Bad_MonitoringFilterUnsupported` / `Bad_FilterNotAllowed`. The server therefore does not declare `percent-deadband`.
+- `awcullen-percent-deadband`: a percent deadband on a node without EURange is accepted Good and then every change is reported (the server does not compute the band); a percent deadband "applies only to AnalogItems with an EURange Property" (OPC 10000-8 v1.05 §7.2). The server therefore does not declare `percent-deadband`.
 - `awcullen-event-whereclause-equals-oftype-only`: the event-filter WhereClause supports only Equals and OfType; combining OfType with a severity bound (`GreaterThanOrEqual`) selects nothing, so `events.of-type-and-severity` delivers no event against the awcullen server.
 - `awcullen-reverse-no-discovery`: on a reverse connection the stack serves no GetEndpoints, so `reverse.endpoints` is refused (exit 2), and a secured reverse read cannot check the server certificate against a trust list: it is refused with `--trust-list` and runs without.
 
