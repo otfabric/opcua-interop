@@ -3176,7 +3176,7 @@ recorded with `RecordEvent`), except where noted:
 | forward, `--of-type i=2130` | `hist-evt-3` |
 | forward, `--min-severity 300` | `hist-evt-2`, `hist-evt-3`, `hist-evt-4` |
 | forward, `--of-type i=2041 --min-severity 300` | `hist-evt-2`, `hist-evt-3`, `hist-evt-4` (OfType matches subtypes) |
-| `--start 2027-01-01T00:00:00Z --end 2027-01-02T00:00:00Z` | none, node status `GoodNoData`, exit 0 |
+| `--start 2026-01-01T00:00:00Z --end 2026-01-02T00:00:00Z` | none, node status `GoodNoData`, exit 0 |
 
 | Update (SelectClauses EventId, EventType, Time, Severity, Message) | operationResults |
 |---|---|
