@@ -5,7 +5,7 @@
 # No source archive hash is recorded: package registries and the open62541
 # tag are the pins; the open62541 build checks that the tag is tag_commit.
 
-interop_version: "0.29.0"
+interop_version: "0.29.1"
 contract_version: "1.2"        # docs/CONTAINER_CONTRACT.md, schemaVersion of every document
 fixture_schema: "1.0"          # fixtures/schema/opcua-fixture.schema.json
 
@@ -32,7 +32,7 @@ implementations:
     status: published
     upstream: "Eclipse Milo"
     repository: "https://github.com/eclipse-milo/milo"
-    version: "1.2.0"
+    version: "1.2.1"
     license: "EPL-2.0"
     language: "Java"
     independent_engine: true
@@ -82,7 +82,7 @@ implementations:
     status: published
     upstream: "node-opcua"
     repository: "https://github.com/node-opcua/node-opcua"
-    version: "2.198.5"
+    version: "2.199.3"
     license: "MIT"
     language: "TypeScript"
     independent_engine: true

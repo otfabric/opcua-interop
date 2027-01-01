@@ -334,7 +334,7 @@ in both modes regardless of this list (unchanged behaviour).
 The open62541 server (v0.8.0) and the UA-.NETStandard server (v0.10.0, on the
 stack's Opc.Ua.PubSub runtime) publish and subscribe OPC UA PubSub when
 started with `--pubsub-config <file>`; both read the same file. Eclipse Milo
-1.2.0 has no PubSub implementation: the Milo adapter refuses the flag and
+1.2.1 has no PubSub implementation: the Milo adapter refuses the flag and
 declares `print-capabilities` → `pubsub.supported: false` (as do async-opcua,
 node-opcua and asyncua). The complete contract — file format, honoured
 fields, information-model method conventions, codec description format, the

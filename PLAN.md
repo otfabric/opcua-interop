@@ -1,6 +1,6 @@
 # Implementation Plan
 
-Delivery in phases, each with a gate. Status as of 2026-12-31 (v0.29.0); what each release changed is in [RELEASE.md](RELEASE.md).
+Delivery in phases, each with a gate. Status as of 2027-01-01 (v0.29.1); what each release changed is in [RELEASE.md](RELEASE.md).
 
 | Phase | Scope | Status |
 |-------|-------|--------|
@@ -395,10 +395,10 @@ Delta; the unicast destination host must resolve when the publisher starts.
 
 | Item | Status |
 |------|--------|
-| Latest released image tag | **v0.29.0** |
+| Latest released image tag | **v0.29.1** |
 | Publication model | Immutable tags: every adapter-surface change gets a new release (see `RELEASE.md`) |
-| Capabilities `adapter.version` | **0.29.0**, the same for every adapter |
-| Upstream stacks | the pins of `versions.yaml`: open62541 **v1.5.11**, Eclipse Milo **1.2.0**, async-opcua **0.20.1**, UA-.NETStandard **2.0.4**, node-opcua **2.198.5**, opcua-asyncio **3.0.1**, o6-python **3.1.2**, awcullen/opcua **v1.5.0** |
+| Capabilities `adapter.version` | **0.29.1**, the same for every adapter |
+| Upstream stacks | the pins of `versions.yaml`: open62541 **v1.5.11**, Eclipse Milo **1.2.1**, async-opcua **0.20.1**, UA-.NETStandard **2.0.4**, node-opcua **2.199.3**, opcua-asyncio **3.0.1**, o6-python **3.1.2**, awcullen/opcua **v1.5.0** |
 | Client operations | the `clientOperations` of each image ([docs/CAPABILITIES.md](docs/CAPABILITIES.md)) |
 | Optional features | declared in `print-capabilities` (`clientFeatures`, `serverFeatures`, `codec`, `pubsub`) |
 | PubSub | open62541 and UA-.NETStandard (`--pubsub-config`, `codec pubsub-*`) |

@@ -18,7 +18,7 @@ const (
 	adapterName = "awcullen"
 	stackName   = "awcullen/opcua"
 	// adapterVersion is the interop_version of versions.yaml (scripts/check-release.sh).
-	adapterVersion = "0.29.0"
+	adapterVersion = "0.29.1"
 	// stackVersion is the module version of go.mod (scripts/check-versions.sh).
 	stackVersion = "1.5.0"
 	// contractVersion is the schemaVersion of every document.

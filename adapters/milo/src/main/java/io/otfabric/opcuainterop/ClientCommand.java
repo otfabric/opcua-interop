@@ -68,7 +68,7 @@ public class ClientCommand {
         public InputException(String msg) { super(msg); }
     }
 
-    /** Security policy names this adapter accepts: of the ECC policies those of the fixture that Milo 1.2.0 has. */
+    /** Security policy names this adapter accepts: of the ECC policies those of the fixture that Milo 1.2.1 has. */
     private static final Set<String> KNOWN_POLICIES = Set.of(
         "None", "Basic128Rsa15", "Basic256", "Basic256Sha256",
         "Aes128_Sha256_RsaOaep", "Aes256_Sha256_RsaPss",
@@ -78,7 +78,7 @@ public class ClientCommand {
     private static void rejectUnsupported(String[] args) throws InputException {
         if (findArg(args, "--reverse-listen") != null || findArg(args, "--reverse-server-uri") != null) {
             throw new InputException(
-                "--reverse-listen: reverse connect (ReverseHello) is not implemented by Eclipse Milo 1.2.0");
+                "--reverse-listen: reverse connect (ReverseHello) is not implemented by Eclipse Milo 1.2.1");
         }
         String encoding = findArg(args, "--transport-encoding");
         if (encoding != null && !encoding.equals("binary")) {

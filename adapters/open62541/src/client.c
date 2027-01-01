@@ -1046,12 +1046,13 @@ UA_Client *cli_new_plain_client(int request_ms) {
 /*
  * A session-less client for GetEndpoints and FindServers at url, on a
  * SecureChannel without message security. A server answers these services
- * there whatever Endpoints it offers (Part 4 5.5.1, 5.5.4). Without a
+ * there whatever Endpoints it offers (Part 4 5.5.1, 5.5.2, 5.5.4). Without a
  * configured Endpoint, the stack's connect first selects one of the server's
  * Endpoints for the client's own SecurityPolicies (None only here) and, when
  * the server offers no None Endpoint, stops with BadIdentityTokenRejected
  * before the GetEndpoints result reaches the caller. The None Endpoint
- * configured here skips that selection.
+ * configured here skips that selection. On a reverse connection the stack
+ * ignores it (known deviation open62541-reverse-discovery-without-none).
  */
 UA_Client *cli_new_discovery_client(const char *url) {
     UA_Client *client = cli_new_plain_client(0);

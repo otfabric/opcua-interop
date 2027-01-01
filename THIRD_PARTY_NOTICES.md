@@ -5,11 +5,11 @@ The repository's own adapters, fixtures, scripts and documentation are MIT ([LIC
 | Image | Upstream | Pin | Upstream licence | Source |
 |---|---|---|---|---|
 | `opcua-interop-open62541` | open62541 | v1.5.11 | MPL-2.0 | https://github.com/open62541/open62541 |
-| `opcua-interop-milo` | Eclipse Milo | 1.2.0 | EPL-2.0 | https://github.com/eclipse-milo/milo |
+| `opcua-interop-milo` | Eclipse Milo | 1.2.1 | EPL-2.0 | https://github.com/eclipse-milo/milo |
 | `opcua-interop-async-opcua` | async-opcua | 0.20.1 | MPL-2.0 | https://github.com/FreeOpcUa/async-opcua |
 | `opcua-interop-dotnet` | OPC Foundation UA-.NETStandard | 2.0.4 | OPC Foundation MIT License 1.00 (`requireLicenseAcceptance` on NuGet) | https://github.com/OPCFoundation/UA-.NETStandard |
 | `opcua-interop-dotnet-gds` | OPC Foundation UA-.NETStandard GDS | 2.0.4 | OPC Foundation MIT License 1.00 (`requireLicenseAcceptance` on NuGet) | https://github.com/OPCFoundation/UA-.NETStandard |
-| `opcua-interop-node-opcua` | node-opcua | 2.198.5 | MIT | https://github.com/node-opcua/node-opcua |
+| `opcua-interop-node-opcua` | node-opcua | 2.199.3 | MIT | https://github.com/node-opcua/node-opcua |
 | `opcua-interop-asyncua` | opcua-asyncio (PyPI `asyncua`) | 3.0.1 | LGPL-3.0-or-later | https://github.com/FreeOpcUa/opcua-asyncio |
 | `opcua-interop-o6-python` | o6-python (o6 Automation GmbH), AGPL edition, built from source | 3.1.2, commit `f3fbe147e2ef9eab85a9c38e7239ba8e931435b5` | AGPL-3.0-or-later (the image as a whole; bundled components below) | https://github.com/o6-automation/o6-python-agpl |
 | `opcua-interop-awcullen` | awcullen/opcua (independent Go OPC UA stack) | v1.5.0, commit `e3c6e300c58bb8dd84d7fa7aff16237c65cb6b29` | MIT | https://github.com/awcullen/opcua |

@@ -1,7 +1,7 @@
 # node-opcua adapter (TypeScript / Node.js)
 
 opcua-interop adapter for [node-opcua](https://github.com/node-opcua/node-opcua)
-(npm package `node-opcua`, pinned exactly to `2.198.5` in `package.json` and
+(npm package `node-opcua`, pinned exactly to `2.199.3` in `package.json` and
 `package-lock.json`, with `node-opcua-types` `2.190.0`, the version
 node-opcua itself depends on), the OPC UA client and server SDK for Node.js
 by Sterfive. Added in opcua-interop **0.9.0**; it implements
@@ -136,7 +136,7 @@ User tokens: Anonymous, UserName (see deviation 4 for UserName over None).
 
 | What | Why |
 |---|---|
-| ECC security policies (`ECC_*`), `--ecc-dir` | the ECC policies of node-opcua 2.198.5 are experimental; the adapter offers the RSA policies only (`--ecc-dir` is ignored with a warning, the fixture's ECC profiles are skipped, an `ECC_*` client policy is an input error) |
+| ECC security policies (`ECC_*`), `--ecc-dir` | the ECC policies of node-opcua 2.199.3 are experimental; the adapter offers the RSA policies only (`--ecc-dir` is ignored with a warning, the fixture's ECC profiles are skipped, an `ECC_*` client policy is an input error) |
 | AddNodes / DeleteNodes on the server (`node-management` server feature) | `OPCUAServer` answers AddNodes, DeleteNodes, AddReferences and DeleteReferences with `BadServiceUnsupported` (`node-opcua-server/dist/opcua_server.js`); the client operation `node-management` is provided |
 | `--lds`, `--lds-cleanup-timeout`, `--mdns-name`, `--mdns-capability` | `OPCUAServer` is no discovery server: it answers RegisterServer, RegisterServer2 and FindServersOnNetwork with `BadServiceUnsupported`. node-opcua's LDS (and its mDNS) is the separate `OPCUADiscoveryServer` application, which has no fixture address space; it is not wired into this adapter |
 | `--pubsub-config`, `codec pubsub-*` | node-opcua has no open-source PubSub (Part 14; PubSub is a commercial add-on); `print-capabilities` → `pubsub.supported: false` |

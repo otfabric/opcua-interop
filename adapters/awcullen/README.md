@@ -2,7 +2,7 @@
 
 [awcullen/opcua](https://github.com/awcullen/opcua) **v1.5.0** (commit
 `e3c6e300c58bb8dd84d7fa7aff16237c65cb6b29`, MIT), built with the Go toolchain of
-`golang:1.27.5-trixie` (pinned by digest), adapter version **0.29.0** (the
+`golang:1.27.5-trixie` (pinned by digest), adapter version **0.29.1** (the
 release), image `ghcr.io/otfabric/opcua-interop-awcullen`. awcullen/opcua is an
 independent Go implementation of OPC UA — its own secure channel, session,
 subscription and address-space code, not a fork of gopcua/opcua or of any other

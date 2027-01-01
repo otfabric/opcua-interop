@@ -16,10 +16,10 @@ Section numbers are those of [CONTAINER_CONTRACT.md](CONTAINER_CONTRACT.md).
 | Adapter | Language | Stack | Why included |
 |---|---|---|---|
 | open62541 | C | open62541 v1.5.11 (OpenSSL crypto backend, mDNS via mdnsd, PubSub with MQTT and SKS) | Native/embedded diversity, OPC UA Binary, certified example-server history |
-| Eclipse Milo | Java | Eclipse Milo v1.2.0 (+ `milo-encoding-json`, `milo-encoding-xml`) | JVM/enterprise diversity, independent serialization and security code paths |
+| Eclipse Milo | Java | Eclipse Milo v1.2.1 (+ `milo-encoding-json`, `milo-encoding-xml`) | JVM/enterprise diversity, independent serialization and security code paths |
 | async-opcua | Rust | async-opcua 0.20.1 (crates.io, RustCrypto) | Memory-safe Rust stack, independent encoder/decoder and crypto (no OpenSSL); see [`adapters/async-opcua/README.md`](../adapters/async-opcua/README.md) |
 | UA-.NETStandard (`dotnet`) | C# | OPC Foundation UA-.NETStandard 2.0.4 (NuGet `OPCFoundation.NetStandard.Opc.Ua.*`) on .NET 10 | The OPC Foundation reference implementation, the stack most commercial servers and clients build on |
-| node-opcua | TypeScript | node-opcua 2.198.5 (npm, Node.js 24 / OpenSSL) | JavaScript ecosystem stack, independent encoder/decoder and session/subscription engine; see [`adapters/node-opcua/README.md`](../adapters/node-opcua/README.md) |
+| node-opcua | TypeScript | node-opcua 2.199.3 (npm, Node.js 24 / OpenSSL) | JavaScript ecosystem stack, independent encoder/decoder and session/subscription engine; see [`adapters/node-opcua/README.md`](../adapters/node-opcua/README.md) |
 | opcua-asyncio (`asyncua`) | Python | opcua-asyncio 3.0.1 (PyPI `asyncua`, `cryptography`) on CPython 3.15 | The most used Python stack, independent encoder/decoder and security code; see [`adapters/asyncua/README.md`](../adapters/asyncua/README.md) |
 | o6-python (`o6-python`) | Python | o6-python 3.1.2 (o6 Automation GmbH), AGPL edition built from [source](https://github.com/o6-automation/o6-python-agpl), on CPython 3.15; its protocol core is a bundled open62541 (master `7a932c1d`, after v1.5.10) with OpenSSL | A Python API with its own address-space, access-control and subscription layer over open62541; the only reference that serves push certificate management, reverse connect and X.509 user tokens from Python. Not an independent engine from open62541; AGPL-3.0-or-later image. See [`adapters/o6-python/README.md`](../adapters/o6-python/README.md) |
 | awcullen (`awcullen`) | Go | awcullen/opcua v1.5.0 (MIT), built with the Go toolchain; its own secure-channel, session, subscription and address-space code | An independent Go OPC UA stack, not a fork of gopcua/opcua or another stack here. Client and server over opc.tcp (RSA policies only), X.509 user tokens, reverse connect, read-only history of data and events. See [`adapters/awcullen/README.md`](../adapters/awcullen/README.md) |
@@ -30,14 +30,14 @@ Feature support differs per stack and is declared by `print-capabilities`:
 | Feature | open62541 | Eclipse Milo | async-opcua | UA-.NETStandard | node-opcua | opcua-asyncio | o6-python | awcullen |
 |---|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | DataChangeFilter (absolute / percent deadband, trigger) — client and server | ✓ | ✓ | ✓ | ✓ | ✓ | client ✓; server absolute deadband / trigger ✓ (since asyncua 2.2.0), percent — (accepted but not applied) | client ✓; server absolute deadband / trigger ✓, percent on AnalogItems with EURange ✓ (adapter 0.29.0) | client ✓; server absolute deadband / trigger ✓, percent — (accepted but not applied) |
-| Reverse connect (server `--reverse-connect`, client `--reverse-listen`) | ✓ | — (no ReverseHello in Milo 1.2.0) | ✓ | — (not wired in the adapter) | ✓ | server ✓ (asyncua 3.0.1); client — (not wired in the adapter) | ✓ | ✓ |
-| ECC security policies | ✓ | `ECC_nistP256_AesGcm`, `ECC_nistP256_ChaChaPoly` (Milo 1.2.0 has the policies that name their cipher, not those of 1.05; the two are those of the fixture) | — (none in async-opcua 0.20.1) | — (2.0.4 refuses the test PKI's ECC certificates issued by the RSA CA) | — (experimental in node-opcua 2.198.5, not offered by the adapter) | — (RSA policies only) | — (not configured by the adapter) | — (none in awcullen/opcua v1.5.0) |
+| Reverse connect (server `--reverse-connect`, client `--reverse-listen`) | ✓ | — (no ReverseHello in Milo 1.2.1) | ✓ | — (not wired in the adapter) | ✓ | server ✓ (asyncua 3.0.1); client — (not wired in the adapter) | ✓ | ✓ |
+| ECC security policies | ✓ | `ECC_nistP256_AesGcm`, `ECC_nistP256_ChaChaPoly` (Milo 1.2.1 has the policies that name their cipher, not those of 1.05; the two are those of the fixture) | — (none in async-opcua 0.20.1) | — (2.0.4 refuses the test PKI's ECC certificates issued by the RSA CA) | — (experimental in node-opcua 2.199.3, not offered by the adapter) | — (RSA policies only) | — (not configured by the adapter) | — (none in awcullen/opcua v1.5.0) |
 | LDS server (`--lds`), mDNS | ✓ | — (Milo answers `Bad_ServiceUnsupported`) | — (stubs answer `BadServiceUnsupported`) | — (not an LDS) | — (the stack's LDS is a separate server, not run) | — (not an LDS) | — (not wired into the adapter) | — (not wired into the adapter) |
 | `--register-with`, `register-server`, `find-servers-on-network` | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | — |
 | AddNodes / DeleteNodes served (`node-management`) | ✓ | — | ✓ | ✓ | — (`BadServiceUnsupported`) | — (`BadUserAccessDenied`) | ✓ | — (`BadServiceUnsupported`) |
 | `codec` JSON (OPC UA 1.05) | ✓ compact | ✓ compact + verbose | — (the stack's JSON is the 1.04 `Type` / `Body` form) | ✓ compact + verbose | — (not wired into the adapter) | — (not wired into the adapter) | — (not wired into the adapter) | — |
 | `codec` XML | ✓ (no DataValue / DiagnosticInfo / matrices) | ✓ | — (the stack's Variant XML is the NodeSet2 value form, without the Part 6 `<Value>` element) | ✓ (decodes namespace-qualified documents only) | — (no Part 6 XML Variant encoding) | — (not wired into the adapter) | — (not wired into the adapter) | — |
-| PubSub (Part 14): UDP / MQTT, UADP / JSON, security, SKS, information model (v0.8.0) | ✓ | — (no PubSub in Milo 1.2.0) | — (no PubSub in async-opcua 0.20.1) | ✓ (v0.10.0) UDP / MQTT, UADP / JSON, static keys, chunking, discovery; no SKS, no information model | — (no open-source PubSub) | — (not wired into the adapter) | — (`o6.pubsub` not wired into the adapter) | — (no PubSub) |
+| PubSub (Part 14): UDP / MQTT, UADP / JSON, security, SKS, information model (v0.8.0) | ✓ | — (no PubSub in Milo 1.2.1) | — (no PubSub in async-opcua 0.20.1) | ✓ (v0.10.0) UDP / MQTT, UADP / JSON, static keys, chunking, discovery; no SKS, no information model | — (no open-source PubSub) | — (not wired into the adapter) | — (`o6.pubsub` not wired into the adapter) | — (no PubSub) |
 | `codec pubsub-*` (UADP / JSON NetworkMessages) | ✓ | — | — | ✓ (v0.10.0) | — | — | — | — |
 
 ## 13. `print-capabilities`
@@ -46,7 +46,7 @@ Schema: `schemas/capabilities.schema.json`. Consumers gate tests on:
 
 | Field | Meaning |
 |-------|---------|
-| `adapter.version` | the release, e.g. `0.29.0` (the same for every adapter) |
+| `adapter.version` | the release, e.g. `0.29.1` (the same for every adapter) |
 | `clientOperations` | the `client` subcommands the image has |
 | `clientFeatures` | optional client-side features (strings below) |
 | `serverFeatures` | optional server-side features (strings below) |
@@ -111,7 +111,7 @@ that pushes by itself.
 dials and serves: `["opc.tcp"]`, UA-.NETStandard (adapter 0.11.0)
 `["opc.tcp", "opc.https", "opc.wss"]`. open62541 1.5.11 has no WebSocket or
 HTTPS transport (the libwebsockets provider `UA_ENABLE_LWS` is on master
-only), Milo 1.2.0 has incubating, unpublished client transports only, and
+only), and Milo (1.2.1 removed its unpublished incubating transports),
 async-opcua, node-opcua, asyncua, o6-python and awcullen implement `opc.tcp` only.
 
 The `alarms` client operation (§1 `alarms` flags) is in `clientOperations` of
@@ -133,7 +133,7 @@ adapters below:
 `alarms --node i=2253 --condition-name InteropAlarm --acknowledge --confirm --add-comment`
 from every adapter client, after `s=Alarms.Reset`):
 
-| | UA-.NETStandard 2.0.4 | node-opcua 2.198.5 | open62541 1.5.11 |
+| | UA-.NETStandard 2.0.4 | node-opcua 2.199.3 | open62541 1.5.11 |
 |---|---|---|---|
 | Condition | AlarmConditionType `s=Alarms.InteropAlarm`, ConfirmedState | AlarmConditionType `s=Alarms.InteropAlarm`, ConfirmedState | AlarmConditionType `s=Alarms.InteropAlarm`, ConfirmedState (always added by the stack) |
 | Server → Alarms.Source | HasNotifier (root notifier) | HasEventSource (node-opcua rejects a condition source that is only a HasNotifier target) | HasNotifier |
@@ -160,13 +160,14 @@ Milo's client spells status names with an underscore (`Bad_EventIdUnknown`), as
 in all its results; compare `code`.
 
 
-Eclipse Milo 1.2.0 has no ReverseHello in its transports
+Eclipse Milo 1.2.1 has no ReverseHello in its transports
 (`opc-ua-stack/stack-core/.../channel/messages/MessageType.java` knows only
 Hello / Acknowledge / Error) and its server answers RegisterServer, RegisterServer2
 and FindServersOnNetwork with `Bad_ServiceUnsupported`
 (`opc-ua-sdk/sdk-server/.../servicesets/impl/DefaultDiscoveryServiceSet.java`).
 It has no PubSub implementation either (§14.12). It has the ECC and RSA-DH
-security policies since 1.2.0; the adapter offers the RSA policies only.
+security policies that name their cipher since 1.2.0; the adapter offers the RSA
+policies and, since adapter 0.29.0, `ECC_nistP256_AesGcm` and `ECC_nistP256_ChaChaPoly`.
 
 async-opcua 0.20.1 (added in adapter 0.9.0) implements no ECC
 `SecurityPolicy` (`async-opcua-crypto/src/security_policy.rs` ends at
@@ -204,7 +205,7 @@ user token types are Anonymous, UserName and X509: a server with `--certificate`
 roles. See "Reference stacks" above and [COMPATIBILITY.md](COMPATIBILITY.md) for
 the stack deviations the go-opcua suite found.
 
-node-opcua 2.198.5 (added in adapter 0.9.0) has the NIST P-256 ECC policies as
+node-opcua 2.199.3 (added in adapter 0.9.0) has the NIST P-256 and P-384 ECC policies as
 experimental (`node-opcua-secure-channel/source/security_policy.ts`); the adapter
 offers the RSA policies only (`--ecc-dir` is ignored with a warning, an `ECC_*` client policy is an input
 error). Its `OPCUAServer` answers AddNodes / DeleteNodes with

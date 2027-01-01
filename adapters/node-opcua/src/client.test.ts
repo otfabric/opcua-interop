@@ -10,7 +10,7 @@ import * as os from "node:os";
 import * as path from "node:path";
 import { test } from "node:test";
 
-import { AttributeIds, EndpointDescription, OPCUACertificateManager, OPCUAServer, StatusCodes } from "node-opcua";
+import { AttributeIds, EndpointDescription, MessageSecurityMode, OPCUACertificateManager, OPCUAServer, SecurityPolicy, StatusCodes } from "node-opcua";
 
 import { checkServerCertificate, clientCommand, parseDataToReturn, privateKeyFormat, PUSH_GROUPS } from "./client.js";
 import { Args, EXIT_INPUT, EXIT_OK, EXIT_SERVICE, EXIT_TRANSPORT, TransportError } from "./util.js";
@@ -170,6 +170,40 @@ test("--trust-list: the stack accepts a listed self-signed server certificate an
             checkServerCertificate(new Args(["--trust-list", other.cert]), new EndpointDescription({ serverCertificate: server.getCertificate() })),
             (e: unknown) => e instanceof TransportError && e.status === StatusCodes.BadCertificateUntrusted.value,
         );
+    } finally {
+        await server.shutdown(0).catch(() => undefined);
+        fs.rmSync(work, { recursive: true, force: true });
+    }
+});
+
+test("a server without a None endpoint: discovery without message security works, a None session is refused", async () => {
+    const work = fs.mkdtempSync(path.join(os.tmpdir(), "node-opcua-nonone-"));
+    const srv = await selfSigned(path.join(work, "pki"), "urn:test:server");
+    // For discovery the stack keeps a None channel with an endpoint that it does not list.
+    const server = new OPCUAServer({
+        port: 0,
+        certificateFile: srv.cert,
+        privateKeyFile: srv.key,
+        serverInfo: { applicationUri: "urn:test:server" },
+        securityModes: [MessageSecurityMode.Sign, MessageSecurityMode.SignAndEncrypt],
+        securityPolicies: [SecurityPolicy.Basic256Sha256],
+        serverCertificateManager: new OPCUACertificateManager({ rootFolder: path.join(work, "pki"), disableFileWatchers: true }),
+        userCertificateManager: new OPCUACertificateManager({ rootFolder: path.join(work, "user-pki"), disableFileWatchers: true }),
+    });
+    try {
+        await server.start();
+        const url = server.getEndpointUrl().replace(/\/\/[^:/]+:/, "//127.0.0.1:");
+        const eps = await run(["endpoints", "--endpoint", url]);
+        assert.equal(eps.code, EXIT_OK, JSON.stringify(eps.out));
+        const policies = (eps.out.results as { securityPolicy: string }[]).map((e) => e.securityPolicy);
+        assert.ok(policies.length > 0);
+        assert.ok(!policies.includes(SecurityPolicy.None), policies.join(" "));
+        const servers = await run(["find-servers", "--endpoint", url]);
+        assert.equal(servers.code, EXIT_OK, JSON.stringify(servers.out));
+        assert.equal((servers.out.results as unknown[]).length, 1);
+        const read = await run(["read", "--endpoint", url, "--node", "i=2256"]);
+        assert.equal(read.code, EXIT_TRANSPORT, JSON.stringify(read.out));
+        assert.match((read.out.error as { message: string }).message, /no endpoint with SecurityPolicy=None/);
     } finally {
         await server.shutdown(0).catch(() => undefined);
         fs.rmSync(work, { recursive: true, force: true });
