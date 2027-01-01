@@ -98,6 +98,7 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 ### Fixed
 
 - o6-python client: `endpoints`, `find-servers`, `find-servers-on-network` and `register-server` without message security, and the endpoint check before every other command, reach a server that offers no SecurityPolicy None endpoint. They failed with `BadIdentityTokenRejected`, as the open62541 client did before v0.27.0 (reported and fixed there by @MatthewReed303, #95 and #94): o6 has the same open62541 core, which selects an Endpoint for the client's own SecurityPolicies before any service. The adapter configures the None Endpoint for discovery, where a server answers whatever Endpoints it offers (OPC 10000-4 §5.5.1 to §5.5.4). A session still selects its Endpoint, so that the comparison with the CreateSession response (§5.7.2) remains.
+- node-opcua client: the same four commands stopped at the adapter's own check ("no endpoint with SecurityPolicy=None") against such a server. Without a session and message security they no longer need a None endpoint in the list of the server. The new self-test below found it.
 - The self-test `history.raw-empty-range` asks for a range before the samples. Its range was 2027-01-01, in the future when the case was written, and had a value on that day.
 
 ### Added

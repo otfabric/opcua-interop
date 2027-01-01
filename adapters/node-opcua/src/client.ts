@@ -350,7 +350,8 @@ function policyUri(p: SecurityPolicy): string {
 /**
  * GetEndpoints on a None channel, pick the endpoint matching the requested
  * policy and mode (§9), then open the (secured) channel and, unless
- * withSession is false, a session.
+ * withSession is false, a session. Without a session and message security the
+ * server does not have to offer a None endpoint.
  */
 export async function connect(a: Args, withSession = true): Promise<Conn> {
     const url = a.get("--endpoint");
@@ -374,6 +375,10 @@ export async function connect(a: Args, withSession = true): Promise<Conn> {
     }
     const ep = endpoints.find((e) => e.securityPolicyUri === policyUri(sec.policy) && e.securityMode === sec.mode);
     if (!ep) {
+        // The discovery services need no endpoint: a server answers them on a channel
+        // without message security whatever endpoints it offers (Part 4 5.5.1). Another
+        // service on that channel (RegisterServer) is for the server to refuse.
+        if (!withSession && sec.policy === SecurityPolicy.None) return { client: disc, nsArray: [], t, reverse: rc };
         await disc.disconnect().catch(() => undefined);
         await rc?.stop().catch(() => undefined);
         throw new TransportError(`no endpoint with SecurityPolicy=${sec.policyName} and MessageSecurityMode=${sec.modeName} at ${url}`);
