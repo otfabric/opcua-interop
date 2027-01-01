@@ -11,6 +11,11 @@ run-name: "Build opcua-interop-otfabric from the latest go-opcua, by @${{ github
 # The harness Release workflow and manifest.json do not contain this image.
 on:
   workflow_dispatch:
+    inputs:
+      selftests-of-this-commit:
+        description: "Use the self-tests of this commit, not of the latest harness release (when only a self-test was corrected since)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -32,6 +37,7 @@ jobs:
       upstream: ${{ steps.version.outputs.upstream }}
       revision: ${{ steps.version.outputs.revision }}
       harness: ${{ steps.version.outputs.harness }}
+      selftests: ${{ steps.version.outputs.selftests }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -41,6 +47,7 @@ jobs:
         env:
           SHA: ${{ github.sha }}
           REF: ${{ github.ref_name }}
+          THIS_COMMIT: ${{ inputs.selftests-of-this-commit }}
         run: |
           upstream=$(git ls-remote --tags --refs https://github.com/otfabric/go-opcua.git 'v[0-9]*' \
             | sed 's,.*refs/tags/,,' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1)
@@ -50,11 +57,14 @@ jobs:
           [ -n "${revision}" ] || revision=$(git ls-remote --tags https://github.com/otfabric/go-opcua.git "refs/tags/${upstream}" | cut -f1)
           harness=$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -1)
           [ -n "${harness}" ] || { echo "::error::no harness release found"; exit 1; }
+          selftests=${harness}
+          if [ "${THIS_COMMIT}" = "true" ]; then selftests=${SHA}; fi
           if [ "${REF}" = "main" ]; then publish="yes: ${IMAGE}:${upstream} and ${IMAGE}:latest"; else publish="no: not run from main"; fi
           {
             echo "upstream=${upstream}"
             echo "revision=${revision}"
             echo "harness=${harness}"
+            echo "selftests=${selftests}"
           } >> "$GITHUB_OUTPUT"
           {
             echo "## Versions"
@@ -65,6 +75,7 @@ jobs:
             echo "| go-opcua commit | \`${revision}\` |"
             echo "| Image tag | \`${upstream}\` |"
             echo "| Reference images (latest harness release) | \`${harness}\` |"
+            echo "| Self-tests | \`${selftests}\` |"
             echo "| This repository | \`${REF}\` at \`${SHA}\` |"
             echo "| Publish | ${publish} |"
           } | tee -a "$GITHUB_STEP_SUMMARY"
@@ -122,11 +133,12 @@ jobs:
 
       # The self-tests are those of the harness release whose reference images
       # they run against: main's scripts may already check what only the next
-      # release's references do.
-      - name: Check out the self-tests of ${{ needs.version.outputs.harness }}
+      # release's references do. The input selftests-of-this-commit is for a
+      # self-test that was wrong in that release and is corrected here.
+      - name: Check out the self-tests of ${{ needs.version.outputs.selftests }}
         uses: actions/checkout@v7
         with:
-          ref: ${{ needs.version.outputs.harness }}
+          ref: ${{ needs.version.outputs.selftests }}
           path: harness
 
       - name: Pull the reference images of ${{ needs.version.outputs.harness }}

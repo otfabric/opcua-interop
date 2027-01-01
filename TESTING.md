@@ -61,7 +61,9 @@ self-tests against the reference images of the latest harness release:
 `make -f own/go-opcua/Makefile image check`. The Own go-opcua workflow
 (`own-go-opcua.yml`, dispatched by hand) builds the image with the latest
 go-opcua release and runs the self-tests of the latest harness tag, not those
-of `main`.
+of `main`. When only a self-test was wrong in that tag and is corrected since,
+its input `selftests-of-this-commit` takes them from the commit it runs on; the
+reference images stay those of the tag.
 
 ## Coverage and fuzzing
 
