@@ -2,7 +2,7 @@
 
 [o6-python](https://github.com/o6-automation/o6-python-agpl) by o6 Automation
 GmbH, **3.1.2**, AGPL edition, built from source, on CPython **3.15.0**
-(`python:3.15.0-slim-trixie`, pinned by digest). Adapter version **0.29.0**,
+(`python:3.15.0-slim-trixie`, pinned by digest). Adapter version **0.29.1**,
 image `ghcr.io/otfabric/opcua-interop-o6-python`. It implements the CLI
 contract of `docs/CONTAINER_CONTRACT.md` (`server`, `client <subcmd>`,
 `print-capabilities`, `validate-fixture`, `test`); result envelopes carry
@@ -183,7 +183,8 @@ layer**. Deviations that a harness case shows are in
 | 9 | Reverse connect: a host name that does not resolve yet fails the asyncio connect (`TCP opening coroutine failed gaierror`); open62541 retries after its interval, so a client that starts later is still dialled | o6 Python layer (event loop) | none needed |
 | 10 | o6 starts open62541 with `allPermissionsForAnonymous` (it logs so at startup), so AddNodes / DeleteNodes are allowed to every session; push management still asks for `SecurityAdmin` | o6 Python layer | declared as `node-management`; a test image only |
 | 11 | Against the node-opcua server, which on a None channel answers with the old token after a SecureChannel renewal (since 2.190.0 secured channels switch to the new token), the client drops the late response once the old token has expired ("SecurityToken timed out") and the subscription stalls, as with the open62541 client. Depends on publish timing | open62541 core (the deviation is node-opcua's, Part 6 6.7.4) | known deviation `node-opcua-renewal-old-token-o6-python` (may pass) |
-| 12 | A service call that o6 cannot send at all (the channel is closed) raises `RuntimeError`, not `StatusCodeError` | o6 Python layer | the adapter reports the cleanup DeleteSubscriptions / DeleteMonitoredItems as `BadUnexpectedError` and keeps the outcome of the command |
+| 12 | Without a configured Endpoint the client selects one of the server's Endpoints for its own SecurityPolicies before any service, None only for discovery, and stops with `BadIdentityTokenRejected` when the server offers no None Endpoint (`src/client/ua_client_connect.c`, `responseGetEndpoints`), although a server answers the discovery services without message security whatever Endpoints it offers (Part 4 §5.5.1) | open62541 core | for `endpoints`, `find-servers`, `find-servers-on-network` and `register-server` without message security, and the endpoint check before every other command, the adapter configures the None Endpoint (`ClientConfig.endpoint`); a session still selects its Endpoint |
+| 13 | A service call that o6 cannot send at all (the channel is closed) raises `RuntimeError`, not `StatusCodeError` | o6 Python layer | the adapter reports the cleanup DeleteSubscriptions / DeleteMonitoredItems as `BadUnexpectedError` and keeps the outcome of the command |
 
 ## Testing
 

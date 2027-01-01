@@ -4,7 +4,7 @@ Version: **1.2**
 
 | Version | Change |
 |---------|--------|
-| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) `--verify-server-endpoints` (0.26.0) the server flag `--no-none-endpoint` (0.27.2) and the `transfer-subscriptions` flags of the client feature `transfer-recovery` (0.29.0). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
+| 1.2 | Current. Flags added since without a new version, as the capabilities declare them: the X.509 user token flags `--user-certificate` / `--user-private-key` (adapter 0.24.0, 0.26.0) `--verify-server-endpoints` (0.26.0) the server flag `--no-none-endpoint` (0.27.0) and the `transfer-subscriptions` flags of the client feature `transfer-recovery` (0.29.0). Additive, `schemaVersion` `"1.2"` in every document: the global flag `--transport-encoding` with the clientFeatures `transport-wss-json` and `transport-https-json` (§1, §9), and `pubsub.componentStatus` of `print-capabilities` (§14.11). The result documents are unchanged. The schemas accept `"1.0"`, `"1.1"` and `"1.2"`. |
 | 1.1 | Additive, `schemaVersion` `"1.1"` in every document: an ExtensionObject that the stack decoded has the member `structure` (§7.1, clientFeatures `structured-values`), its `dataTypeName` comes from every adapter that decoded it, `typeId`, `encoding` and `body` are left out when they cannot be established, and `endpoints` reports `serverCertificate` (§4). The schemas accept `"1.0"` and `"1.1"`; a consumer that reads 1.0 documents reads 1.1 documents unchanged unless it compares `schemaVersion` or rejects unknown members. |
 | 1.0 | Only moved since it was published as `docs/CLIENT_CONTRACT.md`: section 13 is now [CAPABILITIES.md](CAPABILITIES.md), the other sections keep their numbers and text. No command, flag or JSON document changed, so the version stays 1.0.`schemas/client-result.schema.json` now accepts what the released images already send (`serverTimestamp` of a read, `securityLevel` and `userIdentityTokens` of an endpoint, the adapter `otfabric`, a subscribe result that fits two result shapes). |
 
@@ -1856,7 +1856,7 @@ supplied. The server must exit with code 6.
 | `--certificate <path>` | Server application certificate (PEM or DER file) | — |
 | `--private-key <path>` | Server private key (PEM or DER file) | — |
 | `--ecc-dir <dir>` | open62541: directory with ECC application certificates `ecc-<curve>/cert.crt` + `cert.key` (an identity directory of the test PKI). Each ECC `securityProfile` of the fixture whose certificate exists gets an endpoint. Milo (adapter 0.29.0): the same for `ECC_nistP256_AesGcm` and `ECC_nistP256_ChaChaPoly` | — (no ECC endpoints) |
-| `--no-none-endpoint` | open62541 (adapter 0.27.0, `serverFeatures` `no-none-endpoint`, a presence flag, needs `--certificate` / `--private-key`): no Endpoint with SecurityPolicy None. The None SecurityPolicy stays loaded for discovery: a None SecureChannel serves GetEndpoints, FindServers and FindServersOnNetwork only (Part 4 §5.5.1, §5.5.4); any other service on it, CreateSession included, is answered with `Bad_SecurityPolicyRejected` (the stack's `securityPolicyNoneDiscoveryOnly`). Without a certificate: exit 2. Other adapters: unknown flag | off (a None endpoint) |
+| `--no-none-endpoint` | open62541 (adapter 0.27.0, `serverFeatures` `no-none-endpoint`, a presence flag, needs `--certificate` / `--private-key`): no Endpoint with SecurityPolicy None. The None SecurityPolicy stays loaded for discovery: a None SecureChannel serves GetEndpoints, FindServers and FindServersOnNetwork only (Part 4 §5.5.1 to §5.5.4); any other service on it, CreateSession included, is answered with `Bad_SecurityPolicyRejected` (the stack's `securityPolicyNoneDiscoveryOnly`). Without a certificate: exit 2. Other adapters: unknown flag | off (a None endpoint) |
 | `--reverse-connect <url>` | open62541: dial `opc.tcp://<client-host>:<port>` and send ReverseHello; repeatable. Retried until the client is there and again after every disconnect. asyncua (adapter 0.25.0): the same, with asyncua's ReverseConnectManager; a URL that is not `opc.tcp://<host>[:<port>]` is exit 2. async-opcua, node-opcua and o6-python (`serverFeatures` `reverse-connect`): the same with their stack's reverse connect. Milo: refused (exit 2) | — |
 | `--reverse-connect-interval-ms <n>` | Retry interval of `--reverse-connect` | 1000 |
 | `--lds` | open62541: act as Local Discovery Server — ApplicationType `DiscoveryServer`, RegisterServer / RegisterServer2 accepted, FindServers lists registered servers, mDNS on, FindServersOnNetwork served. Milo: refused (exit 2) | off |
@@ -1948,7 +1948,7 @@ Moved, unchanged, to [CAPABILITIES.md](CAPABILITIES.md#13-print-capabilities).
 ## 14. PubSub (OPC UA Part 14)
 
 Added in adapter **0.8.0** for open62541 and in **0.10.0** for UA-.NETStandard
-2.0.1, whose differences are in §14.13 (Eclipse Milo 1.2.0 has no PubSub
+2.0.1, whose differences are in §14.13 (Eclipse Milo 1.2.1 has no PubSub
 implementation, §14.12; async-opcua, node-opcua and asyncua refuse it).
 Declared in `print-capabilities` → `pubsub` (§14.11), `serverFeatures`
 `pubsub`, `clientFeatures` `codec-pubsub`. Unless a section says otherwise,
@@ -2545,15 +2545,15 @@ says nothing about Methods: those are `informationModel` (§14.6).
 Milo:
 
 ```json
-"pubsub": {"supported": false, "reason": "Eclipse Milo 1.2.0 has no PubSub (Part 14) implementation",
+"pubsub": {"supported": false, "reason": "Eclipse Milo 1.2.1 has no PubSub (Part 14) implementation",
            "transports": [], "encodings": [], "roles": [], "securityPolicies": [],
            "sks": {"server": false, "pull": false, "push": false},
            "informationModel": false, "codecOps": []}
 ```
 
-### 14.12 Eclipse Milo 1.2.0
+### 14.12 Eclipse Milo 1.2.1
 
-Not implemented by the stack. The Milo 1.2.0 artifacts (`milo-stack-core`,
+Not implemented by the stack. The Milo 1.2.1 artifacts (`milo-stack-core`,
 `milo-sdk-core`, `milo-sdk-server`, `milo-sdk-client`, `milo-transport`,
 `milo-encoding-json`, `milo-encoding-xml`; Maven Central has no other Milo
 PubSub artifact) contain only the generated PubSub DataTypes
@@ -2778,7 +2778,7 @@ Since adapter 0.15.0 `client push`, with every flag of §1 "push flags" and the
 open62541 and UA-.NETStandard (`dotnet`) (clientOperations `push`,
 clientFeatures `push-groups`, `push-certificates`,
 `push-transaction-diagnostics`). None of opcua-asyncio 3.0.1, async-opcua
-0.20.1, Milo 1.2.0 or open62541 v1.5.11 has a push client, and UA-.NETStandard's
+0.20.1, Milo 1.2.1 or open62541 v1.5.11 has a push client, and UA-.NETStandard's
 (ServerPushConfigurationClient) is not used, so these adapters send plain Call requests on the standard NodeIds of
 ServerConfiguration and of the group's TrustList (OpenWithMasks / Read /
 Close), on one session, and decode the TrustListDataType and the
@@ -3102,7 +3102,7 @@ exit 3, bad input exit 2 (§5).
 
   | Client | Default (chain) | `--no-certificate-chain` | Why |
   |---|---|---|---|
-  | UA-.NETStandard (dotnet, dotnet-gds), Eclipse Milo 1.2.0, go-opcua | connects | connects | parse the leaf and keep the rest as intermediates |
+  | UA-.NETStandard (dotnet, dotnet-gds), Eclipse Milo 1.2.1, go-opcua | connects | connects | parse the leaf and keep the rest as intermediates |
   | asyncua (opcua-asyncio 2.1.0) | connects since adapter 0.16.0 | connects | the stack takes chains (`asyncua/client/client.py:56` `_first_cert_from_chain`, used at `:292` and `:790`; `crypto/uacrypto.py:60` `x509_from_der`), but adapter 0.15.0 passed the endpoint's ServerCertificate to `Client.set_security(server_certificate=…)`, which loads it as one certificate (`crypto/uacrypto.py:57`, cryptography `ParseError { kind: ExtraData }`). Adapter 0.16.0 passes the leaf. |
   | open62541 v1.5.11 | `BadCertificateInvalid` after CreateSession | connects | the channel keeps the leaf of the endpoint's certificate (`src/client/ua_client_connect.c:1929-1934`, `getLeafCertificate`), then CreateSession compares the response's ServerCertificate with it byte for byte (`ua_client_connect.c:1694`): chain ≠ leaf. A stack limitation; no client option skips the comparison. |
   | async-opcua 0.20.1 (adapter 0.27.2) | connects | connects | `X509::from_der` takes the first certificate of a chain. Up to 0.19.0 it parsed exactly one and refused both servers with `BadCertificateInvalid` (X509Error). |
@@ -3219,7 +3219,7 @@ provider with a freshly seeded one. Behaviour of the stack:
   HistoricalEventConfiguration / the server's HistoryServerCapabilities are
   not populated.
 
-### 17.3 node-opcua 2.198.5 (server)
+### 17.3 node-opcua 2.199.3 (server)
 
 node-opcua historizes variables only. A HistoryRead with ReadEventDetails
 makes its address-space engine throw, and the server answers the whole
@@ -3256,7 +3256,7 @@ at `NumValuesPerNode` with a continuation point. The adapter declares
 - open62541 1.5.11 uses the raw HistoryRead / HistoryUpdate services:
   `UA_Client_HistoryRead_events` stops on `GoodNoData`. open62541 has no event
   store, so its server has no fixture.
-- Milo 1.2.0 prints status names with an underscore (`Good_EntryInserted`), as
+- Milo 1.2.1 prints status names with an underscore (`Good_EntryInserted`), as
   for every other operation; compare the numeric `code`.
 - async-opcua 0.20.1 and Milo have no event-history server; async-opcua uses the
   generic HistoryRead / HistoryUpdate of its client.

@@ -6,46 +6,61 @@
 
 READ_OK='.success == true and .results[0].value == -123456789'
 
-# run_no_none <client> <open62541>: an open62541 server without a None endpoint
-# (--no-none-endpoint, serverFeatures no-none-endpoint). Its None SecureChannel serves
-# the discovery services only (Part 4 5.5.1, 5.5.4): GetEndpoints and FindServers
-# reach it without message security, a secured session works, any other service over
-# None is refused by the server.
+# run_no_none <open62541> <client>...: every client against one open62541 server without
+# a None endpoint (--no-none-endpoint, serverFeatures no-none-endpoint). Its None
+# SecureChannel serves the discovery services only (Part 4 5.5.1): GetEndpoints (5.5.4),
+# FindServers (5.5.2) and FindServersOnNetwork (5.5.3) reach it without message security,
+# a secured session works, any other service over None is refused by the server.
 run_no_none() {
-    local c="$1" o="$2" srv="nonone-${RUN_ID}" url out node="${MODEL}Scalar.Int32"
+    local o="$1" c srv="nonone-${RUN_ID}" rclient="rclient-${RUN_ID}" url out me node="${MODEL}Scalar.Int32"; shift
     has_cap "${o}" server no-none-endpoint || { skip "no-none: ${o} declares no no-none-endpoint"; return 0; }
     url=$(url_of "${srv}")
     prepare_pki
-    log "features: ${c} client against an open62541 server without a None endpoint"
+    log "features: an open62541 server without a None endpoint; clients: $*"
     server_up "${srv}" "${o}" --certificate /pki/open62541-server/cert.crt --private-key /pki/open62541-server/cert.key \
-        --pki-dir /pki/open62541-server/pki --no-none-endpoint --lds --mdns-name "nonone-${RUN_ID}" || return 0
-    out=$(run_client "${c}" endpoints --endpoint "${url}")
-    check no-none.getendpoints-without-message-security "${c}" "${o}" \
-        '.success == true and (.results | length) > 0
-         and (.results | all(.securityPolicy | endswith("#None") | not))' "${out}"
-    out=$(run_client "${c}" find-servers --endpoint "${url}")
-    check no-none.findservers-without-message-security "${c}" "${o}" '.success == true and (.results | length) > 0' "${out}"
-    # The server is an LDS too: FindServersOnNetwork is a discovery service as well.
-    out=$(run_client "${c}" find-servers-on-network --endpoint "${url}")
-    check no-none.findserversonnetwork-without-message-security "${c}" "${o}" '.success == true' "${out}"
-    out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" --security-policy Basic256Sha256 \
-            --security-mode SignAndEncrypt --certificate "/pki/${c}-client/cert.crt" \
-            --private-key "/pki/${c}-client/cert.key" --trust-list /pki/ca/ca.crt)
-    check no-none.basic256sha256-signandencrypt-read "${c}" "${o}" "${READ_OK}" "${out}"
-    # A client that wants a None session finds no None endpoint (the client's own check).
-    out=$(run_client "${c}" read --endpoint "${url}" --node "${node}")
-    check no-none.no-none-endpoint-for-a-session "${c}" "${o}" \
-        '.success == false and (.error.message | test("no None/None endpoint"))' "${out}"
+        --pki-dir /pki/open62541-server/pki --no-none-endpoint --lds --mdns-name "nonone-${RUN_ID}" \
+        --reverse-connect "opc.tcp://${rclient}:4855" || return 0
+    for c in "$@"; do
+        me=$(identity_of "${c}" client)
+        out=$(run_client "${c}" endpoints --endpoint "${url}")
+        check_known no-none.getendpoints-without-message-security "${c}" "${o}" \
+            '.success == true and (.results | length) > 0
+             and (.results | all(.securityPolicy | endswith("#None") | not))' "${out}"
+        out=$(run_client "${c}" find-servers --endpoint "${url}")
+        check_known no-none.findservers-without-message-security "${c}" "${o}" '.success == true and (.results | length) > 0' "${out}"
+        # The server is an LDS too: FindServersOnNetwork is a discovery service as well.
+        if has_cap "${c}" client find-servers-on-network; then
+            out=$(run_client "${c}" find-servers-on-network --endpoint "${url}")
+            check_known no-none.findserversonnetwork-without-message-security "${c}" "${o}" '.success == true' "${out}"
+        fi
+        out=$(run_client "${c}" read --endpoint "${url}" --node "${node}" --security-policy Basic256Sha256 \
+                --security-mode SignAndEncrypt --certificate "/pki/${me}/cert.crt" \
+                --private-key "/pki/${me}/cert.key" --trust-list /pki/ca/ca.crt)
+        check_known no-none.basic256sha256-signandencrypt-read "${c}" "${o}" "${READ_OK}" "${out}"
+        # A client that wants a None session gets none, and is not told that its user
+        # token was refused: no token was sent.
+        out=$(run_client "${c}" read --endpoint "${url}" --node "${node}")
+        check_known no-none.no-none-endpoint-for-a-session "${c}" "${o}" \
+            '.success == false and .error != null
+             and (.serviceResult.name | sub("_"; "")) != "BadIdentityTokenRejected"' "${out}"
+    done
     # The server itself refuses a service other than discovery on the None channel:
     # RegisterServer2 reaches it (a result is reported) and is answered with
     # Bad_SecurityPolicyRejected (securityPolicyNoneDiscoveryOnly).
-    out=$(run_client "${c}" register-server --endpoint "${url}" --service RegisterServer2 \
+    out=$(run_client "${o}" register-server --endpoint "${url}" --service RegisterServer2 \
             --server-uri "urn:otfabric:opcua-interop:nonone" --server-name nonone \
             --discovery-url "opc.tcp://nonone-${RUN_ID}:4999")
-    check no-none.server-refuses-other-services-over-none "${c}" "${o}" \
+    check no-none.server-refuses-other-services-over-none "${o}" "${o}" \
         '.success == false and .serviceResult.name == "BadSecurityPolicyRejected"
          and .results[0].service == "RegisterServer2"' "${out}"
-    stop_server "${srv}"
+    # The same discovery on a connection the server opened (Part 6 7.1.3).
+    out=$(CLIENT_NAME="${rclient}" run_client "${o}" endpoints --endpoint "${url}" --reverse-listen 4855 --reverse-timeout-ms 15000)
+    check_known no-none.reverse-getendpoints-without-message-security "${o}" "${o}" \
+        '.success == true and (.results | length) > 0' "${out}"
+    out=$(CLIENT_NAME="${rclient}" run_client "${o}" find-servers --endpoint "${url}" --reverse-listen 4855 --reverse-timeout-ms 15000)
+    check_known no-none.reverse-findservers-without-message-security "${o}" "${o}" \
+        '.success == true and (.results | length) > 0' "${out}"
+    stop_server "${srv}" "${rclient}"
 }
 
 # run_lds_features <open62541> [<milo>]: one open62541 server with RSA and ECC

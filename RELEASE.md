@@ -85,6 +85,34 @@ digest (`Makefile`, `compose.yaml`, `scripts/pubsub-smoke.sh`).
 
 ---
 
+## v0.29.1
+
+**Date:** 2027-01-01
+**Previous release:** v0.29.0
+
+### Changed
+
+- Eclipse Milo 1.2.1 and node-opcua 2.199.3 (with `node-opcua-server-configuration` 2.199.3, `node-opcua-types` 2.199.2, `node-opcua-factory` and `node-opcua-extension-object` 2.199.0). The two known deviations of the node-opcua server on SecureChannel renewal (`node-opcua-renewal-old-token`, also with the o6-python client) are still in 2.199.3: on a None channel a response keeps the token of its request. Every other pin is the latest upstream release.
+- `own/go-opcua`: go-opcua v1.98.0. The workflow of the own image can take the self-tests of the commit it runs on (`selftests-of-this-commit`); by default it takes those of the latest release.
+
+### Fixed
+
+- o6-python client: `endpoints`, `find-servers`, `find-servers-on-network` and `register-server` without message security, and the endpoint check before every other command, reach a server that offers no SecurityPolicy None endpoint. They failed with `BadIdentityTokenRejected`, as the open62541 client did before v0.27.0 (reported and fixed there by @MatthewReed303, #95 and #94): o6 has the same open62541 core, which selects an Endpoint for the client's own SecurityPolicies before any service. The adapter configures the None Endpoint for discovery, where a server answers whatever Endpoints it offers (OPC 10000-4 §5.5.1 to §5.5.4). A session still selects its Endpoint, so that the comparison with the CreateSession response (§5.7.2) remains.
+- The self-test `history.raw-empty-range` asks for a range before the samples. Its range was 2027-01-01, in the future when the case was written, and had a value on that day.
+
+### Added
+
+- Self-test `run_no_none`: every client against the open62541 server without a None endpoint (GetEndpoints, FindServers, FindServersOnNetwork, a secured read, and no session over None); it was the open62541 client alone.
+- Known deviation `open62541-reverse-discovery-without-none`: on a reverse connection the open62541 client ignores a configured Endpoint, so `endpoints` and `find-servers` stop with `BadIdentityTokenRejected` against such a server. adapters/open62541/README.md said that the client selects no Endpoint there.
+
+### Documentation
+
+- FindServers and FindServersOnNetwork are cited by their own clauses (§5.5.2, §5.5.3). docs/CAPABILITIES.md: the ECC policies of the Milo adapter, the ECC policies of node-opcua, and the transports Milo 1.2.1 removed. docs/CONTAINER_CONTRACT.md: `--no-none-endpoint` came with adapter 0.27.0.
+
+The contract (1.2), the fixtures and the fixture schema (1.0) are unchanged. Every adapter reports version 0.29.1 (`make check-release VERSION=v0.29.1`).
+
+---
+
 ## v0.29.0
 
 **Date:** 2026-12-31

@@ -8,6 +8,7 @@ import json
 import unittest
 
 from opcua_interop_o6 import capabilities, client
+from opcua_interop_o6.common import Args
 
 
 def run(*argv):
@@ -49,6 +50,33 @@ class RefusalTest(unittest.TestCase):
         rc, doc = run("read", "--endpoint", "opc.tcp://127.0.0.1:1", "--node", "i=85", "--connect-timeout", "1")
         self.assertEqual(rc, 3)
         self.assertEqual(doc["error"]["category"], "transport")
+
+
+class DiscoveryClientTest(unittest.TestCase):
+    """GetEndpoints and FindServers run on the server's None Endpoint, which the
+    core would otherwise have to find in the server's list first (Part 4 5.5.1)."""
+
+    URL = "opc.tcp://localhost:4840/interop"
+
+    def conn(self, *argv):
+        return client.Conn(Args(["--endpoint", self.URL, *argv]))
+
+    def test_the_none_endpoint_is_configured(self):
+        ep = self.conn()._discovery().config.endpoint
+        self.assertEqual(str(ep.endpointUrl), self.URL)
+        self.assertEqual(int(ep.securityMode), 1)
+        self.assertEqual(str(ep.securityPolicyUri), client.POLICIES["None"])
+        self.assertEqual(str(ep.transportProfileUri), client.UA_TCP_BINARY)
+
+    def test_a_session_client_selects_its_endpoint(self):
+        # The core compares the Endpoint it selected with the list of the
+        # CreateSession response (Part 4 5.6.2), not one that was configured.
+        ep = self.conn()._new(secured=True).config.endpoint
+        self.assertFalse(str(ep.endpointUrl or ""))
+
+    def test_a_reverse_connection_configures_none(self):
+        ep = self.conn("--reverse-listen", "4855")._discovery().config.endpoint
+        self.assertFalse(str(ep.endpointUrl or ""))
 
 
 class CapabilitiesTest(unittest.TestCase):

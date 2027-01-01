@@ -84,22 +84,22 @@ public class ServerCommand {
         String registerWith   = null;
         long   registerIntervalMs = 30_000;
 
-        // Features the Milo 1.2.0 stack cannot provide are refused, not ignored.
+        // Features the Milo 1.2.1 stack cannot provide are refused, not ignored.
         for (String a : args) {
             String why = null;
             switch (a) {
                 case "--reverse-connect":
                 case "--reverse-connect-interval-ms":
-                    why = "reverse connect (ReverseHello) is not implemented by Eclipse Milo 1.2.0"; break;
+                    why = "reverse connect (ReverseHello) is not implemented by Eclipse Milo 1.2.1"; break;
                 case "--lds":
                 case "--lds-cleanup-timeout":
                     why = "Milo's SDK answers RegisterServer / RegisterServer2 / FindServersOnNetwork"
                         + " with Bad_ServiceUnsupported"; break;
                 case "--mdns-name":
                 case "--mdns-capability":
-                    why = "Eclipse Milo 1.2.0 has no mDNS / LDS-ME support"; break;
+                    why = "Eclipse Milo 1.2.1 has no mDNS / LDS-ME support"; break;
                 case "--pubsub-config":
-                    why = "Eclipse Milo 1.2.0 has no PubSub (Part 14) implementation"
+                    why = "Eclipse Milo 1.2.1 has no PubSub (Part 14) implementation"
                         + " (only the generated PubSub DataTypes / ObjectTypes)"; break;
                 default: break;
             }
@@ -158,7 +158,7 @@ public class ServerCommand {
             }
         }
 
-        // The ECC application certificates, by SecurityPolicy name; Milo 1.2.0 has
+        // The ECC application certificates, by SecurityPolicy name; Milo 1.2.1 has
         // the policies of Part 7 that name their cipher (_AesGcm, _ChaChaPoly).
         Map<String, EccIdentity> eccIdentities = new LinkedHashMap<>();
         if (eccDir != null && serverCert != null) {
@@ -365,8 +365,8 @@ public class ServerCommand {
                 fixture.server.productUri,
                 "OTFabric",
                 "opcua-interop-milo",
-                "0.29.0",
-                "1.2.0",
+                "0.29.1",
+                "1.2.1",
                 DateTime.now());
 
         var serverConfigBuilder = OpcUaServerConfig.builder()

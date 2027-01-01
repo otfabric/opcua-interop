@@ -88,6 +88,8 @@ POLICIES = {
     "Aes256_Sha256_RsaPss": "http://opcfoundation.org/UA/SecurityPolicy#Aes256_Sha256_RsaPss",
 }
 
+UA_TCP_BINARY = "http://opcfoundation.org/UA-Profile/Transport/uatcp-uasc-uabinary"
+
 MODES = {"None": 1, "Sign": 2, "SignAndEncrypt": 3}
 MODE_NAMES = {1: "None", 2: "Sign", 3: "SignAndEncrypt"}
 
@@ -254,6 +256,26 @@ class Conn:
                 raise AdapterError(f"cannot use the user certificate / key: {e}", _code(e))
         return c
 
+    def _discovery(self) -> o6.Client:
+        """A client for the discovery services at the endpoint, on a SecureChannel
+        without message security and without a Session. A server answers them there
+        whatever Endpoints it offers (Part 4 5.5.1 to 5.5.4). Without a configured
+        Endpoint the open62541 core first selects one of the server's Endpoints for
+        the client's own SecurityPolicies (None only here) and, when the server
+        offers no None Endpoint, stops with BadIdentityTokenRejected. The None
+        Endpoint configured here skips that selection. On a reverse connection the
+        core ignores a configured Endpoint."""
+        c = self._new(secured=False)
+        if not self.reverse_port:
+            c.config.endpoint = mk(
+                D.EndpointDescription,
+                endpointUrl=self.endpoint,
+                securityMode=D.MessageSecurityMode.NONE,
+                securityPolicyUri=POLICIES["None"],
+                transportProfileUri=UA_TCP_BINARY,
+            )
+        return c
+
     def _open(self, c: o6.Client, no_session: bool) -> None:
         try:
             if self.reverse_port:
@@ -309,7 +331,7 @@ class Conn:
     def endpoints(self) -> list:
         # With --reverse-listen the server's connection carries a session
         # with the security of the flags; otherwise a None channel.
-        c = self._new(secured=bool(self.reverse_port))
+        c = self._new(secured=True) if self.reverse_port else self._discovery()
         self._open(c, no_session=True)
         try:
             req = mk(D.GetEndpointsRequest, endpointUrl=self.endpoint)
@@ -341,9 +363,11 @@ class Conn:
 
     def channel(self) -> o6.Client:
         """A SecureChannel without a Session, with the security of the flags."""
-        if self.policy != "None":
+        if self.policy == "None" and not self.reverse_port:
+            c = self._discovery()
+        else:
             self.check_endpoint()
-        c = self._new(secured=True)
+            c = self._new(secured=True)
         self._open(c, no_session=True)
         return c
 
@@ -542,7 +566,7 @@ def cmd_endpoints(args: Args, r: Result) -> int:
 
 def cmd_find_servers(args: Args, r: Result) -> int:
     conn = Conn(args)
-    c = conn._new(secured=False)
+    c = conn._discovery()
     conn._open(c, no_session=True)
     try:
         resp = c.serviceFindServers(mk(D.FindServersRequest, endpointUrl=conn.endpoint))

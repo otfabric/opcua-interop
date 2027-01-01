@@ -10,7 +10,7 @@ public class CapabilitiesCommand {
     public static void run() throws Exception {
         Map<String, Object> adapter = new LinkedHashMap<>();
         adapter.put("name",    "milo");
-        adapter.put("version", "0.29.0");
+        adapter.put("version", "0.29.1");
 
         Map<String, Object> stack = new LinkedHashMap<>();
         stack.put("name",    "eclipse-milo");
@@ -50,10 +50,10 @@ public class CapabilitiesCommand {
                 // on plain Calls, not on Milo's own GDS pull client.
                 "push", "gds-pull"));
         // What this adapter can do beyond the plain operations. Eclipse Milo
-        // 1.2.0 has no reverse connect (no ReverseHello in its transports) and its
+        // 1.2.1 has no reverse connect (no ReverseHello in its transports) and its
         // server answers RegisterServer(2) / FindServersOnNetwork with
         // Bad_ServiceUnsupported: none of those is listed. Of the ECC policies
-        // Milo 1.2.0 has those that name their cipher (Part 7: _AesGcm,
+        // Milo 1.2.1 has those that name their cipher (Part 7: _AesGcm,
         // _ChaChaPoly) and not those of 1.05; the adapter offers the two the
         // fixture lists.
         out.put("clientFeatures",        Arrays.asList(
@@ -72,7 +72,7 @@ public class CapabilitiesCommand {
         codec.put("xmlEncodeUnsupported", Collections.emptyList());
         codec.put("xmlDecodeUnsupported", Collections.emptyList());
         out.put("codec", codec);
-        // PubSub (OPC UA Part 14): Eclipse Milo 1.2.0 ships only the generated
+        // PubSub (OPC UA Part 14): Eclipse Milo 1.2.1 ships only the generated
         // PubSub DataTypes and ObjectType/Method stubs (stack-core
         // types.structured.*, sdk-server model.objects.*); there is no
         // NetworkMessage (UADP / JSON) encoder, no UDP / MQTT transport, no
@@ -80,7 +80,7 @@ public class CapabilitiesCommand {
         // explicitly so consumers can record "not implemented by Milo".
         Map<String, Object> pubsub = new LinkedHashMap<>();
         pubsub.put("supported",        false);
-        pubsub.put("reason",           "Eclipse Milo 1.2.0 has no PubSub (Part 14) implementation");
+        pubsub.put("reason",           "Eclipse Milo 1.2.1 has no PubSub (Part 14) implementation");
         pubsub.put("transports",       Collections.emptyList());
         pubsub.put("encodings",        Collections.emptyList());
         pubsub.put("roles",            Collections.emptyList());
@@ -118,6 +118,6 @@ public class CapabilitiesCommand {
         } catch (Exception ignored) {
             // fall through to default
         }
-        return "1.2.0";
+        return "1.2.1";
     }
 }

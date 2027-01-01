@@ -6,10 +6,10 @@ Test OPC UA libraries against established implementations without integrating th
 | Adapter | Implementation | Language | Server | Client | Image |
 |---------|----------------|----------|:------:|:------:|-------|
 | `open62541` | [open62541](https://github.com/open62541/open62541) v1.5.11 | C | yes | yes | `ghcr.io/otfabric/opcua-interop-open62541` |
-| `milo` | [Eclipse Milo](https://github.com/eclipse-milo/milo) 1.2.0 | Java | yes | yes | `ghcr.io/otfabric/opcua-interop-milo` |
+| `milo` | [Eclipse Milo](https://github.com/eclipse-milo/milo) 1.2.1 | Java | yes | yes | `ghcr.io/otfabric/opcua-interop-milo` |
 | `async-opcua` | [async-opcua](https://github.com/FreeOpcUa/async-opcua) 0.20.1 | Rust | yes | yes | `ghcr.io/otfabric/opcua-interop-async-opcua` |
 | `dotnet` | [OPC Foundation UA-.NETStandard](https://github.com/OPCFoundation/UA-.NETStandard) 2.0.4 | C# | yes | yes | `ghcr.io/otfabric/opcua-interop-dotnet` |
-| `node-opcua` | [node-opcua](https://github.com/node-opcua/node-opcua) 2.198.5 | TypeScript | yes | yes | `ghcr.io/otfabric/opcua-interop-node-opcua` |
+| `node-opcua` | [node-opcua](https://github.com/node-opcua/node-opcua) 2.199.3 | TypeScript | yes | yes | `ghcr.io/otfabric/opcua-interop-node-opcua` |
 | `asyncua` | [opcua-asyncio](https://github.com/FreeOpcUa/opcua-asyncio) 3.0.1 | Python | yes | yes | `ghcr.io/otfabric/opcua-interop-asyncua` |
 | `o6-python` | [o6-python](https://github.com/o6-automation/o6-python-agpl) 3.1.2, AGPL edition built from source (open62541 core) | Python | yes | yes | `ghcr.io/otfabric/opcua-interop-o6-python` (AGPL-3.0-or-later) |
 | `awcullen` | [awcullen/opcua](https://github.com/awcullen/opcua) v1.5.0 | Go | yes | yes | `ghcr.io/otfabric/opcua-interop-awcullen` |
@@ -178,7 +178,7 @@ make ci          # validate, lint, build, smoke, cross-stack self-test, document
 make validate    # fixtures against the schema and the cross-field rules
 make pubsub      # PubSub between containers, with a broker
 make buildx      # check the other architecture locally, under emulation (CI builds both natively)
-make candidate-milo CANDIDATE=1.2.0   # self-test the adapter on another upstream version
+make candidate-milo CANDIDATE=1.2.1   # self-test the adapter on another upstream version
 ```
 
 The **Upstream** workflow checks every pin daily against the latest upstream

@@ -1211,7 +1211,7 @@ static int interop_add_alarms(UA_Server *server) {
  * None SecureChannel serve GetEndpoints and FindServers(OnNetwork) only
  * (securityPolicyNoneDiscoveryOnly; other services: BadSecurityPolicyRejected).
  * The None SecurityPolicy itself stays loaded: every Server has a
- * DiscoveryEndpoint without message security (Part 4 5.5.1, 5.5.4).
+ * DiscoveryEndpoint without message security (Part 4 5.5.1).
  */
 static UA_StatusCode remove_none_endpoints(UA_ServerConfig *cfg) {
     const UA_String none = UA_STRING("http://opcfoundation.org/UA/SecurityPolicy#None");
