@@ -195,10 +195,11 @@ Limits of the public API of go-opcua, or of this adapter:
   (`pubsub/uadp/decode.go:342`), so `reencoded` has none either.
 - MQTT 3.1 is refused: go-opcua has 3.1.1 and 5.0 (`pubsub/builders.go:103`).
 - A reader with a configured MajorVersion drops other versions
-  (`pubsub/subscriber.go:1185`), and open62541 generates its own: its publisher runs
+  (`pubsub/subscriber.go:1197`), and open62541 generates its own: its publisher runs
   with a subscriber that configures none (`any_version` in `scripts/pubsub-smoke.sh`).
 
 The deviations above were recorded with go-opcua v1.50.0 and their file:line citations
-checked against go-opcua v1.96.3, which the adapter builds against since 2026-12-17; the
-deviations are rechecked with the next run of the own image. The other deviations of the versions under test are in
+checked against go-opcua v1.98.0, which the adapter builds against since 2027-01-01. The
+own image with v1.98.0 passed its self-tests on that day
+([run](https://github.com/otfabric/opcua-interop/actions/runs/53171603556)). The other deviations of the versions under test are in
 [docs/COMPATIBILITY.md](../../docs/COMPATIBILITY.md).
